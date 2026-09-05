@@ -1,10 +1,12 @@
 # Efficio Research — API
 
 FastAPI backend: document ingestion, the concept-explainer agent, the notes
-editor with AI-extend, and their Postgres/Qdrant/Redis data layer. See
-[specs/002-document-ingestion-explainer](../../specs/002-document-ingestion-explainer/)
-and [specs/003-notes-editor](../../specs/003-notes-editor/) for the feature
-specs, plans, and API contracts this implements.
+editor with AI-extend, article generation/evaluation, and their
+Postgres/Qdrant/Redis data layer. See
+[specs/002-document-ingestion-explainer](../../specs/002-document-ingestion-explainer/),
+[specs/003-notes-editor](../../specs/003-notes-editor/), and
+[specs/004-article-generation](../../specs/004-article-generation/) for the
+feature specs, plans, and API contracts this implements.
 
 ## Prerequisites
 
@@ -52,6 +54,13 @@ Both must be running for uploads to actually finish processing — the API enque
 - At most one `note_proposal` row per note (`note_id` is its primary key, not a separate id) — requesting a new extension while one is pending overwrites it rather than erroring.
 - `POST .../extend` never writes `note.content` — only `POST .../proposal/accept` and the researcher's own `PATCH` do (constitution Principle II, enforced structurally: they're different tables/columns, not just a convention).
 - The note-extender agent (`app/agents/note_extender/graph.py`) is deliberately a single-node LangGraph graph — no retrieval step, unlike the explainer — since extending a note only needs the note's own text, already in hand.
+
+## Article generation & evaluation (004)
+
+- One `article` row per document (`document_id` is unique) — regenerating overwrites the same row in place rather than accumulating drafts.
+- A section's identity is its position in the `sections` JSONB array, not a separate id column — `POST .../sections/{index}/revise` bounds-checks `index` before touching anything.
+- `evaluation_report` is upserted only by `POST .../evaluate` — generating or revising the article never deletes or touches it. Staleness is computed at *read* time by comparing `evaluation_report.evaluated_article_version` to the article's current `updated_at`, not stored as its own flag. `article.updated_at` is set explicitly in `app/api/articles.py` rather than relied on from the column's `onupdate=func.now()` — the latter only fires against a real DB flush, which the fake test session can't simulate generically.
+- `app/agents/article_writer/graph.py` holds two small graphs (`generate`, `revise_section`) since they're the same "notes-to-article" capability at two granularities; `app/agents/article_evaluator/graph.py` is a separate agent, per the spec's own naming.
 
 ## Tests
 

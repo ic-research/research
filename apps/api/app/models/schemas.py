@@ -109,3 +109,57 @@ class ExtendFailedError(BaseModel):
 
     error: str = "extend_failed"
     message: str
+
+
+class ArticleSection(BaseModel):
+    """One entry of Article.sections — order is the array position, which also
+    serves as the section's id for revision purposes (data-model.md)."""
+
+    heading: str
+    content: str
+
+
+class EvaluationRead(BaseModel):
+    """Embedded in GET .../article, and the response body of POST .../evaluate."""
+
+    coverage_gaps: list[str]
+    unsupported_claims: list[str]
+    overall_assessment: str
+    stale: bool
+
+
+class ArticleRead(BaseModel):
+    """Response body for generate/get/revise-section article endpoints."""
+
+    id: uuid.UUID
+    title: str
+    sections: list[ArticleSection]
+    updated_at: datetime
+    evaluation: EvaluationRead | None = None
+
+
+class ReviseSectionRequest(BaseModel):
+    """POST /api/articles/{id}/sections/{index}/revise request body."""
+
+    instruction: str | None = None
+
+
+class NoNotesError(BaseModel):
+    """409 response body when generating an article for a document with no notes (FR-002)."""
+
+    error: str = "no_notes"
+    message: str = "Write some notes before generating an article."
+
+
+class GenerationFailedError(BaseModel):
+    """502 response body when article generation/evaluation/revision fails (FR-015)."""
+
+    error: str
+    message: str
+
+
+class SectionNotFoundError(BaseModel):
+    """404 response body when a section-revise request names an out-of-range index (FR-014)."""
+
+    error: str = "section_not_found"
+    message: str

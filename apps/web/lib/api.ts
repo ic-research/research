@@ -228,3 +228,63 @@ export async function acceptProposal(noteId: string): Promise<NoteRead> {
 export async function discardProposal(noteId: string): Promise<void> {
   await fetch(`${API_BASE_URL}/api/notes/${noteId}/proposal/discard`, { method: "POST" });
 }
+
+export interface ArticleSection {
+  heading: string;
+  content: string;
+}
+
+export interface EvaluationRead {
+  coverage_gaps: string[];
+  unsupported_claims: string[];
+  overall_assessment: string;
+  stale: boolean;
+}
+
+export interface ArticleRead {
+  id: string;
+  title: string;
+  sections: ArticleSection[];
+  updated_at: string;
+  evaluation: EvaluationRead | null;
+}
+
+export class ArticleActionError extends Error {}
+
+async function parseArticleError(response: Response, fallback: string): Promise<never> {
+  const body = await response.json().catch(() => null);
+  throw new ArticleActionError(body?.message ?? fallback);
+}
+
+export async function getArticle(documentId: string): Promise<ArticleRead | null> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/article`);
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error("Failed to load the article.");
+  return response.json();
+}
+
+export async function generateArticle(documentId: string): Promise<ArticleRead> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/article`, { method: "POST" });
+  if (!response.ok) await parseArticleError(response, "Article generation failed.");
+  return response.json();
+}
+
+export async function evaluateArticle(articleId: string): Promise<EvaluationRead> {
+  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}/evaluate`, { method: "POST" });
+  if (!response.ok) await parseArticleError(response, "Evaluation failed.");
+  return response.json();
+}
+
+export async function reviseSection(
+  articleId: string,
+  index: number,
+  instruction: string | null,
+): Promise<ArticleRead> {
+  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}/sections/${index}/revise`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ instruction }),
+  });
+  if (!response.ok) await parseArticleError(response, "Section revision failed.");
+  return response.json();
+}

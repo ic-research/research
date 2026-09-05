@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 
+import { ArticleView } from "@/components/article/ArticleView";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { NotesEditor } from "@/components/notes/NotesEditor";
 import { DocumentDetail, getDocument, getDocumentFileUrl, IngestionStatus } from "@/lib/api";
@@ -84,8 +85,13 @@ export default function DocumentPage() {
       <section className="flex flex-col rounded-md border border-gray-200 p-4">
         <ChatPanel documentId={documentId} inputValue={chatInput} onInputChange={setChatInput} />
       </section>
-      <section className="flex flex-col rounded-md border border-gray-200 p-4">
-        <NotesEditor documentId={documentId} />
+      <section className="flex flex-col gap-4 overflow-y-auto">
+        <div className="flex h-1/2 flex-col rounded-md border border-gray-200 p-4">
+          <NotesEditor documentId={documentId} />
+        </div>
+        <div className="flex h-1/2 flex-col rounded-md border border-gray-200 p-4">
+          <ArticleView documentId={documentId} />
+        </div>
       </section>
     </main>
   );
