@@ -1,0 +1,169 @@
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+
+export type IngestionStatus = "processing" | "ready" | "failed";
+
+export interface DocumentSummary {
+  id: string;
+  title: string;
+  ingestion_status: IngestionStatus;
+  last_opened_at: string | null;
+}
+
+export interface DocumentDetail {
+  id: string;
+  title: string;
+  ingestion_status: IngestionStatus;
+  page_count: number;
+  normalized_content_url: string | null;
+}
+
+export interface DocumentStatus {
+  ingestion_status: IngestionStatus;
+  ingestion_error: string | null;
+}
+
+export interface NotReadyError {
+  error: "not_ready";
+  ingestion_status: IngestionStatus | null;
+}
+
+export interface UploadRejected {
+  error: string;
+  message: string;
+  limit: string | number;
+}
+
+export class UploadError extends Error {
+  constructor(public body: UploadRejected) {
+    super(body.message);
+  }
+}
+
+export async function uploadDocument(file: File): Promise<DocumentSummary> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  const response = await fetch(`${API_BASE_URL}/api/documents`, {
+    method: "POST",
+    body: formData,
+  });
+
+  if (!response.ok) {
+    const body = (await response.json()) as UploadRejected;
+    throw new UploadError(body);
+  }
+
+  return response.json();
+}
+
+export async function listDocuments(): Promise<DocumentSummary[]> {
+  const response = await fetch(`${API_BASE_URL}/api/documents`);
+  if (!response.ok) throw new Error("Failed to load the document library.");
+  return response.json();
+}
+
+export async function getDocumentStatus(id: string): Promise<DocumentStatus> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${id}/status`);
+  if (!response.ok) throw new Error("Failed to load document status.");
+  return response.json();
+}
+
+/** Result discriminates on `ready` so callers can render the "still processing"
+ * placeholder (Edge Case) without a separate status round-trip. */
+export type DocumentDetailResult =
+  | { ready: true; document: DocumentDetail }
+  | { ready: false; status: IngestionStatus };
+
+export async function getDocument(id: string): Promise<DocumentDetailResult> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${id}`);
+  if (response.status === 409) {
+    const body = (await response.json()) as NotReadyError;
+    return { ready: false, status: body.ingestion_status ?? "processing" };
+  }
+  if (!response.ok) throw new Error("Failed to load this document.");
+  const document = (await response.json()) as DocumentDetail;
+  return { ready: true, document };
+}
+
+export function getDocumentFileUrl(id: string): string {
+  return `${API_BASE_URL}/api/documents/${id}/file`;
+}
+
+export type ChatTurnStatus = "pending" | "complete" | "failed";
+
+export interface ChatTurnRead {
+  id: string;
+  question: string;
+  selected_text: string | null;
+  answer: string | null;
+  status: ChatTurnStatus;
+  cited_chunk_ids: string[];
+  created_at: string;
+}
+
+export async function getChatHistory(documentId: string): Promise<ChatTurnRead[]> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/chat`);
+  if (!response.ok) throw new Error("Failed to load chat history.");
+  return response.json();
+}
+
+interface ChatStreamHandlers {
+  onComplete: (data: { chat_turn_id: string; answer: string; cited_chunk_ids: string[] }) => void;
+  onError: (data: { chat_turn_id: string; message: string }) => void;
+}
+
+/**
+ * Consumes the POST /api/documents/{id}/chat SSE stream (contracts/api.md).
+ * EventSource can't send a POST body, so this parses `event:`/`data:` frames
+ * off a streamed fetch response by hand.
+ */
+export async function streamChat(
+  documentId: string,
+  body: { question: string; selected_text: string | null },
+  handlers: ChatStreamHandlers,
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/chat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+  if (response.status === 409) {
+    handlers.onError({ chat_turn_id: "", message: "This document isn't ready yet." });
+    return;
+  }
+  if (!response.ok || !response.body) {
+    handlers.onError({ chat_turn_id: "", message: "Failed to reach the explainer." });
+    return;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+
+    let frameEnd = buffer.indexOf("\n\n");
+    while (frameEnd !== -1) {
+      const frame = buffer.slice(0, frameEnd);
+      buffer = buffer.slice(frameEnd + 2);
+      dispatchFrame(frame, handlers);
+      frameEnd = buffer.indexOf("\n\n");
+    }
+  }
+}
+
+function dispatchFrame(frame: string, handlers: ChatStreamHandlers): void {
+  const eventLine = frame.split("\n").find((line) => line.startsWith("event: "));
+  const dataLine = frame.split("\n").find((line) => line.startsWith("data: "));
+  if (!eventLine || !dataLine) return;
+
+  const event = eventLine.slice("event: ".length);
+  const data = JSON.parse(dataLine.slice("data: ".length));
+
+  if (event === "complete") handlers.onComplete(data);
+  else if (event === "error") handlers.onError(data);
+}

@@ -1,0 +1,88 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import dynamic from "next/dynamic";
+
+import { ChatPanel } from "@/components/chat/ChatPanel";
+import { DocumentDetail, getDocument, getDocumentFileUrl, IngestionStatus } from "@/lib/api";
+
+// pdf.js touches browser-only globals (DOMMatrix, Canvas) at module-eval time,
+// so it must never run during SSR — ssr:false keeps it out of the server bundle.
+const PdfViewer = dynamic(
+  () => import("@/components/viewer/PdfViewer").then((mod) => mod.PdfViewer),
+  { ssr: false, loading: () => <p className="text-sm text-gray-500">Loading viewer...</p> },
+);
+
+const POLL_INTERVAL_MS = 2000;
+
+export default function DocumentPage() {
+  const params = useParams<{ id: string }>();
+  const documentId = params.id;
+
+  const [document, setDocument] = useState<DocumentDetail | null>(null);
+  const [status, setStatus] = useState<IngestionStatus>("processing");
+  const [error, setError] = useState<string | null>(null);
+  // Lifted selection state: PdfViewer writes here, the chat input reads from it
+  // (FR-004/FR-007 — a pure client-side handoff, no backend round-trip).
+  const [chatInput, setChatInput] = useState("");
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function poll() {
+      try {
+        const result = await getDocument(documentId);
+        if (cancelled) return;
+        if (result.ready) {
+          setDocument(result.document);
+          setStatus("ready");
+        } else {
+          setStatus(result.status);
+        }
+        setError(null);
+      } catch {
+        if (!cancelled) setError("Could not load this document.");
+      }
+    }
+
+    poll();
+    const interval = setInterval(poll, POLL_INTERVAL_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [documentId]);
+
+  if (error) {
+    return <p className="p-8 text-sm text-red-600">{error}</p>;
+  }
+
+  if (status !== "ready" || !document) {
+    return (
+      <main className="p-8">
+        <p className="text-sm text-gray-500">
+          {status === "failed"
+            ? "This document failed to process and can't be opened."
+            : "This document is still processing — check back in a moment."}
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <main className="grid h-screen grid-cols-2 gap-4 p-4">
+      <section className="overflow-y-auto rounded-md border border-gray-200 p-4">
+        {document.normalized_content_url && (
+          <PdfViewer
+            fileUrl={getDocumentFileUrl(documentId)}
+            onTextSelected={setChatInput}
+          />
+        )}
+      </section>
+      <section className="flex flex-col rounded-md border border-gray-200 p-4">
+        <ChatPanel documentId={documentId} inputValue={chatInput} onInputChange={setChatInput} />
+      </section>
+    </main>
+  );
+}
