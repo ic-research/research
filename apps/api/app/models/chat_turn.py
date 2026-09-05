@@ -32,7 +32,11 @@ class ChatTurn(Base):
     question: Mapped[str] = mapped_column(Text, nullable=False)
     answer: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[ChatTurnStatus] = mapped_column(
-        Enum(ChatTurnStatus, name="chat_turn_status"),
+        Enum(
+            ChatTurnStatus,
+            name="chat_turn_status",
+            values_callable=lambda enum_cls: [member.value for member in enum_cls],
+        ),
         nullable=False,
         default=ChatTurnStatus.PENDING,
     )

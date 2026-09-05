@@ -127,10 +127,10 @@ Monorepo per plan.md: `apps/api/app/...` (FastAPI backend), `apps/api/tests/...`
 
 ## Phase 6: Polish & Cross-Cutting Concerns
 
-- [ ] T041 [P] Run all six quickstart.md validation scenarios end-to-end and record results
-- [ ] T042 [P] Verify the provider-swap property (rerun the contract + integration suite with `MODEL_PROVIDER` changed, per platform SC-006) with zero code changes
-- [ ] T043 Add human-readable failure-reason mapping for the three known parse-failure cases (corrupted / password-protected / no extractable text) in `apps/api/app/ingestion/parse.py`
-- [ ] T044 [P] Add developer setup notes for running this feature's stack in `apps/api/README.md` and `apps/web/README.md`
+- [X] T041 [P] Run all six quickstart.md validation scenarios end-to-end and record results
+- [X] T042 [P] Verify the provider-swap property (rerun the contract + integration suite with `MODEL_PROVIDER` changed, per platform SC-006) with zero code changes
+- [X] T043 Add human-readable failure-reason mapping for the three known parse-failure cases (corrupted / password-protected / no extractable text) in `apps/api/app/ingestion/parse.py`
+- [X] T044 [P] Add developer setup notes for running this feature's stack in `apps/api/README.md` and `apps/web/README.md`
 
 ---
 

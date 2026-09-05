@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 
 import { ChatPanel } from "@/components/chat/ChatPanel";
+import { NotesEditor } from "@/components/notes/NotesEditor";
 import { DocumentDetail, getDocument, getDocumentFileUrl, IngestionStatus } from "@/lib/api";
 
 // pdf.js touches browser-only globals (DOMMatrix, Canvas) at module-eval time,
@@ -71,7 +72,7 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className="grid h-screen grid-cols-2 gap-4 p-4">
+    <main className="grid h-screen grid-cols-3 gap-4 p-4">
       <section className="overflow-y-auto rounded-md border border-gray-200 p-4">
         {document.normalized_content_url && (
           <PdfViewer
@@ -82,6 +83,9 @@ export default function DocumentPage() {
       </section>
       <section className="flex flex-col rounded-md border border-gray-200 p-4">
         <ChatPanel documentId={documentId} inputValue={chatInput} onInputChange={setChatInput} />
+      </section>
+      <section className="flex flex-col rounded-md border border-gray-200 p-4">
+        <NotesEditor documentId={documentId} />
       </section>
     </main>
   );

@@ -167,3 +167,64 @@ function dispatchFrame(frame: string, handlers: ChatStreamHandlers): void {
   if (event === "complete") handlers.onComplete(data);
   else if (event === "error") handlers.onError(data);
 }
+
+export interface NoteProposalRead {
+  selected_passage: string;
+  suggestion: string;
+}
+
+export interface NoteRead {
+  note_id: string;
+  content: string;
+  updated_at: string;
+  pending_proposal: NoteProposalRead | null;
+}
+
+export async function getNote(documentId: string): Promise<NoteRead> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/note`);
+  if (!response.ok) throw new Error("Failed to load your notes.");
+  return response.json();
+}
+
+export async function patchNote(noteId: string, content: string): Promise<NoteRead> {
+  const response = await fetch(`${API_BASE_URL}/api/notes/${noteId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+  if (!response.ok) throw new Error("save_failed");
+  return response.json();
+}
+
+export class ExtendError extends Error {}
+
+export async function extendNote(
+  noteId: string,
+  body: { selected_passage: string; selection_start: number; selection_end: number },
+): Promise<NoteProposalRead> {
+  const response = await fetch(`${API_BASE_URL}/api/notes/${noteId}/extend`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    throw new ExtendError(errorBody?.message ?? "The extender failed to respond.");
+  }
+  return response.json();
+}
+
+export async function acceptProposal(noteId: string): Promise<NoteRead> {
+  const response = await fetch(`${API_BASE_URL}/api/notes/${noteId}/proposal/accept`, {
+    method: "POST",
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => null);
+    throw new ExtendError(errorBody?.detail ?? "Could not accept the suggestion.");
+  }
+  return response.json();
+}
+
+export async function discardProposal(noteId: string): Promise<void> {
+  await fetch(`${API_BASE_URL}/api/notes/${noteId}/proposal/discard`, { method: "POST" });
+}

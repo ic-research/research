@@ -65,3 +65,47 @@ class ChatTurnRead(BaseModel):
     status: ChatTurnStatus
     cited_chunk_ids: list[uuid.UUID]
     created_at: datetime
+
+
+class NoteProposalRead(BaseModel):
+    """Embedded in GET .../note, and the response body of POST .../extend."""
+
+    selected_passage: str
+    suggestion: str
+
+
+class NoteRead(BaseModel):
+    """GET /api/documents/{id}/note response body."""
+
+    note_id: uuid.UUID
+    content: str
+    updated_at: datetime
+    pending_proposal: NoteProposalRead | None = None
+
+
+class NotePatch(BaseModel):
+    """PATCH /api/notes/{note_id} request body."""
+
+    content: str
+
+
+class ExtendRequest(BaseModel):
+    """POST /api/notes/{note_id}/extend request body."""
+
+    selected_passage: str
+    selection_start: int
+    selection_end: int
+
+
+class EmptySelectionError(BaseModel):
+    """422 response body when POST .../extend is missing a selection (FR-007)."""
+
+    error: str = "empty_selection"
+    message: str = "Select a passage in your note before asking for an extension."
+
+
+class ExtendFailedError(BaseModel):
+    """502 response body when the note-extender agent fails/times out (FR-011)."""
+
+    error: str = "extend_failed"
+    message: str

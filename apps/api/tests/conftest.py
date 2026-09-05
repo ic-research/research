@@ -6,29 +6,47 @@ from datetime import datetime, timezone
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import inspect as sa_inspect
 
 from app.db.session import get_session
 from app.main import app
 
 
+def _pk_attr_name(cls) -> str:
+    """Works for any single-column PK, whatever it's named (Note uses `id`,
+    NoteProposal uses `note_id`) — avoids hardcoding `.id` everywhere below."""
+    return sa_inspect(cls).primary_key[0].name
+
+
+_TIMESTAMP_FIELDS = ("created_at", "updated_at")
+
+
 class FakeAsyncSession:
     def __init__(self):
-        self._objects: dict[uuid.UUID, object] = {}
+        self._objects: dict[tuple[type, object], object] = {}
+
+    def _key(self, obj) -> tuple[type, object]:
+        return (type(obj), getattr(obj, _pk_attr_name(type(obj))))
 
     def add(self, obj):
-        if getattr(obj, "id", None) is None:
-            obj.id = uuid.uuid4()
-        self._objects[obj.id] = obj
+        pk_name = _pk_attr_name(type(obj))
+        if getattr(obj, pk_name, None) is None:
+            setattr(obj, pk_name, uuid.uuid4())
+        self._objects[self._key(obj)] = obj
+
+    async def delete(self, obj):
+        self._objects.pop(self._key(obj), None)
 
     async def commit(self):
         pass
 
     async def refresh(self, obj):
-        if getattr(obj, "created_at", None) is None:
-            obj.created_at = datetime.now(timezone.utc)
+        for field in _TIMESTAMP_FIELDS:
+            if hasattr(obj, field) and getattr(obj, field, None) is None:
+                setattr(obj, field, datetime.now(timezone.utc))
 
     async def get(self, model, pk):
-        return self._objects.get(pk)
+        return self._objects.get((model, pk))
 
     async def execute(self, stmt):
         # Filters by the queried entity type (from the unexecuted Select object,
@@ -58,6 +76,9 @@ class _FakeScalars:
 
     def all(self):
         return self._items
+
+    def first(self):
+        return self._items[0] if self._items else None
 
 
 @pytest.fixture

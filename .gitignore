@@ -16,3 +16,4 @@ playwright-report/
 blob-report/
 .pytest_cache/
 .ruff_cache/
+*.tsbuildinfo
