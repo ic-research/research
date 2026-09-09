@@ -4,9 +4,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Environment-driven configuration. No provider SDK is chosen here directly —
-    MODEL_PROVIDER only selects which LangChain integration app/providers/* builds
-    (constitution Principle III)."""
+    """Environment-driven bootstrap configuration.
+
+    MODEL_PROVIDER / EMBEDDING_PROVIDER select which LangChain integration
+    app/providers/* builds (constitution Principle III). User overrides from the
+    Settings UI are stored in Postgres and merged on top of these values in
+    app.providers.runtime — this class stays the .env / process-env source.
+    """
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

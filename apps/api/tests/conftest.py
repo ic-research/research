@@ -10,6 +10,7 @@ from sqlalchemy import inspect as sa_inspect
 
 from app.db.session import get_session
 from app.main import app
+from app.providers.runtime import set_provider_runtime
 
 
 def _pk_attr_name(cls) -> str:
@@ -19,6 +20,21 @@ def _pk_attr_name(cls) -> str:
 
 
 _TIMESTAMP_FIELDS = ("created_at", "updated_at")
+
+
+@pytest.fixture(autouse=True)
+def reset_provider_runtime():
+    """Each test starts from .env only — a prior Settings PUT must not leak."""
+    from app.providers.embeddings import get_embeddings
+    from app.providers.llm import get_chat_model
+
+    set_provider_runtime(None)
+    get_chat_model.cache_clear()
+    get_embeddings.cache_clear()
+    yield
+    set_provider_runtime(None)
+    get_chat_model.cache_clear()
+    get_embeddings.cache_clear()
 
 
 class FakeAsyncSession:

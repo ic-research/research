@@ -1,19 +1,30 @@
+import logging
+import shutil
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
+from app.db.qdrant import delete_document_points
 from app.db.redis import get_arq_pool
 from app.db.session import get_session
+from app.ingestion.arxiv import ArxivError, fetch_arxiv_pdf, parse_arxiv_id
+from app.models.article import Article
+from app.models.chat_turn import ChatTurn
+from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
-from app.models.schemas import DocumentDetail, DocumentStatus, DocumentSummary, NotReadyError
+from app.models.evaluation_report import EvaluationReport
+from app.models.note import Note
+from app.models.note_proposal import NoteProposal
+from app.models.schemas import DocumentDetail, DocumentRename, DocumentStatus, DocumentSummary
 
 router = APIRouter()
+logger = logging.getLogger("efficio_research.documents")
 
 _SUPPORTED_EXTENSIONS = (".pdf", ".docx")
 _ORIGINALS_DIR = Path("data/documents")
@@ -33,12 +44,64 @@ async def enqueue_ingestion_job(document_id: uuid.UUID, file_bytes: bytes, filen
 
 @router.post("", status_code=201, response_model=DocumentSummary)
 async def upload_document(
-    file: UploadFile,
+    file: UploadFile | None = File(default=None),
+    url: str | None = Form(default=None),
     session: AsyncSession = Depends(get_session),
 ):
-    settings = get_settings()
-    filename = file.filename or "upload"
+    has_file = file is not None and bool(file.filename)
+    has_url = bool((url or "").strip())
+    if has_file and has_url:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "invalid_upload",
+                "message": "Send a PDF file or an arXiv link, not both.",
+            },
+        )
+    if not has_file and not has_url:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "invalid_upload",
+                "message": "Choose a PDF file or paste an arXiv link.",
+            },
+        )
 
+    if has_url:
+        arxiv_id = parse_arxiv_id(url or "")
+        if arxiv_id is None:
+            return JSONResponse(
+                status_code=422,
+                content={
+                    "error": "unsupported_url",
+                    "message": "Paste an arXiv abs or pdf link.",
+                },
+            )
+        try:
+            file_bytes, title = await fetch_arxiv_pdf(arxiv_id)
+        except ArxivError as exc:
+            status_code = 422 if exc.error == "file_too_large" else 502
+            content: dict = {"error": exc.error, "message": exc.message}
+            if exc.error == "file_too_large":
+                content["limit"] = "20MB"
+            return JSONResponse(status_code=status_code, content=content)
+        filename = f"{arxiv_id.replace('/', '_')}.pdf"
+        return await _store_and_enqueue(session, file_bytes, filename, title)
+
+    assert file is not None
+    filename = file.filename or "upload"
+    file_bytes = await file.read()
+    title = filename.rsplit(".", 1)[0]
+    return await _store_and_enqueue(session, file_bytes, filename, title)
+
+
+async def _store_and_enqueue(
+    session: AsyncSession,
+    file_bytes: bytes,
+    filename: str,
+    title: str,
+) -> DocumentSummary | JSONResponse:
+    settings = get_settings()
     if not filename.lower().endswith(_SUPPORTED_EXTENSIONS):
         return JSONResponse(
             status_code=422,
@@ -47,8 +110,6 @@ async def upload_document(
                 "message": "Only PDF and Docx files are supported.",
             },
         )
-
-    file_bytes = await file.read()
 
     if len(file_bytes) > settings.max_document_size_bytes:
         return JSONResponse(
@@ -72,7 +133,7 @@ async def upload_document(
         )
 
     document = Document(
-        title=filename.rsplit(".", 1)[0],
+        title=title,
         source_filename=filename,
         file_size_bytes=len(file_bytes),
         page_count=page_count,
@@ -131,38 +192,17 @@ async def list_documents(session: AsyncSession = Depends(get_session)):
 @router.get("/{document_id}")
 async def get_document_detail(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     document = await get_document_or_404(session, document_id)
-
-    if document.ingestion_status != IngestionStatus.READY:
-        return JSONResponse(
-            status_code=409,
-            content=NotReadyError(ingestion_status=document.ingestion_status).model_dump(mode="json"),
-        )
-
     document.last_opened_at = datetime.now(timezone.utc)
     await session.commit()
     await session.refresh(document)
-
-    return DocumentDetail(
-        id=document.id,
-        title=document.title,
-        ingestion_status=document.ingestion_status,
-        page_count=document.page_count,
-        normalized_content_url=f"/api/documents/{document.id}/file",
-    )
+    return _to_detail(document)
 
 
 @router.get("/{document_id}/file")
 async def get_document_file(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
-    """Serves the original uploaded bytes so the PdfViewer (Story 2) can render
-    the real document, not just its normalized text."""
+    """Serves the original uploaded bytes so the PdfViewer can render the paper
+    as soon as it is saved — including while the search index is still building."""
     document = await get_document_or_404(session, document_id)
-
-    if document.ingestion_status != IngestionStatus.READY:
-        return JSONResponse(
-            status_code=409,
-            content=NotReadyError(ingestion_status=document.ingestion_status).model_dump(mode="json"),
-        )
-
     file_path = original_file_path(document.id, document.source_filename)
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="Original file not found")
@@ -180,6 +220,105 @@ async def get_document_status(document_id: uuid.UUID, session: AsyncSession = De
         ingestion_status=document.ingestion_status,
         ingestion_error=document.ingestion_error,
     )
+
+
+def _to_summary(document: Document) -> DocumentSummary:
+    return DocumentSummary(
+        id=document.id,
+        title=document.title,
+        ingestion_status=document.ingestion_status,
+        last_opened_at=document.last_opened_at,
+    )
+
+
+def _to_detail(document: Document) -> DocumentDetail:
+    return DocumentDetail(
+        id=document.id,
+        title=document.title,
+        ingestion_status=document.ingestion_status,
+        page_count=document.page_count,
+        normalized_content_url=f"/api/documents/{document.id}/file",
+        ingestion_error=document.ingestion_error,
+    )
+
+
+@router.patch("/{document_id}", response_model=DocumentSummary)
+async def rename_document(
+    document_id: uuid.UUID,
+    body: DocumentRename,
+    session: AsyncSession = Depends(get_session),
+):
+    document = await get_document_or_404(session, document_id)
+    title = body.title.strip()
+    if not title:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_title", "message": "Name cannot be empty."},
+        )
+    if len(title) > 200:
+        return JSONResponse(
+            status_code=422,
+            content={"error": "invalid_title", "message": "Name must be 200 characters or fewer."},
+        )
+    document.title = title
+    await session.commit()
+    await session.refresh(document)
+    return _to_summary(document)
+
+
+@router.delete("/{document_id}", status_code=204)
+async def delete_document(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    document = await get_document_or_404(session, document_id)
+    await _delete_document_tree(session, document)
+    await session.commit()
+    logger.info("Deleted document %s", document_id)
+    return Response(status_code=204)
+
+
+async def _rows_for_document(session: AsyncSession, model, document_id: uuid.UUID):
+    items = (await session.execute(select(model))).scalars().all()
+    return [item for item in items if getattr(item, "document_id", None) == document_id]
+
+
+def _purge_document_files(document: Document, chat_turns: list[ChatTurn]) -> None:
+    folder = Path("data/documents") / str(document.id)
+    shutil.rmtree(folder, ignore_errors=True)
+    if document.normalized_markdown_path:
+        Path(document.normalized_markdown_path).unlink(missing_ok=True)
+    (Path("data/documents") / f"{document.id}.md").unlink(missing_ok=True)
+    for turn in chat_turns:
+        for image in turn.images or []:
+            if isinstance(image, dict) and image.get("path"):
+                Path(image["path"]).unlink(missing_ok=True)
+
+
+async def _delete_document_tree(session: AsyncSession, document: Document) -> None:
+    """Drop vectors, files, and every row scoped to this paper."""
+    delete_document_points(document.id)
+
+    notes = await _rows_for_document(session, Note, document.id)
+    for note in notes:
+        proposal = await session.get(NoteProposal, note.id)
+        if proposal is not None:
+            await session.delete(proposal)
+        await session.delete(note)
+
+    articles = await _rows_for_document(session, Article, document.id)
+    for article in articles:
+        report = await session.get(EvaluationReport, article.id)
+        if report is not None:
+            await session.delete(report)
+        await session.delete(article)
+
+    chat_turns = await _rows_for_document(session, ChatTurn, document.id)
+    _purge_document_files(document, chat_turns)
+    for turn in chat_turns:
+        await session.delete(turn)
+
+    for chunk in await _rows_for_document(session, ChunkRef, document.id):
+        await session.delete(chunk)
+
+    await session.delete(document)
 
 
 async def get_document_or_404(session: AsyncSession, document_id: uuid.UUID) -> Document:

@@ -21,6 +21,7 @@ from app.models.schemas import (
     ReviseSectionRequest,
     SectionNotFoundError,
 )
+from app.providers.runtime import refresh_provider_runtime
 
 router = APIRouter()
 
@@ -65,6 +66,7 @@ async def generate_article(document_id: uuid.UUID, session: AsyncSession = Depen
     if not notes_content.strip():
         return JSONResponse(status_code=409, content=NoNotesError().model_dump())
 
+    await refresh_provider_runtime(session)
     result = await run_article_writer(notes_content)
     if result["status"] != "complete":
         return JSONResponse(
@@ -108,6 +110,7 @@ async def evaluate_article(article_id: uuid.UUID, session: AsyncSession = Depend
     article = await _get_article_or_404(session, article_id)
     notes_content = await _get_note_content(session, article.document_id)
 
+    await refresh_provider_runtime(session)
     result = await run_article_evaluator(notes_content, article.title, article.sections)
     if result["status"] != "complete":
         return JSONResponse(
@@ -160,6 +163,7 @@ async def revise_section(
         )
 
     notes_content = await _get_note_content(session, article.document_id)
+    await refresh_provider_runtime(session)
     result = await run_revise_section(
         notes_content, article.title, article.sections, index, body.instruction
     )

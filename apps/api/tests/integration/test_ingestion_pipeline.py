@@ -52,6 +52,11 @@ async def test_ingestion_job_updates_document_status(monkeypatch):
 
     class FakeSession:
         async def get(self, model, pk):
+            from app.models.document import Document
+
+            if model is not Document:
+                return None
+
             class _Doc:
                 id = document_id
                 normalized_markdown_path = None

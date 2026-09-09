@@ -16,6 +16,7 @@ from app.ingestion.embed import embed_and_store_chunks
 from app.ingestion.parse import ParseError, parse_document
 from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
+from app.providers.runtime import refresh_provider_runtime
 
 logger = logging.getLogger("efficio_research.ingestion")
 
@@ -29,6 +30,7 @@ async def get_session_for_job() -> AsyncGenerator[AsyncSession, None]:
 
 async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename: str) -> None:
     async for session in get_session_for_job():
+        await refresh_provider_runtime(session)
         document = await session.get(Document, uuid.UUID(document_id))
         if document is None:
             logger.warning("Ingestion job fired for missing document %s", document_id)

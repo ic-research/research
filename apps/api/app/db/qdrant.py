@@ -1,9 +1,20 @@
+import logging
+import uuid
 from functools import lru_cache
 
 from qdrant_client import QdrantClient
-from qdrant_client.models import Distance, PayloadSchemaType, VectorParams
+from qdrant_client.models import (
+    Distance,
+    FieldCondition,
+    Filter,
+    MatchValue,
+    PayloadSchemaType,
+    VectorParams,
+)
 
 from app.config import get_settings
+
+logger = logging.getLogger("efficio_research.qdrant")
 
 # Chosen to match Voyage AI's voyage-3 embedding dimension (platform default embedder,
 # see app/providers/embeddings.py); update if EMBEDDING_MODEL_NAME changes to a model
@@ -33,3 +44,24 @@ def ensure_collection(embedding_dim: int = DEFAULT_EMBEDDING_DIM) -> None:
             field_name="document_id",
             field_schema=PayloadSchemaType.KEYWORD,
         )
+
+
+def delete_document_points(document_id: uuid.UUID) -> None:
+    """Remove every Qdrant point tagged with this document_id. Missing collections
+    or a down vector store must not block deleting the paper from Postgres."""
+    try:
+        client = get_qdrant_client()
+        collection_name = get_settings().qdrant_collection
+        if not client.collection_exists(collection_name):
+            return
+        client.delete(
+            collection_name=collection_name,
+            points_selector=Filter(
+                must=[
+                    FieldCondition(key="document_id", match=MatchValue(value=str(document_id))),
+                ]
+            ),
+            wait=True,
+        )
+    except Exception:
+        logger.warning("Could not delete Qdrant points for document %s", document_id, exc_info=True)

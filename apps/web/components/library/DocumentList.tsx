@@ -2,9 +2,10 @@
 
 import { FileText } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
+import { DocumentMenu } from "@/components/library/DocumentMenu";
 import { DocumentSummary, getDocumentStatus, listDocuments } from "@/lib/api";
 
 const POLL_INTERVAL_MS = 2000;
@@ -22,6 +23,7 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
     let cancelled = false;
@@ -67,7 +69,7 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
   if (documents.length === 0) {
     return (
       <p className="px-2.5 text-xs leading-relaxed text-muted-foreground">
-        No documents yet — upload your first paper above.
+        No papers yet. Use Upload to add one.
       </p>
     );
   }
@@ -75,27 +77,34 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
   return (
     <ul className="flex flex-col gap-1">
       {documents.map((doc) => {
-        const isOpenable = doc.ingestion_status === "ready";
         const isActive = pathname === `/documents/${doc.id}`;
 
         return (
-          <li key={doc.id}>
+          <li key={doc.id} className="group flex items-center gap-0.5">
             <Link
-              href={isOpenable ? `/documents/${doc.id}` : "#"}
-              aria-disabled={!isOpenable}
+              href={`/documents/${doc.id}`}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm transition-colors ${
+              className={`flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${
                 isActive
                   ? "bg-sidebar-accent font-medium text-foreground"
-                  : isOpenable
-                    ? "text-sidebar-foreground hover:bg-sidebar-accent"
-                    : "pointer-events-none text-muted-foreground"
+                  : "text-sidebar-foreground hover:bg-sidebar-accent"
               }`}
             >
               <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
               <span className="min-w-0 flex-1 truncate">{doc.title}</span>
               <StatusDot status={doc.ingestion_status} />
             </Link>
+            <DocumentMenu
+              documentId={doc.id}
+              title={doc.title}
+              onRenamed={(title) =>
+                setDocuments((prev) => prev.map((item) => (item.id === doc.id ? { ...item, title } : item)))
+              }
+              onDeleted={() => {
+                setDocuments((prev) => prev.filter((item) => item.id !== doc.id));
+                if (pathname === `/documents/${doc.id}`) router.push("/");
+              }}
+            />
           </li>
         );
       })}

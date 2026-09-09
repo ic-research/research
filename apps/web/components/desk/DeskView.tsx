@@ -4,6 +4,7 @@ import { FileText, PenLine, BookOpen, ScrollText } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
+import { DocumentMenu } from "@/components/library/DocumentMenu";
 import { UploadButton } from "@/components/library/UploadButton";
 import { DeskDocument, DeskRead, IngestionStatus, getDesk } from "@/lib/api";
 
@@ -100,7 +101,7 @@ export function DeskView() {
           <div className="flex justify-center">
             <UploadButton layout="toolbar" onUploaded={refresh} />
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">PDF or Docx, up to 100 pages / 20MB.</p>
+          <p className="mt-3 text-xs text-muted-foreground">PDF or an arXiv link, up to 100 pages / 20MB.</p>
         </div>
       </main>
     );
@@ -164,7 +165,7 @@ export function DeskView() {
             ) : (
               <ul className="flex flex-col gap-1">
                 {continueDocs.map((doc) => (
-                  <PaperRow key={doc.id} doc={doc} />
+                  <PaperRow key={doc.id} doc={doc} onChanged={refresh} />
                 ))}
               </ul>
             )}
@@ -175,7 +176,7 @@ export function DeskView() {
               <h2 className="mb-3 text-sm font-medium text-foreground">Needs attention</h2>
               <ul className="flex flex-col gap-1">
                 {attentionDocs.map((doc) => (
-                  <PaperRow key={doc.id} doc={doc} detail={attentionReason(doc) ?? undefined} />
+                  <PaperRow key={doc.id} doc={doc} detail={attentionReason(doc) ?? undefined} onChanged={refresh} />
                 ))}
               </ul>
             </section>
@@ -186,8 +187,15 @@ export function DeskView() {
   );
 }
 
-function PaperRow({ doc, detail }: { doc: DeskDocument; detail?: string }) {
-  const openable = doc.ingestion_status === "ready";
+function PaperRow({
+  doc,
+  detail,
+  onChanged,
+}: {
+  doc: DeskDocument;
+  detail?: string;
+  onChanged: () => void;
+}) {
   const marks = [
     doc.has_notes ? "Notes" : doc.ingestion_status === "ready" ? "No notes" : null,
     doc.has_article ? "Article" : null,
@@ -205,19 +213,20 @@ function PaperRow({ doc, detail }: { doc: DeskDocument; detail?: string }) {
     </>
   );
 
-  const rowClass = `flex items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm transition-colors ${
-    openable ? "text-foreground hover:bg-accent" : "text-muted-foreground"
-  }`;
-
-  if (!openable) {
-    return <li className={rowClass}>{content}</li>;
-  }
+  const rowClass =
+    "flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm text-foreground transition-colors hover:bg-accent";
 
   return (
-    <li>
+    <li className="flex items-center gap-0.5">
       <Link href={`/documents/${doc.id}`} className={rowClass}>
         {content}
       </Link>
+      <DocumentMenu
+        documentId={doc.id}
+        title={doc.title}
+        onRenamed={onChanged}
+        onDeleted={onChanged}
+      />
     </li>
   );
 }

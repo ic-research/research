@@ -17,13 +17,15 @@ class DocumentSummary(BaseModel):
 
 
 class DocumentDetail(BaseModel):
-    """GET /api/documents/{id} response body."""
+    """GET /api/documents/{id} response body. Returned as soon as the paper exists,
+    including while ingestion is still running (the original file is already on disk)."""
 
     id: uuid.UUID
     title: str
     ingestion_status: IngestionStatus
     page_count: int
     normalized_content_url: str | None = None
+    ingestion_error: str | None = None
 
 
 class DocumentStatus(BaseModel):
@@ -46,6 +48,12 @@ class NotReadyError(BaseModel):
 
     error: str = "not_ready"
     ingestion_status: IngestionStatus | None = None
+
+
+class DocumentRename(BaseModel):
+    """PATCH /api/documents/{id} — display title only; the original filename is unchanged."""
+
+    title: str
 
 
 class ChatImagePayload(BaseModel):
@@ -207,3 +215,68 @@ class DeskRead(BaseModel):
     notes_started: int
     articles_drafted: int
     documents: list[DeskDocument]
+
+
+class CatalogModel(BaseModel):
+    id: str
+    label: str
+
+
+class CatalogProvider(BaseModel):
+    id: str
+    label: str
+    models: list[CatalogModel]
+
+
+class ProviderCatalog(BaseModel):
+    chat: list[CatalogProvider]
+    embedding: list[CatalogProvider]
+
+
+class ProviderSources(BaseModel):
+    chat_provider: str | None = None
+    chat_model_name: str | None = None
+    embedding_provider: str | None = None
+    embedding_model_name: str | None = None
+    openai_api_key: str | None = None
+    anthropic_api_key: str | None = None
+
+
+class ProviderSettingsRead(BaseModel):
+    """GET /api/settings/providers — merged env + user overrides. Keys are masked."""
+
+    chat_provider: str
+    chat_model_name: str
+    embedding_provider: str
+    embedding_model_name: str
+    openai_api_key_set: bool
+    openai_api_key_masked: str | None = None
+    anthropic_api_key_set: bool
+    anthropic_api_key_masked: str | None = None
+    has_user_overrides: bool
+    sources: ProviderSources
+    catalog: ProviderCatalog
+
+
+class ProviderSettingsCreate(BaseModel):
+    chat_provider: str
+    chat_model_name: str
+    embedding_provider: str
+    embedding_model_name: str
+    openai_api_key: str | None = None
+    anthropic_api_key: str | None = None
+
+
+class ProviderSettingsUpdate(BaseModel):
+    """PUT /api/settings/providers — omitted fields keep their stored override.
+
+    For API keys, omit or send \"\" to leave the saved key unchanged; send null
+    to clear the user override and fall back to .env.
+    """
+
+    chat_provider: str | None = None
+    chat_model_name: str | None = None
+    embedding_provider: str | None = None
+    embedding_model_name: str | None = None
+    openai_api_key: str | None = None
+    anthropic_api_key: str | None = None

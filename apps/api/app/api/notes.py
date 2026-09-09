@@ -18,6 +18,7 @@ from app.models.schemas import (
     NoteProposalRead,
     NoteRead,
 )
+from app.providers.runtime import refresh_provider_runtime
 
 router = APIRouter()
 
@@ -79,6 +80,7 @@ async def extend_note(note_id: uuid.UUID, body: ExtendRequest, session: AsyncSes
     if not body.selected_passage.strip():
         return JSONResponse(status_code=422, content=EmptySelectionError().model_dump())
 
+    await refresh_provider_runtime(session)
     result = await run_note_extender(
         note_id=note.id,
         selected_passage=body.selected_passage,

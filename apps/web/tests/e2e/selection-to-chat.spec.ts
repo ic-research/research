@@ -49,18 +49,31 @@ test("selecting text in the viewer populates the chat input", async ({ page }) =
   await expect(page.getByLabel("chat-input")).toHaveValue(EXPECTED_TEXT);
 });
 
-test("a still-processing document shows a placeholder, not the viewer", async ({ page }) => {
+test("a still-processing document opens the viewer with chat locked", async ({ page }) => {
   const processingId = "22222222-2222-2222-2222-222222222222";
 
   await page.route(`**/api/documents/${processingId}`, async (route) => {
     await route.fulfill({
-      status: 409,
+      status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ error: "not_ready", ingestion_status: "processing" }),
+      body: JSON.stringify({
+        id: processingId,
+        title: "Incoming Paper",
+        ingestion_status: "processing",
+        page_count: 1,
+        normalized_content_url: `/api/documents/${processingId}/file`,
+        ingestion_error: null,
+      }),
     });
+  });
+
+  await page.route(`**/api/documents/${processingId}/file`, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/pdf", path: FIXTURE_PDF });
   });
 
   await page.goto(`/documents/${processingId}`);
 
-  await expect(page.getByText(/still processing/i)).toBeVisible();
+  await expect(page.getByText(/Preparing this paper/i)).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Chat" })).toBeDisabled();
+  await expect(page.getByLabel("chat-input")).toHaveCount(0);
 });

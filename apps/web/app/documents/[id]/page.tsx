@@ -12,10 +12,8 @@ import {
   CompanionPanel,
   CompanionTab,
 } from "@/components/workspace/CompanionPanel";
-import { DocumentDetail, getDocument, getDocumentFileUrl, IngestionStatus } from "@/lib/api";
+import { DocumentDetail, getDocument, getDocumentFileUrl, getDocumentStatus } from "@/lib/api";
 
-// pdf.js touches browser-only globals (DOMMatrix, Canvas) at module-eval time,
-// so it must never run during SSR — ssr:false keeps it out of the server bundle.
 const PdfViewer = dynamic(
   () => import("@/components/viewer/PdfViewer").then((mod) => mod.PdfViewer),
   { ssr: false, loading: () => <p className="text-sm text-muted-foreground">Loading viewer...</p> },
@@ -28,10 +26,7 @@ export default function DocumentPage() {
   const documentId = params.id;
 
   const [document, setDocument] = useState<DocumentDetail | null>(null);
-  const [status, setStatus] = useState<IngestionStatus>("processing");
   const [error, setError] = useState<string | null>(null);
-  // Lifted selection state: PdfViewer writes here, the chat input reads from it
-  // (FR-004/FR-007 — a pure client-side handoff, no backend round-trip).
   const [chatInput, setChatInput] = useState("");
   const [chatImages, setChatImages] = useState<File[]>([]);
   const [companionTab, setCompanionTab] = useState<CompanionTab>("chat");
@@ -39,38 +34,68 @@ export default function DocumentPage() {
 
   useEffect(() => {
     let cancelled = false;
+    let interval: ReturnType<typeof setInterval> | undefined;
 
-    async function poll() {
+    async function loadDetail() {
       try {
-        const result = await getDocument(documentId);
+        const next = await getDocument(documentId);
         if (cancelled) return;
-        if (result.ready) {
-          setDocument(result.document);
-          setStatus("ready");
-        } else {
-          setStatus(result.status);
-        }
+        setDocument(next);
         setError(null);
+        if (next.ingestion_status !== "processing" && interval) {
+          clearInterval(interval);
+          interval = undefined;
+        }
       } catch {
         if (!cancelled) setError("Could not load this document.");
       }
     }
 
-    poll();
-    const interval = setInterval(poll, POLL_INTERVAL_MS);
+    async function pollStatus() {
+      try {
+        const status = await getDocumentStatus(documentId);
+        if (cancelled) return;
+        if (status.ingestion_status === "processing") {
+          setDocument((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ingestion_status: status.ingestion_status,
+                  ingestion_error: status.ingestion_error,
+                }
+              : prev,
+          );
+          return;
+        }
+        if (interval) {
+          clearInterval(interval);
+          interval = undefined;
+        }
+        await loadDetail();
+      } catch {
+        /* next tick retries */
+      }
+    }
+
+    interval = setInterval(pollStatus, POLL_INTERVAL_MS);
+    loadDetail();
     return () => {
       cancelled = true;
-      clearInterval(interval);
+      if (interval) clearInterval(interval);
     };
   }, [documentId]);
 
+  const ready = document?.ingestion_status === "ready";
+
   function handleTextSelected(text: string) {
+    if (!ready) return;
     setCompanionOpen(true);
     setCompanionTab("chat");
     setChatInput(text);
   }
 
   function handleRegionCaptured(file: File) {
+    if (!ready) return;
     setCompanionOpen(true);
     setCompanionTab("chat");
     setChatImages((prev) => (prev.length >= 8 ? prev : [...prev, file]));
@@ -80,17 +105,30 @@ export default function DocumentPage() {
     return <p className="p-8 text-sm text-destructive">{error}</p>;
   }
 
-  if (status !== "ready" || !document) {
+  if (!document) {
     return (
       <main className="flex h-full items-center justify-center p-8">
-        <p className="text-sm text-muted-foreground">
-          {status === "failed"
-            ? "This document failed to process and can't be opened."
-            : "This document is still processing — check back in a moment."}
-        </p>
+        <p className="text-sm text-muted-foreground">Opening paper…</p>
       </main>
     );
   }
+
+  const lock =
+    document.ingestion_status === "processing"
+      ? {
+          kicker: "Indexing",
+          title: "Preparing this paper",
+          body: "You can read it now. Chat, notes, and write unlock when the search index is ready.",
+        }
+      : document.ingestion_status === "failed"
+        ? {
+            kicker: "Indexing",
+            title: "Couldn't index this paper",
+            body:
+              document.ingestion_error ||
+              "You can still read it. Chat, notes, and write stay unavailable.",
+          }
+        : null;
 
   return (
     <main
@@ -101,14 +139,30 @@ export default function DocumentPage() {
       }`}
     >
       <section className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-2">
+        {lock && !companionOpen && (
+          <div className="mb-2 flex shrink-0 items-start gap-2">
+            <p className="min-w-0 flex-1 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs leading-relaxed text-muted-foreground">
+              {lock.title}. {lock.body}
+            </p>
+            <button
+              type="button"
+              onClick={() => setCompanionOpen(true)}
+              aria-label="Show companion"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            >
+              <PanelRightOpen className="h-4 w-4" />
+            </button>
+          </div>
+        )}
         {document.normalized_content_url && (
           <PdfViewer
             fileUrl={getDocumentFileUrl(documentId)}
+            askEnabled={ready}
             onTextSelected={handleTextSelected}
             onRegionCaptured={handleRegionCaptured}
           />
         )}
-        {!companionOpen && (
+        {!companionOpen && !lock && (
           <button
             type="button"
             onClick={() => setCompanionOpen(true)}
@@ -124,17 +178,20 @@ export default function DocumentPage() {
           tab={companionTab}
           onTabChange={setCompanionTab}
           onCollapse={() => setCompanionOpen(false)}
+          lock={lock}
           chat={
-            <ChatPanel
-              documentId={documentId}
-              inputValue={chatInput}
-              onInputChange={setChatInput}
-              attachedImages={chatImages}
-              onAttachedImagesChange={setChatImages}
-            />
+            ready ? (
+              <ChatPanel
+                documentId={documentId}
+                inputValue={chatInput}
+                onInputChange={setChatInput}
+                attachedImages={chatImages}
+                onAttachedImagesChange={setChatImages}
+              />
+            ) : null
           }
-          notes={<NotesEditor documentId={documentId} />}
-          article={<ArticleView documentId={documentId} />}
+          notes={ready ? <NotesEditor documentId={documentId} /> : null}
+          article={ready ? <ArticleView documentId={documentId} /> : null}
         />
       </div>
     </main>

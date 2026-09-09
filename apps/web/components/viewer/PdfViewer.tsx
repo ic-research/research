@@ -164,10 +164,12 @@ export function PdfViewer({
   fileUrl,
   onTextSelected,
   onRegionCaptured,
+  askEnabled = true,
 }: {
   fileUrl: string;
   onTextSelected: (text: string) => void;
   onRegionCaptured: (file: File) => void;
+  askEnabled?: boolean;
 }) {
   const [numPages, setNumPages] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
@@ -184,6 +186,10 @@ export function PdfViewer({
   const onRegionCapturedRef = useRef(onRegionCaptured);
   captureModeRef.current = captureMode;
   onRegionCapturedRef.current = onRegionCaptured;
+
+  useEffect(() => {
+    if (!askEnabled) setCaptureMode(false);
+  }, [askEnabled]);
 
   useEffect(() => {
     const el = pagePaneRef.current;
@@ -271,7 +277,7 @@ export function PdfViewer({
   }, [captureMode]);
 
   function handleMouseUp() {
-    if (captureModeRef.current) return;
+    if (captureModeRef.current || !askEnabled) return;
     const selection = window.getSelection();
     const text = selection?.toString().trim();
     if (text) {
@@ -331,19 +337,23 @@ export function PdfViewer({
         >
           <RotateCcw className="h-3.5 w-3.5" />
         </button>
-        <span className="mx-1 h-4 w-px bg-border" />
-        <button
-          type="button"
-          onClick={() => setCaptureMode((on) => !on)}
-          aria-label="Capture region"
-          aria-pressed={captureMode}
-          title="Capture a region of the paper"
-          className={`flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground ${
-            captureMode ? "bg-primary/15 text-primary" : "text-muted-foreground"
-          }`}
-        >
-          <Crop className="h-3.5 w-3.5" />
-        </button>
+        {askEnabled && (
+          <>
+            <span className="mx-1 h-4 w-px bg-border" />
+            <button
+              type="button"
+              onClick={() => setCaptureMode((on) => !on)}
+              aria-label="Capture region"
+              aria-pressed={captureMode}
+              title="Capture a region of the paper"
+              className={`flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground ${
+                captureMode ? "bg-primary/15 text-primary" : "text-muted-foreground"
+              }`}
+            >
+              <Crop className="h-3.5 w-3.5" />
+            </button>
+          </>
+        )}
       </div>
 
       <div

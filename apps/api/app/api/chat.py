@@ -17,6 +17,7 @@ from app.db.session import get_session
 from app.models.chat_turn import ChatTurn, ChatTurnStatus
 from app.models.document import IngestionStatus
 from app.models.schemas import ChatImagePayload, ChatRequest, ChatTurnRead, NotReadyError
+from app.providers.runtime import refresh_provider_runtime
 
 router = APIRouter()
 
@@ -106,6 +107,7 @@ async def submit_chat(
     session: AsyncSession = Depends(get_session),
 ):
     document = await get_document_or_404(session, document_id)
+    await refresh_provider_runtime(session)
     if document.ingestion_status != IngestionStatus.READY:
         return JSONResponse(
             status_code=409,

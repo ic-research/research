@@ -10,6 +10,7 @@ from app.models.document import Document
 from app.models.evaluation_report import EvaluationReport
 from app.models.note import Note
 from app.models.note_proposal import NoteProposal
+from app.models.provider_settings import ProviderSettings
 
 __all__ = [
     "Article",
@@ -20,4 +21,5 @@ __all__ = [
     "EvaluationReport",
     "Note",
     "NoteProposal",
+    "ProviderSettings",
 ]
