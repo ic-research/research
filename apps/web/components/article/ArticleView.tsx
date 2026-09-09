@@ -1,5 +1,6 @@
 "use client";
 
+import { FileText, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
@@ -66,20 +67,21 @@ export function ArticleView({ documentId }: { documentId: string }) {
   }
 
   if (!loaded) {
-    return <p className="text-sm text-gray-500">Loading article...</p>;
+    return <p className="text-sm text-muted-foreground">Loading article...</p>;
   }
 
   return (
     <div className="flex h-full flex-col gap-3 overflow-y-auto">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-gray-700">Article</h2>
+        <h2 className="text-sm font-medium text-foreground">Article</h2>
         <div className="flex gap-2">
           <button
             type="button"
             onClick={handleGenerate}
             disabled={busy}
-            className="rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
           >
+            {article ? <RefreshCw className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
             {article ? "Regenerate" : "Generate article"}
           </button>
           {article && (
@@ -87,7 +89,7 @@ export function ArticleView({ documentId }: { documentId: string }) {
               type="button"
               onClick={handleEvaluate}
               disabled={busy}
-              className="rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+              className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
             >
               Evaluate
             </button>
@@ -95,19 +97,22 @@ export function ArticleView({ documentId }: { documentId: string }) {
         </div>
       </div>
 
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {error && <p className="text-xs text-destructive">{error}</p>}
 
       {!article && !error && (
-        <p className="text-sm text-gray-500">No article yet — write some notes, then generate one.</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 text-center">
+          <FileText className="h-8 w-8 text-muted-foreground" />
+          <p className="text-sm text-muted-foreground">No article yet — write some notes, then generate one.</p>
+        </div>
       )}
 
       {article && (
         <>
-          <h3 className="text-base font-semibold text-gray-900">{article.title}</h3>
+          <h3 className="text-base font-semibold text-foreground">{article.title}</h3>
           {article.sections.map((section, index) => (
-            <div key={index} className="border-t border-gray-100 pt-2">
-              <h4 className="text-sm font-medium text-gray-800">{section.heading}</h4>
-              <p className="whitespace-pre-wrap text-sm text-gray-700">{section.content}</p>
+            <div key={index} className="border-t border-border pt-2">
+              <h4 className="text-sm font-medium text-foreground">{section.heading}</h4>
+              <p className="whitespace-pre-wrap text-sm text-muted-foreground">{section.content}</p>
               <SectionReviseControl
                 busy={busy}
                 onRevise={(instruction) => handleRevise(index, instruction)}

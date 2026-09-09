@@ -1,12 +1,26 @@
 import logging
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
 logger = logging.getLogger("efficio_research")
 
 app = FastAPI(title="Efficio Research API")
+
+# The frontend (localhost:3000, or a container's published port) is always a
+# different origin from this API (localhost:8000), so every browser request
+# needs CORS headers or it's silently blocked client-side regardless of the
+# response status. No credentials (cookies/auth) are used anywhere in this
+# local-first, single-user app (constitution Principle V), so a permissive
+# origin policy carries no real risk here.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/health")

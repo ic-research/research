@@ -1,6 +1,9 @@
 "use client";
 
+import { ArrowUp } from "lucide-react";
 import { useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 import { ChatTurnRead, getChatHistory, streamChat } from "@/lib/api";
 
@@ -72,55 +75,89 @@ export function ChatPanel({
     );
   }
 
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
+  }
+
   return (
     <div className="flex h-full flex-col">
-      <h2 className="mb-2 text-sm font-medium text-gray-700">Ask about this paper</h2>
+      <h2 className="mb-3 text-sm font-medium text-foreground">Ask about this paper</h2>
 
-      <div className="flex-1 space-y-3 overflow-y-auto">
-        {history.map((turn) => (
-          <div key={turn.id} className="space-y-1">
-            <p className="text-sm font-medium text-gray-900">{turn.question}</p>
-            <p className="text-sm text-gray-600">{turn.answer}</p>
-          </div>
-        ))}
-        {pending && (
-          <div className="space-y-1 opacity-60">
-            <p className="text-sm font-medium text-gray-900">{pending.question}</p>
-            <p className="text-sm text-gray-500">Thinking...</p>
-          </div>
+      <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+        {history.length === 0 && !pending && (
+          <p className="text-sm text-muted-foreground">
+            Select text in the viewer, or type a question below.
+          </p>
         )}
+        {history.map((turn) => (
+          <ChatTurnView key={turn.id} question={turn.question} answer={turn.answer} />
+        ))}
+        {pending && <ChatTurnView question={pending.question} answer={null} thinking />}
       </div>
 
       {error && (
-        <div className="mt-2 rounded-md bg-red-50 p-2 text-sm text-red-700">
-          {error}{" "}
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
+          <span>{error}</span>
           <button
             type="button"
             onClick={handleSubmit}
-            className="font-medium underline hover:no-underline"
+            className="shrink-0 font-medium underline hover:no-underline"
           >
             Retry
           </button>
         </div>
       )}
 
-      <div className="mt-2 flex gap-2">
+      <div className="mt-3 flex items-end gap-2 rounded-2xl border border-input bg-muted/40 p-2">
         <textarea
           aria-label="chat-input"
           value={inputValue}
           onChange={(e) => onInputChange(e.target.value)}
+          onKeyDown={handleKeyDown}
+          rows={2}
           placeholder="Select text in the viewer, or type a question..."
-          className="flex-1 resize-none rounded-md border border-gray-300 p-2 text-sm"
+          className="max-h-40 flex-1 resize-none bg-transparent px-2 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
         />
         <button
           type="button"
           onClick={handleSubmit}
           disabled={submitting || !inputValue.trim()}
-          className="self-end rounded-md bg-gray-900 px-4 py-2 text-sm text-white hover:bg-gray-700 disabled:opacity-50"
+          aria-label="Send"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
         >
-          Ask
+          <ArrowUp className="h-4 w-4" />
         </button>
       </div>
+    </div>
+  );
+}
+
+function ChatTurnView({
+  question,
+  answer,
+  thinking,
+}: {
+  question: string;
+  answer: string | null;
+  thinking?: boolean;
+}) {
+  return (
+    <div className="space-y-2">
+      <p className="ml-auto max-w-[85%] w-fit rounded-2xl rounded-br-sm bg-primary/10 px-3 py-2 text-sm text-foreground">
+        {question}
+      </p>
+      {thinking ? (
+        <p className="text-sm text-muted-foreground">Thinking...</p>
+      ) : (
+        answer && (
+          <div className="prose-chat max-w-[95%] rounded-2xl rounded-bl-sm border border-border bg-card px-3 py-2">
+            <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
+          </div>
+        )
+      )}
     </div>
   );
 }

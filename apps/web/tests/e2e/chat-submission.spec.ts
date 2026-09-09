@@ -37,7 +37,7 @@ test("submitting a question shows the answer and clears the input", async ({ pag
 
   const chatInput = page.getByLabel("chat-input");
   await chatInput.fill("What is self-attention?");
-  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByRole("button", { name: "Send" }).click();
 
   await expect(page.getByText("Self-attention weighs tokens against each other.")).toBeVisible();
   await expect(chatInput).toHaveValue("");
@@ -59,7 +59,7 @@ test("a failed request shows an inline error and preserves the question", async 
 
   const chatInput = page.getByLabel("chat-input");
   await chatInput.fill("What is self-attention?");
-  await page.getByRole("button", { name: "Ask" }).click();
+  await page.getByRole("button", { name: "Send" }).click();
 
   await expect(page.getByText("The model provider timed out.")).toBeVisible();
   await expect(chatInput).toHaveValue("What is self-attention?");

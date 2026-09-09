@@ -1,3 +1,157 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Semantic color tokens — components use `bg-background`, `text-foreground`,
+   etc. (mapped in tailwind.config.ts) rather than raw colors or `dark:`
+   variants, so switching themes is just toggling the `.dark` class on
+   <html> (see components/theme/ThemeProvider.tsx). Light is the fallback
+   default; `.dark` overrides mirror it. Palette is "Marginalia": warm
+   paper/ink neutrals for reading, a single citation-blue for anything
+   clickable, and `--ai` (Marginalia violet) reserved exclusively for
+   AI-authored content (extend proposals, evaluator notes) so it's never
+   visually confused with the user's own words or with an interactive
+   control — see constitution principle "Human Stays the Editor of Record". */
+:root {
+  --background: #faf8f3; /* Paper */
+  --foreground: #22201b; /* Ink */
+
+  --card: #ffffff; /* Leaf */
+  --card-foreground: #22201b;
+
+  --popover: #ffffff;
+  --popover-foreground: #22201b;
+
+  --border: #e6e1d6; /* Rule */
+  --input: #e6e1d6;
+  --ring: #2f5d9e; /* Citation */
+
+  --muted: #f1ede4;
+  --muted-foreground: #6b6862;
+
+  --accent: #eee8db;
+  --accent-foreground: #22201b;
+
+  --primary: #2f5d9e; /* Citation — anything clickable */
+  --primary-foreground: #ffffff;
+
+  --secondary: #f1ede4;
+  --secondary-foreground: #22201b;
+
+  --destructive: #a8402f; /* Erratum */
+  --destructive-foreground: #ffffff;
+
+  --success: #3f7a43; /* Verified */
+  --warning: #a6741f; /* Drafting */
+
+  --ai: #7c5cbf; /* Marginalia — AI-authored content only */
+  --ai-foreground: #ffffff;
+  --ai-muted: #f1ecfa;
+
+  --sidebar: #f5f2ea;
+  --sidebar-foreground: #22201b;
+  --sidebar-border: #e6e1d6;
+  --sidebar-accent: #eee8db;
+}
+
+.dark {
+  --background: #1b1a17;
+  --foreground: #ede8dc;
+
+  --card: #242320;
+  --card-foreground: #ede8dc;
+
+  --popover: #242320;
+  --popover-foreground: #ede8dc;
+
+  --border: #35332d;
+  --input: #35332d;
+  --ring: #6c9bd9;
+
+  --muted: #211f1b;
+  --muted-foreground: #a6a192;
+
+  --accent: #2a2822;
+  --accent-foreground: #ede8dc;
+
+  --primary: #6c9bd9;
+  --primary-foreground: #14202c;
+
+  --secondary: #211f1b;
+  --secondary-foreground: #ede8dc;
+
+  --destructive: #d97860;
+  --destructive-foreground: #2a140d;
+
+  --success: #6fa972;
+  --warning: #d9a44e;
+
+  --ai: #a98fde;
+  --ai-foreground: #241b38;
+  --ai-muted: #2a2438;
+
+  --sidebar: #1b1a17;
+  --sidebar-foreground: #ede8dc;
+  --sidebar-border: #2a2822;
+  --sidebar-accent: #242320;
+}
+
+* {
+  border-color: var(--border);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+}
+
+/* Rendered markdown inside chat answers (ChatPanel) — kept minimal/scoped
+   rather than a full typography plugin, since this is the only place
+   markdown renders. */
+.prose-chat {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--foreground);
+}
+.prose-chat > * + * {
+  margin-top: 0.6em;
+}
+.prose-chat strong {
+  font-weight: 600;
+}
+.prose-chat ul,
+.prose-chat ol {
+  padding-left: 1.25rem;
+}
+.prose-chat ul {
+  list-style: disc;
+}
+.prose-chat ol {
+  list-style: decimal;
+}
+.prose-chat code {
+  background-color: var(--muted);
+  border-radius: 0.25rem;
+  padding: 0.1em 0.35em;
+  font-size: 0.85em;
+}
+.prose-chat pre {
+  background-color: var(--muted);
+  border-radius: 0.5rem;
+  padding: 0.75rem;
+  overflow-x: auto;
+}
+.prose-chat pre code {
+  background-color: transparent;
+  padding: 0;
+}
+.prose-chat a {
+  color: var(--primary);
+  text-decoration: underline;
+}
+.prose-chat h1,
+.prose-chat h2,
+.prose-chat h3 {
+  font-weight: 600;
+  line-height: 1.3;
+}

@@ -1,5 +1,6 @@
 "use client";
 
+import { Upload } from "lucide-react";
 import { ChangeEvent, useRef, useState } from "react";
 
 import { UploadError, uploadDocument } from "@/lib/api";
@@ -32,8 +33,9 @@ export function UploadButton({ onUploaded }: { onUploaded: () => void }) {
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={uploading}
-        className="rounded-md bg-gray-900 px-4 py-2 text-white hover:bg-gray-700 disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90 disabled:opacity-50"
       >
+        <Upload className="h-4 w-4" />
         {uploading ? "Uploading..." : "Upload a paper"}
       </button>
       <input
@@ -43,8 +45,8 @@ export function UploadButton({ onUploaded }: { onUploaded: () => void }) {
         onChange={handleChange}
         className="hidden"
       />
-      <p className="mt-1 text-xs text-gray-500">PDF or Docx, up to 100 pages / 20MB.</p>
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      <p className="mt-1.5 px-1 text-xs text-muted-foreground">PDF or Docx, up to 100 pages / 20MB.</p>
+      {error && <p className="mt-1 px-1 text-xs text-destructive">{error}</p>}
     </div>
   );
 }

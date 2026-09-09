@@ -1,28 +1,27 @@
 "use client";
 
+import { FileText } from "lucide-react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { DocumentSummary, getDocumentStatus, listDocuments } from "@/lib/api";
 
 const POLL_INTERVAL_MS = 2000;
 
-function StatusBadge({ status }: { status: DocumentSummary["ingestion_status"] }) {
+function StatusDot({ status }: { status: DocumentSummary["ingestion_status"] }) {
   const styles: Record<DocumentSummary["ingestion_status"], string> = {
-    processing: "bg-yellow-100 text-yellow-800",
-    ready: "bg-green-100 text-green-800",
-    failed: "bg-red-100 text-red-800",
+    processing: "bg-warning",
+    ready: "bg-success",
+    failed: "bg-destructive",
   };
-  return (
-    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${styles[status]}`}>
-      {status}
-    </span>
-  );
+  return <span className={`h-2 w-2 shrink-0 rounded-full ${styles[status]}`} title={status} />;
 }
 
 export function DocumentList({ refreshKey }: { refreshKey?: number }) {
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const pathname = usePathname();
 
   useEffect(() => {
     let cancelled = false;
@@ -63,29 +62,43 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
     };
   }, [refreshKey]);
 
-  if (error) return <p className="text-sm text-red-600">{error}</p>;
+  if (error) return <p className="px-2 text-xs text-destructive">{error}</p>;
 
   if (documents.length === 0) {
-    return <p className="text-sm text-gray-500">No documents yet — upload your first paper above.</p>;
+    return (
+      <p className="px-2 text-xs text-muted-foreground">
+        No documents yet — upload your first paper above.
+      </p>
+    );
   }
 
   return (
-    <ul className="divide-y divide-gray-200">
-      {documents.map((doc) => (
-        <li key={doc.id} className="flex items-center justify-between py-3">
-          <Link
-            href={`/documents/${doc.id}`}
-            className={
-              doc.ingestion_status === "ready"
-                ? "text-gray-900 hover:underline"
-                : "pointer-events-none text-gray-400"
-            }
-          >
-            {doc.title}
-          </Link>
-          <StatusBadge status={doc.ingestion_status} />
-        </li>
-      ))}
+    <ul className="flex flex-col gap-0.5">
+      {documents.map((doc) => {
+        const isOpenable = doc.ingestion_status === "ready";
+        const isActive = pathname === `/documents/${doc.id}`;
+
+        return (
+          <li key={doc.id}>
+            <Link
+              href={isOpenable ? `/documents/${doc.id}` : "#"}
+              aria-disabled={!isOpenable}
+              aria-current={isActive ? "page" : undefined}
+              className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors ${
+                isActive
+                  ? "bg-sidebar-accent font-medium text-foreground"
+                  : isOpenable
+                    ? "text-sidebar-foreground hover:bg-sidebar-accent"
+                    : "pointer-events-none text-muted-foreground"
+              }`}
+            >
+              <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0 flex-1 truncate">{doc.title}</span>
+              <StatusDot status={doc.ingestion_status} />
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }

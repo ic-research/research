@@ -1,5 +1,7 @@
 "use client";
 
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
+
 import { EvaluationRead } from "@/lib/api";
 
 /** Shows the evaluation report's gap/claim lists and overall assessment, with
@@ -10,23 +12,30 @@ export function EvaluationPanel({ evaluation }: { evaluation: EvaluationRead }) 
   const hasIssues = evaluation.coverage_gaps.length > 0 || evaluation.unsupported_claims.length > 0;
 
   return (
-    <div className="rounded-md border border-gray-200 p-3">
+    <div className="rounded-xl border border-border bg-card p-3">
       {evaluation.stale && (
-        <p className="mb-2 rounded-md bg-yellow-50 p-2 text-xs font-medium text-yellow-800">
-          This evaluation is about an earlier version of the article — re-run it to check the current draft.
+        <p className="mb-2 flex items-center gap-1.5 rounded-lg bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning">
+          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+          This evaluation is about an earlier version of the article — re-run it to check the current
+          draft.
         </p>
       )}
 
-      <p className="mb-2 text-sm text-gray-800">{evaluation.overall_assessment}</p>
+      <p className="mb-2 text-sm text-foreground">{evaluation.overall_assessment}</p>
 
       {!hasIssues && (
-        <p className="text-xs text-green-700">No coverage gaps or unsupported claims found.</p>
+        <p className="flex items-center gap-1.5 text-xs text-success">
+          <CheckCircle2 className="h-3.5 w-3.5" />
+          No coverage gaps or unsupported claims found.
+        </p>
       )}
 
       {evaluation.coverage_gaps.length > 0 && (
         <div className="mb-2">
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Coverage gaps</p>
-          <ul className="list-inside list-disc text-sm text-gray-700">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Coverage gaps
+          </p>
+          <ul className="list-inside list-disc text-sm text-foreground">
             {evaluation.coverage_gaps.map((gap, i) => (
               <li key={i}>{gap}</li>
             ))}
@@ -36,8 +45,10 @@ export function EvaluationPanel({ evaluation }: { evaluation: EvaluationRead }) 
 
       {evaluation.unsupported_claims.length > 0 && (
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-gray-500">Unsupported claims</p>
-          <ul className="list-inside list-disc text-sm text-gray-700">
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Unsupported claims
+          </p>
+          <ul className="list-inside list-disc text-sm text-foreground">
             {evaluation.unsupported_claims.map((claim, i) => (
               <li key={i}>{claim}</li>
             ))}

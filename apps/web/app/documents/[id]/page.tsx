@@ -13,7 +13,7 @@ import { DocumentDetail, getDocument, getDocumentFileUrl, IngestionStatus } from
 // so it must never run during SSR — ssr:false keeps it out of the server bundle.
 const PdfViewer = dynamic(
   () => import("@/components/viewer/PdfViewer").then((mod) => mod.PdfViewer),
-  { ssr: false, loading: () => <p className="text-sm text-gray-500">Loading viewer...</p> },
+  { ssr: false, loading: () => <p className="text-sm text-muted-foreground">Loading viewer...</p> },
 );
 
 const POLL_INTERVAL_MS = 2000;
@@ -57,13 +57,13 @@ export default function DocumentPage() {
   }, [documentId]);
 
   if (error) {
-    return <p className="p-8 text-sm text-red-600">{error}</p>;
+    return <p className="p-8 text-sm text-destructive">{error}</p>;
   }
 
   if (status !== "ready" || !document) {
     return (
-      <main className="p-8">
-        <p className="text-sm text-gray-500">
+      <main className="flex h-full items-center justify-center p-8">
+        <p className="text-sm text-muted-foreground">
           {status === "failed"
             ? "This document failed to process and can't be opened."
             : "This document is still processing — check back in a moment."}
@@ -73,8 +73,8 @@ export default function DocumentPage() {
   }
 
   return (
-    <main className="grid h-screen grid-cols-3 gap-4 p-4">
-      <section className="overflow-y-auto rounded-md border border-gray-200 p-4">
+    <main className="grid h-full grid-cols-3 gap-4 p-4">
+      <section className="overflow-y-auto rounded-2xl border border-border bg-card p-4">
         {document.normalized_content_url && (
           <PdfViewer
             fileUrl={getDocumentFileUrl(documentId)}
@@ -82,14 +82,14 @@ export default function DocumentPage() {
           />
         )}
       </section>
-      <section className="flex flex-col rounded-md border border-gray-200 p-4">
+      <section className="flex flex-col rounded-2xl border border-border bg-card p-4">
         <ChatPanel documentId={documentId} inputValue={chatInput} onInputChange={setChatInput} />
       </section>
       <section className="flex flex-col gap-4 overflow-y-auto">
-        <div className="flex h-1/2 flex-col rounded-md border border-gray-200 p-4">
+        <div className="flex h-1/2 flex-col rounded-2xl border border-border bg-card p-4">
           <NotesEditor documentId={documentId} />
         </div>
-        <div className="flex h-1/2 flex-col rounded-md border border-gray-200 p-4">
+        <div className="flex h-1/2 flex-col rounded-2xl border border-border bg-card p-4">
           <ArticleView documentId={documentId} />
         </div>
       </section>

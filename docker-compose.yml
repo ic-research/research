@@ -32,6 +32,15 @@ services:
   api:
     build: ./apps/api
     env_file: .env
+    environment:
+      # Override the host-oriented values from .env (meant for running the API
+      # directly on the host via uvicorn) with in-network Compose service
+      # names/credentials — .env's `localhost` refers to this container itself,
+      # not the `postgres`/`qdrant`/`redis` services, and this Postgres's real
+      # credentials are the ones set above, not whatever `.env` has for local use.
+      DATABASE_URL: postgresql+asyncpg://efficio:efficio@postgres:5432/efficio
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379/0
     depends_on:
       postgres:
         condition: service_healthy
@@ -42,6 +51,30 @@ services:
     ports:
       - "8000:8000"
     volumes:
+      - ./apps/api:/app
+
+  worker:
+    build: ./apps/api
+    command: arq app.ingestion.job.WorkerSettings
+    env_file: .env
+    environment:
+      # Same override rationale as the api service above — this worker is what
+      # actually consumes the ingestion jobs the api service enqueues onto
+      # Redis; without it, uploaded documents sit at "processing" forever.
+      DATABASE_URL: postgresql+asyncpg://efficio:efficio@postgres:5432/efficio
+      QDRANT_URL: http://qdrant:6333
+      REDIS_URL: redis://redis:6379/0
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+      redis:
+        condition: service_started
+    volumes:
+      # Shares the same bind mount as `api` so both see the same data/
+      # directory (original files api writes, normalized markdown this
+      # worker writes) on the host filesystem.
       - ./apps/api:/app
 
   web:

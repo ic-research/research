@@ -1,18 +1,17 @@
-import Link from "next/link";
+import { BookOpen } from "lucide-react";
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex max-w-xl flex-col items-start gap-4 p-8">
-      <h1 className="text-2xl font-semibold">Efficio Research</h1>
-      <p className="text-gray-600">
-        Read a paper, ask about a passage, and take your own notes alongside it.
-      </p>
-      <Link
-        href="/library"
-        className="rounded-md bg-gray-900 px-4 py-2 text-white hover:bg-gray-700"
-      >
-        Go to your library
-      </Link>
+    <main className="flex h-full items-center justify-center p-8">
+      <div className="max-w-sm text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-accent">
+          <BookOpen className="h-6 w-6 text-muted-foreground" />
+        </div>
+        <h1 className="mb-2 text-xl font-semibold text-foreground">Welcome to Efficio Research</h1>
+        <p className="text-sm text-muted-foreground">
+          Select a document from the sidebar, or upload a new paper to get started.
+        </p>
+      </div>
     </main>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -106,13 +107,14 @@ export function NotesEditor({ documentId }: { documentId: string }) {
   return (
     <div className="flex h-full flex-col gap-2">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-gray-700">Your notes</h2>
+        <h2 className="text-sm font-medium text-foreground">Your notes</h2>
         <button
           type="button"
           onClick={handleExtend}
           disabled={busy || !noteId}
-          className="rounded-md border border-gray-300 px-2 py-1 text-xs font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
         >
+          <Sparkles className="h-3.5 w-3.5" />
           Extend selection
         </button>
       </div>
@@ -123,11 +125,11 @@ export function NotesEditor({ documentId }: { documentId: string }) {
         value={content}
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Write your notes here — they save automatically."
-        className="flex-1 resize-none rounded-md border border-gray-300 p-2 text-sm"
+        className="flex-1 resize-none rounded-xl border border-input bg-muted/40 p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
       />
 
-      {saveError && <p className="text-xs text-red-600">Not saved — will retry on your next edit.</p>}
-      {extendError && <p className="text-xs text-red-600">{extendError}</p>}
+      {saveError && <p className="text-xs text-destructive">Not saved — will retry on your next edit.</p>}
+      {extendError && <p className="text-xs text-destructive">{extendError}</p>}
 
       {proposal && (
         <ProposalBanner
