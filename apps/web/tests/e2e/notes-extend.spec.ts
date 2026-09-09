@@ -60,11 +60,13 @@ test("a note autosaves and reloading shows the same content", async ({ page }) =
 
   await page.goto(`/documents/${DOCUMENT_ID}`);
 
+  await page.getByRole("tab", { name: "Notes" }).click();
   const notesEditor = page.getByLabel("notes-editor");
   await notesEditor.fill("Attention lets the model focus.");
   await page.waitForTimeout(1000); // past the 750ms debounce
 
   await page.reload();
+  await page.getByRole("tab", { name: "Notes" }).click();
   await expect(page.getByLabel("notes-editor")).toHaveValue("Attention lets the model focus.");
 });
 
@@ -109,6 +111,7 @@ test("propose then accept merges the suggestion into the note", async ({ page })
 
   await page.goto(`/documents/${DOCUMENT_ID}`);
 
+  await page.getByRole("tab", { name: "Notes" }).click();
   const notesEditor = page.getByLabel("notes-editor");
   await expect(notesEditor).toHaveValue(original);
   await notesEditor.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, el.value.length));
@@ -155,6 +158,7 @@ test("propose then discard leaves the note untouched", async ({ page }) => {
 
   await page.goto(`/documents/${DOCUMENT_ID}`);
 
+  await page.getByRole("tab", { name: "Notes" }).click();
   const notesEditor = page.getByLabel("notes-editor");
   await notesEditor.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, el.value.length));
   await page.getByRole("button", { name: "Extend selection" }).click();

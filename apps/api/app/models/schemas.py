@@ -48,11 +48,32 @@ class NotReadyError(BaseModel):
     ingestion_status: IngestionStatus | None = None
 
 
-class ChatRequest(BaseModel):
-    """POST /api/documents/{id}/chat request body."""
+class ChatImagePayload(BaseModel):
+    """One attached image in a chat request."""
 
-    question: str
+    image_base64: str
+    image_media_type: str | None = None
+
+
+class ChatRequest(BaseModel):
+    """POST /api/documents/{id}/chat request body. Text, images, or both."""
+
+    question: str = ""
     selected_text: str | None = None
+    images: list[ChatImagePayload] = []
+    image_base64: str | None = None
+    image_media_type: str | None = None
+
+    def collected_images(self) -> list[ChatImagePayload]:
+        items = list(self.images)
+        if self.image_base64:
+            items.append(
+                ChatImagePayload(
+                    image_base64=self.image_base64,
+                    image_media_type=self.image_media_type,
+                )
+            )
+        return items
 
 
 class ChatTurnRead(BaseModel):
@@ -65,6 +86,7 @@ class ChatTurnRead(BaseModel):
     status: ChatTurnStatus
     cited_chunk_ids: list[uuid.UUID]
     created_at: datetime
+    image_urls: list[str] = []
 
 
 class NoteProposalRead(BaseModel):
@@ -163,3 +185,25 @@ class SectionNotFoundError(BaseModel):
 
     error: str = "section_not_found"
     message: str
+
+
+class DeskDocument(BaseModel):
+    """One paper on GET /api/desk — flags avoid N+1 note/article fetches."""
+
+    id: uuid.UUID
+    title: str
+    ingestion_status: IngestionStatus
+    last_opened_at: datetime | None = None
+    created_at: datetime
+    has_notes: bool
+    has_article: bool
+
+
+class DeskRead(BaseModel):
+    """GET /api/desk — home-page counts plus the library with note/article flags."""
+
+    papers: int
+    ready: int
+    notes_started: int
+    articles_drafted: int
+    documents: list[DeskDocument]

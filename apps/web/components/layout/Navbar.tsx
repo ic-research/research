@@ -12,7 +12,7 @@ export function Navbar() {
       <Link
         href="/settings"
         aria-label="Settings"
-        className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        className="flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
       >
         <Settings className="h-5 w-5" />
       </Link>

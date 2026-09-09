@@ -12,9 +12,13 @@ export function EvaluationPanel({ evaluation }: { evaluation: EvaluationRead }) 
   const hasIssues = evaluation.coverage_gaps.length > 0 || evaluation.unsupported_claims.length > 0;
 
   return (
-    <div className="rounded-xl border border-border bg-card p-3">
+    <div
+      className={`rounded-md border p-3 ${
+        hasIssues ? "border-warning bg-warning/10" : "border-success bg-success/10"
+      }`}
+    >
       {evaluation.stale && (
-        <p className="mb-2 flex items-center gap-1.5 rounded-lg bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning">
+        <p className="mb-2 flex items-center gap-1.5 rounded-md bg-warning/10 px-2 py-1.5 text-xs font-medium text-warning">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           This evaluation is about an earlier version of the article — re-run it to check the current
           draft.

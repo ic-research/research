@@ -79,7 +79,7 @@ export function ArticleView({ documentId }: { documentId: string }) {
             type="button"
             onClick={handleGenerate}
             disabled={busy}
-            className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
           >
             {article ? <RefreshCw className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
             {article ? "Regenerate" : "Generate article"}
@@ -89,7 +89,7 @@ export function ArticleView({ documentId }: { documentId: string }) {
               type="button"
               onClick={handleEvaluate}
               disabled={busy}
-              className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+              className="rounded-md border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
             >
               Evaluate
             </button>

@@ -112,7 +112,7 @@ export function NotesEditor({ documentId }: { documentId: string }) {
           type="button"
           onClick={handleExtend}
           disabled={busy || !noteId}
-          className="flex items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+          className="flex items-center gap-1.5 rounded-md border border-border px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
         >
           <Sparkles className="h-3.5 w-3.5" />
           Extend selection
@@ -125,7 +125,7 @@ export function NotesEditor({ documentId }: { documentId: string }) {
         value={content}
         onChange={(e) => handleChange(e.target.value)}
         placeholder="Write your notes here — they save automatically."
-        className="flex-1 resize-none rounded-xl border border-input bg-muted/40 p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+        className="flex-1 resize-none rounded-md border border-input bg-muted/40 p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
       />
 
       {saveError && <p className="text-xs text-destructive">Not saved — will retry on your next edit.</p>}

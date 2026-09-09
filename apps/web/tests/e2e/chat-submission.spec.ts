@@ -64,3 +64,44 @@ test("a failed request shows an inline error and preserves the question", async 
   await expect(page.getByText("The model provider timed out.")).toBeVisible();
   await expect(chatInput).toHaveValue("What is self-attention?");
 });
+
+const PNG_1X1 = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64",
+);
+
+test("attaching an image shows it with the question in the chat window", async ({ page }) => {
+  await mockReadyDocument(page);
+  await page.route(`**/api/documents/${DOCUMENT_ID}/chat`, async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+      return;
+    }
+    const sseBody =
+      'event: complete\ndata: {"chat_turn_id": "cccc", "answer": "That is a residual block.", "cited_chunk_ids": []}\n\n';
+    await route.fulfill({ status: 200, contentType: "text/event-stream", body: sseBody });
+  });
+  await page.route(`**/api/documents/${DOCUMENT_ID}/chat/**`, async (route) => {
+    if (route.request().url().includes("/image")) {
+      await route.fulfill({ status: 200, contentType: "image/png", body: PNG_1X1 });
+      return;
+    }
+    await route.continue();
+  });
+
+  await page.goto(`/documents/${DOCUMENT_ID}`);
+
+  await page.getByLabel("Attach image").setInputFiles({
+    name: "equation.png",
+    mimeType: "image/png",
+    buffer: PNG_1X1,
+  });
+
+  const chatInput = page.getByLabel("chat-input");
+  await chatInput.fill("What does this equation mean?");
+  await page.getByRole("button", { name: "Send" }).click();
+
+  await expect(page.getByText("What does this equation mean?")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Attached excerpt 1" })).toBeVisible();
+  await expect(page.getByText("That is a residual block.")).toBeVisible();
+});

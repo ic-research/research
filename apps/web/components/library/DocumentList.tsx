@@ -62,18 +62,18 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
     };
   }, [refreshKey]);
 
-  if (error) return <p className="px-2 text-xs text-destructive">{error}</p>;
+  if (error) return <p className="px-2.5 text-xs text-destructive">{error}</p>;
 
   if (documents.length === 0) {
     return (
-      <p className="px-2 text-xs text-muted-foreground">
+      <p className="px-2.5 text-xs leading-relaxed text-muted-foreground">
         No documents yet — upload your first paper above.
       </p>
     );
   }
 
   return (
-    <ul className="flex flex-col gap-0.5">
+    <ul className="flex flex-col gap-1">
       {documents.map((doc) => {
         const isOpenable = doc.ingestion_status === "ready";
         const isActive = pathname === `/documents/${doc.id}`;
@@ -84,7 +84,7 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
               href={isOpenable ? `/documents/${doc.id}` : "#"}
               aria-disabled={!isOpenable}
               aria-current={isActive ? "page" : undefined}
-              className={`flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors ${
+              className={`flex items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm transition-colors ${
                 isActive
                   ? "bg-sidebar-accent font-medium text-foreground"
                   : isOpenable

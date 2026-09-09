@@ -62,6 +62,30 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
   return response.json();
 }
 
+export interface DeskDocument {
+  id: string;
+  title: string;
+  ingestion_status: IngestionStatus;
+  last_opened_at: string | null;
+  created_at: string;
+  has_notes: boolean;
+  has_article: boolean;
+}
+
+export interface DeskRead {
+  papers: number;
+  ready: number;
+  notes_started: number;
+  articles_drafted: number;
+  documents: DeskDocument[];
+}
+
+export async function getDesk(): Promise<DeskRead> {
+  const response = await fetch(`${API_BASE_URL}/api/desk`);
+  if (!response.ok) throw new Error("Failed to load the desk.");
+  return response.json();
+}
+
 export async function getDocumentStatus(id: string): Promise<DocumentStatus> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}/status`);
   if (!response.ok) throw new Error("Failed to load document status.");
@@ -99,6 +123,7 @@ export interface ChatTurnRead {
   status: ChatTurnStatus;
   cited_chunk_ids: string[];
   created_at: string;
+  image_urls: string[];
 }
 
 export async function getChatHistory(documentId: string): Promise<ChatTurnRead[]> {
@@ -119,7 +144,11 @@ interface ChatStreamHandlers {
  */
 export async function streamChat(
   documentId: string,
-  body: { question: string; selected_text: string | null },
+  body: {
+    question: string;
+    selected_text: string | null;
+    images?: { image_base64: string; image_media_type: string }[];
+  },
   handlers: ChatStreamHandlers,
 ): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/chat`, {
@@ -130,6 +159,14 @@ export async function streamChat(
 
   if (response.status === 409) {
     handlers.onError({ chat_turn_id: "", message: "This document isn't ready yet." });
+    return;
+  }
+  if (response.status === 422) {
+    const payload = await response.json().catch(() => null);
+    handlers.onError({
+      chat_turn_id: "",
+      message: payload?.message ?? "That message could not be sent.",
+    });
     return;
   }
   if (!response.ok || !response.body) {

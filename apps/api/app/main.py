@@ -34,10 +34,11 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(status_code=500, content={"error": "internal_error", "message": str(exc)})
 
 
-from app.api import articles, chat, documents, notes  # noqa: E402  (after app/exception handler defined)
+from app.api import articles, chat, desk, documents, notes  # noqa: E402  (after app/exception handler defined)
 
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
 app.include_router(chat.router, prefix="/api/documents", tags=["chat"])
+app.include_router(desk.router, prefix="/api", tags=["desk"])
 # notes.py and articles.py define their own full paths (some under
 # /documents/{id}/..., some under /notes|articles/{id}/...) since neither shares
 # a single URL prefix like the routers above.

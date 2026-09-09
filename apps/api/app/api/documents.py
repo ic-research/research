@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
@@ -136,6 +137,10 @@ async def get_document_detail(document_id: uuid.UUID, session: AsyncSession = De
             status_code=409,
             content=NotReadyError(ingestion_status=document.ingestion_status).model_dump(mode="json"),
         )
+
+    document.last_opened_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(document)
 
     return DocumentDetail(
         id=document.id,

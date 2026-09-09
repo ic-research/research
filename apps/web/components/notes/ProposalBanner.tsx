@@ -19,8 +19,8 @@ export function ProposalBanner({
   busy: boolean;
 }) {
   return (
-    <div className="rounded-xl border border-dashed border-primary/50 bg-primary/5 p-3">
-      <p className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-primary">
+    <div className="rounded-md border border-dashed border-ai/50 bg-ai-muted p-3">
+      <p className="mb-1 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-ai">
         <Sparkles className="h-3.5 w-3.5" />
         AI suggestion — not yet part of your note
       </p>
@@ -30,7 +30,7 @@ export function ProposalBanner({
           type="button"
           onClick={onAccept}
           disabled={busy}
-          className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
         >
           Accept
         </button>
@@ -38,7 +38,7 @@ export function ProposalBanner({
           type="button"
           onClick={onDiscard}
           disabled={busy}
-          className="rounded-full border border-border px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
+          className="rounded-md border border-border px-3 py-1 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-50"
         >
           Discard
         </button>

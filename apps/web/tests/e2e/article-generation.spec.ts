@@ -68,6 +68,7 @@ test("generating an article shows the title and sections", async ({ page }) => {
   });
 
   await page.goto(`/documents/${DOCUMENT_ID}`);
+  await page.getByRole("tab", { name: "Write" }).click();
   await page.getByRole("button", { name: "Generate article" }).click();
 
   await expect(page.getByRole("heading", { name: "Understanding Attention" })).toBeVisible();
@@ -121,6 +122,7 @@ test("evaluating shows the report, and regenerating flags it stale", async ({ pa
   });
 
   await page.goto(`/documents/${DOCUMENT_ID}`);
+  await page.getByRole("tab", { name: "Write" }).click();
   await expect(page.getByRole("heading", { name: "Draft v1" })).toBeVisible();
 
   await page.getByRole("button", { name: "Evaluate" }).click();
@@ -169,6 +171,7 @@ test("revising a section updates only that section", async ({ page }) => {
   });
 
   await page.goto(`/documents/${DOCUMENT_ID}`);
+  await page.getByRole("tab", { name: "Write" }).click();
   await expect(page.getByText("Original intro.")).toBeVisible();
 
   await page.getByRole("button", { name: "Revise this section" }).first().click();

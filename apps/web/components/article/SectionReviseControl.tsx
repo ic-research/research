@@ -35,7 +35,7 @@ export function SectionReviseControl({
         value={instruction}
         onChange={(e) => setInstruction(e.target.value)}
         placeholder="Optional instruction, e.g. 'make this shorter'"
-        className="rounded-lg border border-input bg-muted/40 px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+        className="rounded-md border border-input bg-muted/40 px-2 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
       />
       <div className="flex gap-2">
         <button
@@ -46,14 +46,14 @@ export function SectionReviseControl({
             setOpen(false);
             setInstruction("");
           }}
-          className="rounded-full bg-primary px-3 py-1 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+          className="rounded-md bg-primary px-3 py-1 text-xs font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
         >
           Submit
         </button>
         <button
           type="button"
           onClick={() => setOpen(false)}
-          className="rounded-full px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
+          className="rounded-md px-3 py-1 text-xs text-muted-foreground hover:text-foreground"
         >
           Cancel
         </button>

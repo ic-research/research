@@ -25,6 +25,8 @@ class Settings(BaseSettings):
 
     max_document_size_bytes: int = 20 * 1024 * 1024
     max_document_pages: int = 100
+    max_chat_image_bytes: int = 4 * 1024 * 1024
+    max_chat_images: int = 8
 
 
 @lru_cache

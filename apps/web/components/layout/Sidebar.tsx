@@ -13,10 +13,10 @@ export function Sidebar() {
   const [refreshKey, setRefreshKey] = useState(0);
 
   return (
-    <aside className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r border-sidebar-border bg-sidebar p-3 text-sidebar-foreground">
+    <aside className="flex w-72 shrink-0 flex-col gap-6 overflow-y-auto border-r border-sidebar-border bg-sidebar px-4 py-5 text-sidebar-foreground">
       <UploadButton onUploaded={() => setRefreshKey((k) => k + 1)} />
-      <div className="flex flex-col gap-1">
-        <p className="px-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="flex flex-col gap-2.5">
+        <p className="px-2.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
           Your library
         </p>
         <DocumentList refreshKey={refreshKey} />

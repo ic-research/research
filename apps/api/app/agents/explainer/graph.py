@@ -4,9 +4,11 @@ citations). A composable LangGraph graph with explicit state (constitution
 Principle IV), built only from the provider factories in app/providers/
 (Principle III) — never a vendor SDK directly.
 """
+import base64
 import uuid
 from typing import TypedDict
 
+from langchain_core.messages import HumanMessage
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel
 
@@ -15,6 +17,8 @@ from app.providers.embeddings import get_embeddings
 from app.providers.llm import get_chat_model
 
 TOP_K = 5
+IMAGE_ONLY_QUESTION = "Explain the attached excerpt from the paper."
+_IMAGE_RETRIEVAL_QUERY = "diagram figure equation table illustration formula"
 
 
 class RetrievedChunk(TypedDict):
@@ -23,10 +27,16 @@ class RetrievedChunk(TypedDict):
     source_locator: str
 
 
+class ExplainerImage(TypedDict):
+    base64: str
+    media_type: str
+
+
 class ExplainerState(TypedDict):
     document_id: str
     question: str
     selected_text: str | None
+    images: list[ExplainerImage]
     retrieved_chunks: list[RetrievedChunk]
     answer: str | None
     cited_indices: list[int]  # raw model output; format_node resolves these to ids
@@ -41,9 +51,10 @@ class _ExplanationResponse(BaseModel):
 
 
 def _query_text(state: ExplainerState) -> str:
+    question = state["question"] or _IMAGE_RETRIEVAL_QUERY
     if state.get("selected_text"):
-        return f"{state['selected_text']}\n\n{state['question']}"
-    return state["question"]
+        return f"{state['selected_text']}\n\n{question}"
+    return question
 
 
 async def retrieve_node(state: ExplainerState) -> ExplainerState:
@@ -88,11 +99,20 @@ def _build_prompt(state: ExplainerState) -> str:
     selection_line = f'The user selected this passage: "{state["selected_text"]}"\n\n' if state.get(
         "selected_text"
     ) else ""
+    image_line = (
+        f"The user attached {len(state['images'])} image(s) of figures, equations, "
+        "or excerpts from the paper. Read every image and use them together; "
+        "use the passages when they help.\n\n"
+        if state.get("images")
+        else ""
+    )
 
     return (
         "You are explaining a concept from a research paper. Answer using ONLY the "
-        "numbered passages below; if they don't cover the question, say so plainly. "
+        "numbered passages below and any attached images; if they don't cover the "
+        "question, say so plainly. "
         "Report which passage numbers you actually relied on.\n\n"
+        f"{image_line}"
         f"{selection_line}"
         f"Question: {state['question']}\n\n"
         f"Passages:\n{context}"
@@ -102,7 +122,21 @@ def _build_prompt(state: ExplainerState) -> str:
 async def generate_node(state: ExplainerState) -> ExplainerState:
     model = get_chat_model()
     structured_model = model.with_structured_output(_ExplanationResponse)
-    result: _ExplanationResponse = await structured_model.ainvoke(_build_prompt(state))
+    prompt = _build_prompt(state)
+    images = state.get("images") or []
+    if images:
+        content: list[dict] = [{"type": "text", "text": prompt}]
+        for image in images:
+            media_type = image.get("media_type") or "image/png"
+            content.append(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:{media_type};base64,{image['base64']}"},
+                }
+            )
+        result = await structured_model.ainvoke([HumanMessage(content=content)])
+    else:
+        result = await structured_model.ainvoke(prompt)
     return {**state, "answer": result.answer, "cited_indices": result.cited_indices}
 
 
@@ -139,15 +173,24 @@ def get_explainer_graph():
 
 
 async def run_explainer(
-    document_id: uuid.UUID, question: str, selected_text: str | None
+    document_id: uuid.UUID,
+    question: str,
+    selected_text: str | None,
+    *,
+    images: list[tuple[bytes, str]] | None = None,
 ) -> ExplainerState:
     """Entry point the chat route calls. Never raises for a model/retrieval
     failure — returns status="failed" so the caller can persist that state
     (FR-011/FR-019) instead of crashing the request."""
+    packed: list[ExplainerImage] = [
+        {"base64": base64.b64encode(raw).decode("ascii"), "media_type": media_type}
+        for raw, media_type in (images or [])
+    ]
     initial_state: ExplainerState = {
         "document_id": str(document_id),
         "question": question,
         "selected_text": selected_text,
+        "images": packed,
         "retrieved_chunks": [],
         "answer": None,
         "cited_indices": [],
