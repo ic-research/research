@@ -3,7 +3,12 @@
 import { ArrowUp, Paperclip, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
+import rehypeKatex from "rehype-katex";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import "katex/dist/katex.min.css";
+
+import { prepareChatMarkdown } from "@/lib/chatMarkdown";
 
 import {
   API_BASE_URL,
@@ -345,7 +350,12 @@ function ChatTurnView({
       ) : (
         answer && (
           <div className="prose-chat max-w-[95%] rounded-md border border-ai/40 bg-card px-3 py-2">
-            <ReactMarkdown remarkPlugins={[remarkGfm]}>{answer}</ReactMarkdown>
+            <ReactMarkdown
+              remarkPlugins={[remarkMath, remarkGfm]}
+              rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: "ignore" }]]}
+            >
+              {prepareChatMarkdown(answer)}
+            </ReactMarkdown>
           </div>
         )
       )}
