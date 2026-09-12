@@ -101,7 +101,52 @@ test("attaching an image shows it with the question in the chat window", async (
   await chatInput.fill("What does this equation mean?");
   await page.getByRole("button", { name: "Send" }).click();
 
-  await expect(page.getByText("What does this equation mean?")).toBeVisible();
+  await expect(page.locator(".ml-auto p")).toHaveText("What does this equation mean?");
   await expect(page.getByRole("img", { name: "Attached excerpt 1" })).toBeVisible();
   await expect(page.getByText("That is a residual block.")).toBeVisible();
+});
+
+test("selecting text in an answer offers Add to chat and Add to notes", async ({ page }) => {
+  const answer = "A Mixture-of-Experts model has several neural networks called experts.";
+
+  await mockReadyDocument(page);
+  await page.route(`**/api/documents/${DOCUMENT_ID}/chat`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([
+        {
+          id: "aaaa",
+          question: "What is MoE?",
+          selected_text: null,
+          answer,
+          status: "complete",
+          cited_chunk_ids: [],
+          created_at: new Date().toISOString(),
+          image_urls: [],
+        },
+      ]),
+    });
+  });
+
+  await page.goto(`/documents/${DOCUMENT_ID}`);
+
+  const answerBox = page.locator(".prose-chat");
+  await expect(answerBox).toBeVisible();
+  await page.evaluate(() => {
+    const el = document.querySelector(".prose-chat");
+    if (!el) throw new Error("Chat answer not found");
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+  });
+  await answerBox.dispatchEvent("mouseup");
+
+  await expect(page.getByRole("menuitem", { name: "Add to chat" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Add to notes" })).toBeVisible();
+
+  await page.getByRole("menuitem", { name: "Add to chat" }).click();
+  await expect(page.getByLabel("chat-input")).toHaveValue(answer);
 });

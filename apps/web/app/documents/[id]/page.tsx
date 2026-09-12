@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { PanelRightOpen } from "lucide-react";
@@ -31,6 +31,7 @@ export default function DocumentPage() {
   const [chatImages, setChatImages] = useState<File[]>([]);
   const [companionTab, setCompanionTab] = useState<CompanionTab>("chat");
   const [companionOpen, setCompanionOpen] = useState(true);
+  const [noteQuote, setNoteQuote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +94,15 @@ export default function DocumentPage() {
     setCompanionTab("chat");
     setChatInput(text);
   }
+
+  function handleAddToNotes(text: string) {
+    if (!ready) return;
+    setCompanionOpen(true);
+    setCompanionTab("notes");
+    setNoteQuote(text);
+  }
+
+  const clearNoteQuote = useCallback(() => setNoteQuote(null), []);
 
   function handleRegionCaptured(file: File) {
     if (!ready) return;
@@ -159,6 +169,7 @@ export default function DocumentPage() {
             fileUrl={getDocumentFileUrl(documentId)}
             askEnabled={ready}
             onTextSelected={handleTextSelected}
+            onAddToNotes={handleAddToNotes}
             onRegionCaptured={handleRegionCaptured}
           />
         )}
@@ -187,10 +198,20 @@ export default function DocumentPage() {
                 onInputChange={setChatInput}
                 attachedImages={chatImages}
                 onAttachedImagesChange={setChatImages}
+                onAddToChat={handleTextSelected}
+                onAddToNotes={handleAddToNotes}
               />
             ) : null
           }
-          notes={ready ? <NotesEditor documentId={documentId} /> : null}
+          notes={
+            ready ? (
+              <NotesEditor
+                documentId={documentId}
+                quoteToAppend={noteQuote}
+                onQuoteConsumed={clearNoteQuote}
+              />
+            ) : null
+          }
           article={ready ? <ArticleView documentId={documentId} /> : null}
         />
       </div>

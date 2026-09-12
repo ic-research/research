@@ -9,6 +9,7 @@ import remarkMath from "remark-math";
 import "katex/dist/katex.min.css";
 
 import { prepareChatMarkdown } from "@/lib/chatMarkdown";
+import { SelectionMenu, menuPositionForRange } from "@/components/viewer/SelectionMenu";
 
 import {
   API_BASE_URL,
@@ -64,20 +65,26 @@ export function ChatPanel({
   onInputChange,
   attachedImages,
   onAttachedImagesChange,
+  onAddToChat,
+  onAddToNotes,
 }: {
   documentId: string;
   inputValue: string;
   onInputChange: (value: string) => void;
   attachedImages: File[];
   onAttachedImagesChange: (files: File[]) => void;
+  onAddToChat: (text: string) => void;
+  onAddToNotes: (text: string) => void;
 }) {
   const [history, setHistory] = useState<ChatTurnRead[]>([]);
   const [pending, setPending] = useState<PendingTurn | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [menu, setMenu] = useState<{ text: string; top: number; left: number } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const historyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     getChatHistory(documentId)
@@ -104,6 +111,28 @@ export function ChatPanel({
     el.style.height = `${Math.min(Math.max(el.scrollHeight, INPUT_MIN_PX), INPUT_MAX_PX)}px`;
   }, [inputValue]);
 
+  useEffect(() => {
+    if (!menu) return;
+    const pane = historyRef.current;
+    function hide() {
+      setMenu(null);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") hide();
+    }
+    pane?.addEventListener("scroll", hide, { passive: true });
+    document.addEventListener("keydown", onKey);
+    return () => {
+      pane?.removeEventListener("scroll", hide);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  function dismissAnswerSelection() {
+    window.getSelection()?.removeAllRanges();
+    setMenu(null);
+  }
+
   function attachFiles(files: File[]) {
     if (files.length === 0) return;
     for (const file of files) {
@@ -124,19 +153,24 @@ export function ChatPanel({
 
   async function handleSubmit() {
     const question = inputValue.trim();
-    if ((!question && attachedImages.length === 0) || submitting) return;
+    const files = attachedImages;
+    if ((!question && files.length === 0) || submitting) return;
 
+    const imageSrcs = files.map((file) => URL.createObjectURL(file));
     setSubmitting(true);
     setError(null);
-    setPending({ question, imageSrcs: previewUrls });
+    setPending({ question, imageSrcs });
+    onInputChange("");
+    onAttachedImagesChange([]);
 
-    const images = await Promise.all(attachedImages.map(fileToBase64));
+    const images = await Promise.all(files.map(fileToBase64));
 
     await streamChat(
       documentId,
       { question, selected_text: null, images },
       {
         onComplete: (data) => {
+          imageSrcs.forEach((url) => URL.revokeObjectURL(url));
           setHistory((prev) => [
             ...prev,
             {
@@ -147,7 +181,7 @@ export function ChatPanel({
               status: "complete",
               cited_chunk_ids: data.cited_chunk_ids,
               created_at: new Date().toISOString(),
-              image_urls: attachedImages.map(
+              image_urls: files.map(
                 (_, index) =>
                   `/api/documents/${documentId}/chat/${data.chat_turn_id}/image/${index}`,
               ),
@@ -155,14 +189,14 @@ export function ChatPanel({
           ]);
           setPending(null);
           setSubmitting(false);
-          onInputChange("");
-          onAttachedImagesChange([]);
         },
         onError: (data) => {
+          imageSrcs.forEach((url) => URL.revokeObjectURL(url));
           setError(data.message);
           setPending(null);
           setSubmitting(false);
-          // inputValue and attached images are intentionally left untouched (FR-011).
+          onInputChange(question);
+          onAttachedImagesChange(files);
         },
       },
     );
@@ -190,7 +224,7 @@ export function ChatPanel({
     <div className="flex h-full flex-col">
       <h2 className="mb-3 text-sm font-medium text-foreground">Ask about this paper</h2>
 
-      <div className="flex-1 space-y-4 overflow-y-auto pr-1">
+      <div ref={historyRef} className="flex-1 space-y-4 overflow-y-auto pr-1">
         {history.length === 0 && !pending && (
           <p className="text-sm text-muted-foreground">
             Select text, capture a region, or attach a figure, then ask a question.
@@ -202,6 +236,7 @@ export function ChatPanel({
             question={turn.question}
             answer={turn.answer}
             imageSrcs={(turn.image_urls ?? []).map(resolveMediaUrl)}
+            onAnswerSelected={setMenu}
           />
         ))}
         {pending && (
@@ -234,22 +269,11 @@ export function ChatPanel({
         {previewUrls.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {previewUrls.map((url, index) => (
-              <div
-                key={`${url}-${index}`}
-                className={
-                  previewUrls.length === 1
-                    ? "relative w-fit max-w-full"
-                    : "relative h-16 w-16 shrink-0"
-                }
-              >
+              <div key={`${url}-${index}`} className="relative h-14 w-14 shrink-0">
                 <img
                   src={url}
                   alt={`Attached excerpt ${index + 1}`}
-                  className={
-                    previewUrls.length === 1
-                      ? "max-h-36 max-w-full rounded-md border border-border object-contain"
-                      : "h-16 w-16 rounded-md border border-border object-cover"
-                  }
+                  className="h-14 w-14 rounded-md border border-border object-cover"
                 />
                 <button
                   type="button"
@@ -307,6 +331,20 @@ export function ChatPanel({
           </button>
         </div>
       </div>
+      {menu && (
+        <SelectionMenu
+          top={menu.top}
+          left={menu.left}
+          onAddToChat={() => {
+            onAddToChat(menu.text);
+            dismissAnswerSelection();
+          }}
+          onAddToNotes={() => {
+            onAddToNotes(menu.text);
+            dismissAnswerSelection();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -316,40 +354,69 @@ function ChatTurnView({
   answer,
   imageSrcs,
   thinking,
+  onAnswerSelected,
 }: {
   question: string;
   answer: string | null;
   imageSrcs: string[];
   thinking?: boolean;
+  onAnswerSelected?: (menu: { text: string; top: number; left: number } | null) => void;
 }) {
   return (
     <div className="space-y-2">
-      <div className="ml-auto max-w-[85%] w-fit rounded-md bg-primary/10 px-3 py-2 text-sm text-foreground">
-        {imageSrcs.length > 0 && (
-          <div
-            className={`flex flex-wrap ${imageSrcs.length === 1 ? "justify-start" : "justify-end"} gap-1.5 ${question ? "mb-2" : ""}`}
-          >
+      <div className="ml-auto flex w-fit max-w-[85%] flex-col gap-2 rounded-md bg-primary/10 px-3 py-2 text-sm text-foreground">
+        {imageSrcs.length === 1 && (
+          <img
+            src={imageSrcs[0]}
+            alt="Attached excerpt 1"
+            className="max-h-32 max-w-[13rem] rounded-md bg-card object-contain"
+          />
+        )}
+        {imageSrcs.length > 1 && (
+          <div className="flex flex-wrap gap-1.5">
             {imageSrcs.map((src, index) => (
               <img
                 key={`${src}-${index}`}
                 src={src}
                 alt={`Attached excerpt ${index + 1}`}
-                className={
-                  imageSrcs.length === 1
-                    ? "max-h-56 w-full max-w-[18rem] rounded-md bg-card object-contain"
-                    : "h-20 w-20 rounded-md object-cover"
-                }
+                className="h-16 w-16 rounded-md bg-card object-cover"
               />
             ))}
           </div>
         )}
-        {question ? <p>{question}</p> : null}
+        {question ? <p className="text-left leading-relaxed">{question}</p> : null}
       </div>
       {thinking ? (
-        <p className="text-sm text-muted-foreground">Thinking...</p>
+        <div
+          role="status"
+          aria-live="polite"
+          aria-label="Thinking"
+          className="inline-flex items-center gap-1 rounded-md border border-ai/40 bg-card px-3 py-2.5"
+        >
+          <span className="thinking-dot" />
+          <span className="thinking-dot" />
+          <span className="thinking-dot" />
+        </div>
       ) : (
         answer && (
-          <div className="prose-chat max-w-[95%] rounded-md border border-ai/40 bg-card px-3 py-2">
+          <div
+            className="prose-chat max-w-[95%] rounded-md border border-ai/40 bg-card px-3 py-2"
+            onMouseUp={() => {
+              if (!onAnswerSelected) return;
+              const selection = window.getSelection();
+              const text = selection?.toString().trim();
+              if (!text || !selection || selection.rangeCount === 0) {
+                onAnswerSelected(null);
+                return;
+              }
+              const position = menuPositionForRange(selection.getRangeAt(0));
+              if (!position) {
+                onAnswerSelected(null);
+                return;
+              }
+              onAnswerSelected({ text, ...position });
+            }}
+          >
             <ReactMarkdown
               remarkPlugins={[remarkMath, remarkGfm]}
               rehypePlugins={[[rehypeKatex, { throwOnError: false, strict: "ignore" }]]}

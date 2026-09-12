@@ -12,7 +12,7 @@
    (`bg-primary/10`, `border-ai/50`) resolve via `rgb(var(--token) / α)`.
 
    Palette is "Ink Teal": warm parchment/ink neutrals for long reading,
-   library teal for researcher actions, gold for PDF highlights, and `--ai`
+   library teal for researcher actions and text selection, and `--ai`
    (cool slate) reserved exclusively for AI-authored content (chat answers,
    extend proposals, evaluator notes) so it's never visually confused with
    the user's own words or with an interactive control — see constitution
@@ -53,7 +53,7 @@
   --ai-foreground: 251 248 242;
   --ai-muted: 238 241 244; /* Cool wash #EEF1F4 */
 
-  --highlight: 232 201 106; /* PDF selection #E8C96A */
+  --highlight: 27 77 71; /* Same as primary — selection wash */
 
   --sidebar: 237 232 220;
   --sidebar-foreground: 28 25 21;
@@ -97,7 +97,7 @@
   --ai-foreground: 18 22 28; /* #12161C */
   --ai-muted: 26 30 36; /* #1A1E24 */
 
-  --highlight: 196 162 74; /* #C4A24A */
+  --highlight: 91 168 154; /* Same as primary — selection wash */
 
   --sidebar: 20 18 16; /* #141210 */
   --sidebar-foreground: 237 230 217;
@@ -114,14 +114,22 @@ body {
   color: rgb(var(--foreground));
 }
 
-::selection {
-  background-color: rgb(var(--highlight));
+::selection,
+::-moz-selection {
+  background-color: rgb(var(--primary) / 0.28);
   color: rgb(var(--foreground));
 }
 
-/* pdf.js splits each glyph into its own span. Keep native ::selection
-   background off (choppy boxes) and paint merged gold bars behind the
-   text layer; selected glyphs are forced white so they stay readable. */
+/* pdf.js splits each glyph into its own span and keeps them transparent so
+   the canvas ink is the only visible text. Native ::selection must stay
+   invisible too — otherwise a second cream/white copy sits on the paper.
+   Merged primary bars are painted behind the layer instead. */
+.textLayer :is(span, br),
+.react-pdf__Page__textLayer :is(span, br),
+.react-pdf__Page__textContent :is(span, br) {
+  color: transparent !important;
+}
+
 .textLayer ::selection,
 .textLayer ::-moz-selection,
 .textLayer span::selection,
@@ -129,11 +137,7 @@ body {
 .react-pdf__Page__textContent ::selection,
 .react-pdf__Page__textLayer ::selection {
   background: transparent !important;
-  color: #fff !important;
-}
-
-.textLayer span[data-hl] {
-  color: #fff !important;
+  color: transparent !important;
 }
 
 .textLayer,
@@ -143,7 +147,7 @@ body {
 }
 
 .pdf-highlight-bar {
-  background-color: rgb(var(--primary));
+  background-color: rgb(var(--primary) / 0.38);
 }
 
 .react-pdf__Page canvas {
@@ -210,4 +214,31 @@ body {
   margin: 0.75em 0;
   overflow-x: auto;
   overflow-y: hidden;
+}
+
+.thinking-dot {
+  height: 0.375rem;
+  width: 0.375rem;
+  border-radius: 9999px;
+  background-color: rgb(var(--ai));
+  animation: thinking-wave 1.2s ease-in-out infinite;
+}
+.thinking-dot:nth-child(2) {
+  animation-delay: 0.16s;
+}
+.thinking-dot:nth-child(3) {
+  animation-delay: 0.32s;
+}
+
+@keyframes thinking-wave {
+  0%,
+  70%,
+  100% {
+    opacity: 0.28;
+    transform: translateY(0);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-3px);
+  }
 }

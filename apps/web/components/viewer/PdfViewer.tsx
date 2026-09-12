@@ -7,6 +7,8 @@ import { Crop, Minus, Plus, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 
+import { SelectionMenu, menuPositionForRange } from "@/components/viewer/SelectionMenu";
+
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
@@ -72,20 +74,6 @@ function mergeSelectionRects(range: Range, relativeTo: HTMLElement): Box[] {
   }
 
   return merged.filter((box) => box.width >= 1 && box.height >= 2);
-}
-
-function clearSelectedInk(root: HTMLElement | null) {
-  if (!root) return;
-  root.querySelectorAll(".textLayer span[data-hl]").forEach((span) => {
-    span.removeAttribute("data-hl");
-  });
-}
-
-function paintSelectedInk(root: HTMLElement, range: Range) {
-  clearSelectedInk(root);
-  root.querySelectorAll(".textLayer span").forEach((span) => {
-    if (range.intersectsNode(span)) span.setAttribute("data-hl", "");
-  });
 }
 
 function boxFromPoints(a: Point, b: Point): Box {
@@ -163,11 +151,13 @@ function captureRegion(content: HTMLElement, region: Box): Promise<File | null> 
 export function PdfViewer({
   fileUrl,
   onTextSelected,
+  onAddToNotes,
   onRegionCaptured,
   askEnabled = true,
 }: {
   fileUrl: string;
   onTextSelected: (text: string) => void;
+  onAddToNotes: (text: string) => void;
   onRegionCaptured: (file: File) => void;
   askEnabled?: boolean;
 }) {
@@ -179,6 +169,7 @@ export function PdfViewer({
   const [captureMode, setCaptureMode] = useState(false);
   const [cropStart, setCropStart] = useState<Point | null>(null);
   const [cropCurrent, setCropCurrent] = useState<Point | null>(null);
+  const [menu, setMenu] = useState<{ text: string; top: number; left: number } | null>(null);
   const pagePaneRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const captureModeRef = useRef(false);
@@ -188,7 +179,10 @@ export function PdfViewer({
   onRegionCapturedRef.current = onRegionCaptured;
 
   useEffect(() => {
-    if (!askEnabled) setCaptureMode(false);
+    if (!askEnabled) {
+      setCaptureMode(false);
+      setMenu(null);
+    }
   }, [askEnabled]);
 
   useEffect(() => {
@@ -212,25 +206,20 @@ export function PdfViewer({
   const refreshHighlight = useCallback(() => {
     const content = contentRef.current;
     if (captureModeRef.current) {
-      clearSelectedInk(content);
       setHighlightRects([]);
       return;
     }
     const selection = window.getSelection();
     if (!content || !selection || selection.rangeCount === 0 || selection.isCollapsed) {
-      clearSelectedInk(content);
       setHighlightRects([]);
       return;
     }
     const anchor = selection.anchorNode;
     if (!anchor || !content.contains(anchor)) {
-      clearSelectedInk(content);
       setHighlightRects([]);
       return;
     }
-    const range = selection.getRangeAt(0);
-    paintSelectedInk(content, range);
-    setHighlightRects(mergeSelectionRects(range, content));
+    setHighlightRects(mergeSelectionRects(selection.getRangeAt(0), content));
   }, []);
 
   useEffect(() => {
@@ -239,9 +228,26 @@ export function PdfViewer({
   }, [refreshHighlight]);
 
   useEffect(() => {
-    clearSelectedInk(contentRef.current);
     setHighlightRects([]);
+    setMenu(null);
   }, [scale, paneWidth]);
+
+  useEffect(() => {
+    if (!menu) return;
+    const pane = pagePaneRef.current;
+    function hide() {
+      setMenu(null);
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") hide();
+    }
+    pane?.addEventListener("scroll", hide, { passive: true });
+    document.addEventListener("keydown", onKey);
+    return () => {
+      pane?.removeEventListener("scroll", hide);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
 
   useEffect(() => {
     if (!captureMode) {
@@ -276,22 +282,42 @@ export function PdfViewer({
     };
   }, [captureMode]);
 
+  function dismissSelection() {
+    window.getSelection()?.removeAllRanges();
+    setHighlightRects([]);
+    setMenu(null);
+  }
+
   function handleMouseUp() {
     if (captureModeRef.current || !askEnabled) return;
     const selection = window.getSelection();
     const text = selection?.toString().trim();
-    if (text) {
-      onTextSelected(text);
-      refreshHighlight();
+    const content = contentRef.current;
+    if (!text || !selection || selection.rangeCount === 0 || !content) {
+      setMenu(null);
+      return;
     }
+    const anchor = selection.anchorNode;
+    if (!anchor || !content.contains(anchor)) {
+      setMenu(null);
+      return;
+    }
+    const range = selection.getRangeAt(0);
+    const position = menuPositionForRange(range);
+    refreshHighlight();
+    if (!position) {
+      setMenu(null);
+      return;
+    }
+    setMenu({ text, ...position });
   }
 
   function handleCropMouseDown(event: React.MouseEvent<HTMLDivElement>) {
     if (!captureMode || !contentRef.current) return;
     event.preventDefault();
     window.getSelection()?.removeAllRanges();
-    clearSelectedInk(contentRef.current);
     setHighlightRects([]);
+    setMenu(null);
     const point = pointIn(contentRef.current, event.nativeEvent);
     cropStartRef.current = point;
     setCropStart(point);
@@ -342,7 +368,10 @@ export function PdfViewer({
             <span className="mx-1 h-4 w-px bg-border" />
             <button
               type="button"
-              onClick={() => setCaptureMode((on) => !on)}
+              onClick={() => {
+                setMenu(null);
+                setCaptureMode((on) => !on);
+              }}
               aria-label="Capture region"
               aria-pressed={captureMode}
               title="Capture a region of the paper"
@@ -413,6 +442,20 @@ export function PdfViewer({
           </Document>
         </div>
       </div>
+      {menu && askEnabled && (
+        <SelectionMenu
+          top={menu.top}
+          left={menu.left}
+          onAddToChat={() => {
+            onTextSelected(menu.text);
+            dismissSelection();
+          }}
+          onAddToNotes={() => {
+            onAddToNotes(menu.text);
+            dismissSelection();
+          }}
+        />
+      )}
     </div>
   );
 }
