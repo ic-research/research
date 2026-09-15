@@ -14,6 +14,7 @@ from app.models.schemas import (
 from app.providers.runtime import (
     CHAT_PROVIDERS,
     EMBEDDING_PROVIDERS,
+    NO_EMBEDDING_CHAT_PROVIDERS,
     PROVIDER_CATALOG,
     ProviderRuntime,
     mask_secret,
@@ -31,15 +32,15 @@ def _invalid(message: str, error: str = "invalid_provider") -> JSONResponse:
 def _validate_chat_provider(value: str) -> str | JSONResponse:
     if value not in CHAT_PROVIDERS:
         return _invalid(
-            f"Unsupported chat provider {value!r}. Choose openai or anthropic.",
+            f"Unsupported chat provider {value!r}. Choose openai, anthropic, openrouter, or gemini.",
         )
     return value
 
 
 def _validate_embedding_provider(value: str) -> str | JSONResponse:
-    if value == "anthropic":
+    if value in NO_EMBEDDING_CHAT_PROVIDERS:
         return _invalid(
-            "Anthropic does not provide an embeddings API. Use OpenAI for embeddings.",
+            "That chat provider has no embeddings API in this desk. Use OpenAI for embeddings.",
             error="unsupported_embedding_provider",
         )
     if value not in EMBEDDING_PROVIDERS:
@@ -65,6 +66,10 @@ def _to_read(runtime: ProviderRuntime) -> ProviderSettingsRead:
         openai_api_key_masked=mask_secret(runtime.openai_api_key),
         anthropic_api_key_set=runtime.anthropic_api_key is not None,
         anthropic_api_key_masked=mask_secret(runtime.anthropic_api_key),
+        openrouter_api_key_set=runtime.openrouter_api_key is not None,
+        openrouter_api_key_masked=mask_secret(runtime.openrouter_api_key),
+        gemini_api_key_set=runtime.gemini_api_key is not None,
+        gemini_api_key_masked=mask_secret(runtime.gemini_api_key),
         has_user_overrides=runtime.has_user_overrides,
         sources=runtime.sources,
         catalog=PROVIDER_CATALOG,
@@ -143,6 +148,8 @@ async def create_provider_settings(
     row.embedding_model_name = embedding_model
     row.openai_api_key = nonempty(body.openai_api_key)
     row.anthropic_api_key = nonempty(body.anthropic_api_key)
+    row.openrouter_api_key = nonempty(body.openrouter_api_key)
+    row.gemini_api_key = nonempty(body.gemini_api_key)
     session.add(row)
     return await _persist(session, row)
 
@@ -200,6 +207,8 @@ async def update_provider_settings(
 
     _apply_key(row, "openai_api_key", body.openai_api_key, fields_set)
     _apply_key(row, "anthropic_api_key", body.anthropic_api_key, fields_set)
+    _apply_key(row, "openrouter_api_key", body.openrouter_api_key, fields_set)
+    _apply_key(row, "gemini_api_key", body.gemini_api_key, fields_set)
 
     return await _persist(session, row)
 

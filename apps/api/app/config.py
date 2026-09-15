@@ -25,6 +25,8 @@ class Settings(BaseSettings):
     embedding_model_name: str = "voyage-3"
     anthropic_api_key: str | None = None
     openai_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    gemini_api_key: str | None = None
     voyage_api_key: str | None = None
 
     max_document_size_bytes: int = 20 * 1024 * 1024

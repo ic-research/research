@@ -23,6 +23,8 @@ def test_merge_prefers_user_overrides_and_falls_back_to_env():
             embedding_model_name="voyage-3",
             anthropic_api_key="sk-ant-env-secret-aaaa",
             openai_api_key="sk-env-secret-bbbbbbbb",
+            openrouter_api_key="sk-or-env-secret-dddddd",
+            gemini_api_key="sk-gem-env-secret-eeeeee",
         )
     )
     row = ProviderSettings(
@@ -33,6 +35,8 @@ def test_merge_prefers_user_overrides_and_falls_back_to_env():
         embedding_model_name=None,
         openai_api_key="sk-user-secret-cccccccc",
         anthropic_api_key=None,
+        openrouter_api_key="sk-or-user-secret-ffff",
+        gemini_api_key=None,
     )
 
     merged = merge_runtime(env, row)
@@ -42,10 +46,14 @@ def test_merge_prefers_user_overrides_and_falls_back_to_env():
     assert merged.embedding_model_name == "voyage-3"
     assert merged.openai_api_key == "sk-user-secret-cccccccc"
     assert merged.anthropic_api_key == "sk-ant-env-secret-aaaa"
+    assert merged.openrouter_api_key == "sk-or-user-secret-ffff"
+    assert merged.gemini_api_key == "sk-gem-env-secret-eeeeee"
     assert merged.sources["chat_provider"] == "user"
     assert merged.sources["embedding_provider"] == "env"
     assert merged.sources["openai_api_key"] == "user"
     assert merged.sources["anthropic_api_key"] == "env"
+    assert merged.sources["openrouter_api_key"] == "user"
+    assert merged.sources["gemini_api_key"] == "env"
     assert merged.has_user_overrides is True
 
 

@@ -70,8 +70,8 @@ npm run dev
 ```
 
 Then open `http://localhost:3000/library`, upload a PDF, and open it once it's
-`ready`. Without a real `ANTHROPIC_API_KEY`/`VOYAGE_API_KEY` (or the OpenAI
-equivalents) in `.env`, ingestion will reach a `failed` status at the
+`ready`. Without a real `ANTHROPIC_API_KEY`/`VOYAGE_API_KEY` (or the OpenAI,
+OpenRouter, or Gemini equivalents) in `.env`, ingestion will reach a `failed` status at the
 embedding step and chat/extend calls will fail — parsing, chunking, and all
 the CRUD around them still work end-to-end without any key.
 

@@ -1,29 +1,10 @@
-import path from "path";
 import { expect, test } from "@playwright/test";
+
+import { DOCUMENT_ID, EXPECTED_TEXT, FIXTURE_PDF, selectSamplePassage } from "./pdfHelpers";
 
 // FR-004/FR-007: selecting text in the PDF viewer must populate the chat input
 // with exactly that text, with no manual retyping. The backend is mocked at the
 // network layer so this test only needs the frontend dev server running.
-const FIXTURE_PDF = path.join(__dirname, "..", "fixtures", "sample.pdf");
-const EXPECTED_TEXT = "Attention mechanisms allow models to focus on relevant context.";
-const DOCUMENT_ID = "11111111-1111-1111-1111-111111111111";
-
-async function selectSamplePassage(page: import("@playwright/test").Page) {
-  const textLayerSpan = page.locator(".react-pdf__Page__textContent span").first();
-  await textLayerSpan.waitFor({ state: "attached", timeout: 15000 });
-
-  await page.evaluate(() => {
-    const span = document.querySelector(".react-pdf__Page__textContent span");
-    if (!span) throw new Error("PDF text layer span not found");
-    const range = document.createRange();
-    range.selectNodeContents(span);
-    const selection = window.getSelection();
-    selection?.removeAllRanges();
-    selection?.addRange(range);
-  });
-
-  await page.locator(".react-pdf__Page__textContent").first().dispatchEvent("mouseup");
-}
 
 test("selecting text offers Add to chat and fills the input after choosing it", async ({ page }) => {
   await page.route(`**/api/documents/${DOCUMENT_ID}`, async (route) => {

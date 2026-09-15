@@ -45,7 +45,7 @@ Both must be running for uploads to actually finish processing — the API enque
 
 ## Configuration (env vars — see `.env.example`)
 
-- `MODEL_PROVIDER` (`anthropic` | `openai`) and `EMBEDDING_PROVIDER` (`voyage` | `openai`) are the bootstrap defaults (constitution Principle III). The Settings UI stores overrides in a singleton `provider_settings` row; agents merge user values on top of `.env`. `GET/POST/PUT/DELETE /api/settings/providers` never returns raw API keys. `tests/unit/test_provider_factory.py` verifies both chat providers instantiate correctly. Voyage embeddings remain an env-only option — the UI lists OpenAI, because Anthropic has no embeddings API.
+- `MODEL_PROVIDER` (`anthropic` | `openai` | `openrouter` | `gemini`) and `EMBEDDING_PROVIDER` (`voyage` | `openai`) are the bootstrap defaults (constitution Principle III). The Settings UI stores overrides in a singleton `provider_settings` row; agents merge user values on top of `.env`. `GET/POST/PUT/DELETE /api/settings/providers` never returns raw API keys. `tests/unit/test_provider_factory.py` verifies all four chat providers instantiate correctly. Voyage embeddings remain an env-only option — the UI lists OpenAI, because Anthropic, OpenRouter, and Gemini have no embeddings API in this desk.
 - Without a real API key for the configured provider, ingestion jobs will reach `failed` status at the embedding step (parsing/chunking/DB writes still succeed) — this is expected in a keyless dev setup, not a bug.
 
 ## Notes editor (003)

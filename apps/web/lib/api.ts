@@ -361,6 +361,10 @@ export interface ProviderSettingsRead {
   openai_api_key_masked: string | null;
   anthropic_api_key_set: boolean;
   anthropic_api_key_masked: string | null;
+  openrouter_api_key_set: boolean;
+  openrouter_api_key_masked: string | null;
+  gemini_api_key_set: boolean;
+  gemini_api_key_masked: string | null;
   has_user_overrides: boolean;
   sources: {
     chat_provider: ConfigSource;
@@ -369,6 +373,8 @@ export interface ProviderSettingsRead {
     embedding_model_name: ConfigSource;
     openai_api_key: ConfigSource;
     anthropic_api_key: ConfigSource;
+    openrouter_api_key: ConfigSource;
+    gemini_api_key: ConfigSource;
   };
   catalog: {
     chat: CatalogProvider[];
@@ -383,6 +389,8 @@ export interface ProviderSettingsWrite {
   embedding_model_name?: string | null;
   openai_api_key?: string | null;
   anthropic_api_key?: string | null;
+  openrouter_api_key?: string | null;
+  gemini_api_key?: string | null;
 }
 
 export class ProviderSettingsError extends Error {}

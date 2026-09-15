@@ -18,9 +18,10 @@ from app.models.provider_settings import SINGLETON_ID, ProviderSettings
 
 logger = logging.getLogger("efficio_research.providers")
 
-CHAT_PROVIDERS = ("openai", "anthropic")
+CHAT_PROVIDERS = ("openai", "anthropic", "openrouter", "gemini")
 EMBEDDING_PROVIDERS = ("openai", "voyage")
 UI_EMBEDDING_PROVIDERS = ("openai",)
+NO_EMBEDDING_CHAT_PROVIDERS = ("anthropic", "openrouter", "gemini")
 
 CHAT_MODEL_CATALOG: dict[str, list[str]] = {
     "openai": ["gpt-4o", "gpt-4o-mini", "gpt-4.1", "gpt-4.1-mini", "o4-mini"],
@@ -32,6 +33,21 @@ CHAT_MODEL_CATALOG: dict[str, list[str]] = {
         "claude-opus-4-0",
         "claude-3-5-haiku-latest",
     ],
+    "openrouter": [
+        "openai/gpt-4o",
+        "openai/gpt-4o-mini",
+        "anthropic/claude-sonnet-4.5",
+        "google/gemini-2.5-pro",
+        "google/gemini-2.5-flash",
+        "meta-llama/llama-3.3-70b-instruct",
+        "deepseek/deepseek-chat",
+    ],
+    "gemini": [
+        "gemini-2.5-pro",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+    ],
 }
 
 EMBEDDING_MODEL_CATALOG: dict[str, list[str]] = {
@@ -39,25 +55,19 @@ EMBEDDING_MODEL_CATALOG: dict[str, list[str]] = {
     "voyage": ["voyage-3", "voyage-3-lite"],
 }
 
+def _models(provider_id: str, catalog: dict[str, list[str]]) -> list[dict[str, str]]:
+    return [{"id": name, "label": name} for name in catalog[provider_id]]
+
+
 PROVIDER_CATALOG: dict[str, list[dict[str, Any]]] = {
     "chat": [
-        {
-            "id": "openai",
-            "label": "OpenAI",
-            "models": [{"id": name, "label": name} for name in CHAT_MODEL_CATALOG["openai"]],
-        },
-        {
-            "id": "anthropic",
-            "label": "Anthropic",
-            "models": [{"id": name, "label": name} for name in CHAT_MODEL_CATALOG["anthropic"]],
-        },
+        {"id": "openai", "label": "OpenAI", "models": _models("openai", CHAT_MODEL_CATALOG)},
+        {"id": "anthropic", "label": "Anthropic", "models": _models("anthropic", CHAT_MODEL_CATALOG)},
+        {"id": "openrouter", "label": "OpenRouter", "models": _models("openrouter", CHAT_MODEL_CATALOG)},
+        {"id": "gemini", "label": "Gemini", "models": _models("gemini", CHAT_MODEL_CATALOG)},
     ],
     "embedding": [
-        {
-            "id": "openai",
-            "label": "OpenAI",
-            "models": [{"id": name, "label": name} for name in EMBEDDING_MODEL_CATALOG["openai"]],
-        },
+        {"id": "openai", "label": "OpenAI", "models": _models("openai", EMBEDDING_MODEL_CATALOG)},
     ],
 }
 
@@ -68,6 +78,8 @@ _SOURCE_FIELDS = (
     "embedding_model_name",
     "openai_api_key",
     "anthropic_api_key",
+    "openrouter_api_key",
+    "gemini_api_key",
 )
 
 
@@ -79,6 +91,8 @@ class ProviderRuntime:
     embedding_model_name: str
     openai_api_key: str | None
     anthropic_api_key: str | None
+    openrouter_api_key: str | None
+    gemini_api_key: str | None
     voyage_api_key: str | None
     sources: dict[str, str | None] = field(default_factory=dict)
     has_user_overrides: bool = False
@@ -113,6 +127,8 @@ def env_runtime(settings: Settings | None = None) -> ProviderRuntime:
         embedding_model_name=s.embedding_model_name,
         openai_api_key=nonempty(s.openai_api_key),
         anthropic_api_key=nonempty(s.anthropic_api_key),
+        openrouter_api_key=nonempty(s.openrouter_api_key),
+        gemini_api_key=nonempty(s.gemini_api_key),
         voyage_api_key=nonempty(s.voyage_api_key),
         sources={name: "env" if _env_has(s, name) else None for name in _SOURCE_FIELDS},
         has_user_overrides=False,
@@ -127,6 +143,8 @@ def _env_has(settings: Settings, field_name: str) -> bool:
         "embedding_model_name": settings.embedding_model_name,
         "openai_api_key": settings.openai_api_key,
         "anthropic_api_key": settings.anthropic_api_key,
+        "openrouter_api_key": settings.openrouter_api_key,
+        "gemini_api_key": settings.gemini_api_key,
     }
     return nonempty(mapping[field_name]) is not None
 
@@ -146,6 +164,8 @@ def merge_runtime(env: ProviderRuntime, row: ProviderSettings | None) -> Provide
         "embedding_model_name": row.embedding_model_name,
         "openai_api_key": row.openai_api_key,
         "anthropic_api_key": row.anthropic_api_key,
+        "openrouter_api_key": row.openrouter_api_key,
+        "gemini_api_key": row.gemini_api_key,
     }
     env_values = {
         "chat_provider": env.chat_provider,
@@ -154,6 +174,8 @@ def merge_runtime(env: ProviderRuntime, row: ProviderSettings | None) -> Provide
         "embedding_model_name": env.embedding_model_name,
         "openai_api_key": env.openai_api_key,
         "anthropic_api_key": env.anthropic_api_key,
+        "openrouter_api_key": env.openrouter_api_key,
+        "gemini_api_key": env.gemini_api_key,
     }
 
     for name in _SOURCE_FIELDS:
@@ -173,6 +195,8 @@ def merge_runtime(env: ProviderRuntime, row: ProviderSettings | None) -> Provide
         embedding_model_name=values["embedding_model_name"] or env.embedding_model_name,
         openai_api_key=values["openai_api_key"],
         anthropic_api_key=values["anthropic_api_key"],
+        openrouter_api_key=values["openrouter_api_key"],
+        gemini_api_key=values["gemini_api_key"],
         voyage_api_key=env.voyage_api_key,
         sources=sources,
         has_user_overrides=any_override,

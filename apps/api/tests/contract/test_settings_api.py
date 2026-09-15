@@ -44,7 +44,7 @@ async def test_get_returns_env_defaults_with_masked_keys(client, monkeypatch):
     assert body["sources"]["chat_provider"] == "env"
     chat_ids = [p["id"] for p in body["catalog"]["chat"]]
     embedding_ids = [p["id"] for p in body["catalog"]["embedding"]]
-    assert chat_ids == ["openai", "anthropic"]
+    assert chat_ids == ["openai", "anthropic", "openrouter", "gemini"]
     assert embedding_ids == ["openai"]
     _assert_no_secrets(response, ENV_ANTHROPIC_KEY, ENV_OPENAI_KEY)
 
@@ -110,6 +110,38 @@ async def test_post_put_delete_round_trip(client, fake_session, monkeypatch):
     assert after.json()["sources"]["chat_provider"] == "env"
 
 
+async def test_put_accepts_openrouter_and_gemini_chat(client, monkeypatch):
+    _patch_env(monkeypatch)
+    openrouter = await client.put(
+        "/api/settings/providers",
+        json={
+            "chat_provider": "openrouter",
+            "chat_model_name": "openai/gpt-4o",
+            "openrouter_api_key": "sk-or-user-secret-zzzzzz",
+        },
+    )
+    assert openrouter.status_code == 200
+    body = openrouter.json()
+    assert body["chat_provider"] == "openrouter"
+    assert body["chat_model_name"] == "openai/gpt-4o"
+    assert body["openrouter_api_key_set"] is True
+    assert "sk-or-user-secret-zzzzzz" not in (body["openrouter_api_key_masked"] or "")
+    _assert_no_secrets(openrouter, "sk-or-user-secret-zzzzzz")
+
+    gemini = await client.put(
+        "/api/settings/providers",
+        json={
+            "chat_provider": "gemini",
+            "chat_model_name": "gemini-2.5-flash",
+            "gemini_api_key": "sk-gem-user-secret-yyyyyy",
+        },
+    )
+    assert gemini.status_code == 200
+    assert gemini.json()["chat_provider"] == "gemini"
+    assert gemini.json()["gemini_api_key_set"] is True
+    _assert_no_secrets(gemini, "sk-gem-user-secret-yyyyyy")
+
+
 async def test_put_creates_when_missing(client, monkeypatch):
     _patch_env(monkeypatch)
     response = await client.put(
@@ -126,14 +158,15 @@ async def test_put_creates_when_missing(client, monkeypatch):
     assert response.json()["has_user_overrides"] is True
 
 
-async def test_put_rejects_anthropic_embeddings(client, monkeypatch):
+async def test_put_rejects_chat_only_embeddings(client, monkeypatch):
     _patch_env(monkeypatch)
-    response = await client.put(
-        "/api/settings/providers",
-        json={"embedding_provider": "anthropic"},
-    )
-    assert response.status_code == 422
-    assert response.json()["error"] == "unsupported_embedding_provider"
+    for provider in ("anthropic", "openrouter", "gemini"):
+        response = await client.put(
+            "/api/settings/providers",
+            json={"embedding_provider": provider},
+        )
+        assert response.status_code == 422
+        assert response.json()["error"] == "unsupported_embedding_provider"
 
 
 async def test_put_rejects_unknown_chat_provider(client, monkeypatch):

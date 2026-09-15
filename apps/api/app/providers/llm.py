@@ -4,6 +4,8 @@ from langchain_core.language_models import BaseChatModel
 
 from app.providers.runtime import get_provider_runtime
 
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
 
 @lru_cache
 def get_chat_model() -> BaseChatModel:
@@ -29,6 +31,27 @@ def get_chat_model() -> BaseChatModel:
         return ChatOpenAI(
             model=settings.chat_model_name,
             api_key=settings.openai_api_key,
+        )
+
+    if settings.chat_provider == "openrouter":
+        from langchain_openai import ChatOpenAI
+
+        return ChatOpenAI(
+            model=settings.chat_model_name,
+            api_key=settings.openrouter_api_key,
+            base_url=OPENROUTER_BASE_URL,
+            default_headers={
+                "HTTP-Referer": "https://efficio.ai",
+                "X-Title": "Efficio Research",
+            },
+        )
+
+    if settings.chat_provider == "gemini":
+        from langchain_google_genai import ChatGoogleGenerativeAI
+
+        return ChatGoogleGenerativeAI(
+            model=settings.chat_model_name,
+            api_key=settings.gemini_api_key,
         )
 
     raise ValueError(f"Unsupported MODEL_PROVIDER: {settings.chat_provider!r}")

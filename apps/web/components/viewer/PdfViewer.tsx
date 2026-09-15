@@ -3,141 +3,80 @@
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
-import { Crop, Minus, Plus, RotateCcw } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
 
 import { SelectionMenu, menuPositionForRange } from "@/components/viewer/SelectionMenu";
+import {
+  HIGHLIGHT_COLORS,
+  type HighlightColorId,
+  ViewerToolbar,
+} from "@/components/viewer/ViewerToolbar";
+import {
+  type Box,
+  type PctBox,
+  boxFromPoints,
+  boxesToPct,
+  captureRegion,
+  deleteButtonAnchor,
+  mergeSelectionRects,
+  pageElementForRange,
+  pctBoxSetsOverlap,
+  pointIn,
+  pointInPctBox,
+} from "@/components/viewer/pdfGeometry";
+import {
+  applyCssSearchHighlights,
+  applyTextLayerHighlights,
+  clearCssSearchHighlights,
+  clearTextLayerHighlights,
+  findQueryHits,
+  findQueryRanges,
+  setActiveTextLayerHighlight,
+  supportsCssHighlights,
+  type SearchHit,
+} from "@/components/viewer/pdfSearch";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
 
+const PDF_DOCUMENT_OPTIONS = {
+  standardFontDataUrl: "/standard_fonts/",
+  cMapUrl: "/cmaps/",
+  cMapPacked: true,
+  wasmUrl: "/wasm/",
+};
+
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 2.5;
 const SCALE_STEP = 0.15;
 const DEFAULT_SCALE = 1;
-const MIN_CROP_PX = 8;
+const DOCUMENT_LOADING = <p className="text-sm text-muted-foreground">Loading document...</p>;
 
-type Box = { top: number; left: number; width: number; height: number };
-type Point = { x: number; y: number };
+type SavedHighlight = {
+  id: string;
+  pageNumber: number;
+  boxes: PctBox[];
+  color: HighlightColorId;
+  thickness: number;
+};
 
-function pointIn(el: HTMLElement, event: MouseEvent): Point {
-  const origin = el.getBoundingClientRect();
-  return { x: event.clientX - origin.left, y: event.clientY - origin.top };
+function downloadName(fileName: string): string {
+  const trimmed = fileName.trim() || "paper";
+  return trimmed.toLowerCase().endsWith(".pdf") ? trimmed : `${trimmed}.pdf`;
 }
 
-/** Merge per-glyph client rects into one highlighter bar per line. */
-function mergeSelectionRects(range: Range, relativeTo: HTMLElement): Box[] {
-  const origin = relativeTo.getBoundingClientRect();
-  const boxes = Array.from(range.getClientRects())
-    .filter((rect) => rect.width > 0 && rect.height > 0)
-    .map((rect) => ({
-      top: rect.top - origin.top,
-      left: rect.left - origin.left,
-      width: rect.width,
-      height: rect.height,
-    }))
-    .sort((a, b) => a.top - b.top || a.left - b.left);
-
-  const lines: Box[][] = [];
-  for (const box of boxes) {
-    const mid = box.top + box.height / 2;
-    const line = lines.find((group) => {
-      const top = Math.min(...group.map((item) => item.top));
-      const bottom = Math.max(...group.map((item) => item.top + item.height));
-      const lineMid = (top + bottom) / 2;
-      return Math.abs(mid - lineMid) < Math.min(box.height, bottom - top) * 0.55;
-    });
-    if (line) line.push(box);
-    else lines.push([box]);
-  }
-
-  const merged = lines
-    .map((group) => {
-      const left = Math.min(...group.map((box) => box.left));
-      const top = Math.min(...group.map((box) => box.top));
-      const right = Math.max(...group.map((box) => box.left + box.width));
-      const bottom = Math.max(...group.map((box) => box.top + box.height));
-      return { left, top, width: right - left, height: bottom - top };
-    })
-    .sort((a, b) => a.top - b.top);
-
-  for (let i = 1; i < merged.length; i++) {
-    const prevBottom = merged[i - 1].top + merged[i - 1].height;
-    if (merged[i].top < prevBottom + 1) {
-      const nextBottom = merged[i].top + merged[i].height;
-      merged[i].top = prevBottom + 1;
-      merged[i].height = Math.max(0, nextBottom - merged[i].top);
-    }
-  }
-
-  return merged.filter((box) => box.width >= 1 && box.height >= 2);
+function highlightedDownloadName(fileName: string): string {
+  const original = downloadName(fileName);
+  return `${original.slice(0, -4)}-highlighted.pdf`;
 }
 
-function boxFromPoints(a: Point, b: Point): Box {
-  return {
-    left: Math.min(a.x, b.x),
-    top: Math.min(a.y, b.y),
-    width: Math.abs(b.x - a.x),
-    height: Math.abs(b.y - a.y),
-  };
-}
-
-function captureRegion(content: HTMLElement, region: Box): Promise<File | null> {
-  if (region.width < MIN_CROP_PX || region.height < MIN_CROP_PX) {
-    return Promise.resolve(null);
-  }
-
-  const canvases = [...content.querySelectorAll(".react-pdf__Page canvas")] as HTMLCanvasElement[];
-  if (canvases.length === 0) return Promise.resolve(null);
-
-  const origin = content.getBoundingClientRect();
-  const dest = document.createElement("canvas");
-  dest.width = Math.max(1, Math.round(region.width));
-  dest.height = Math.max(1, Math.round(region.height));
-  const ctx = dest.getContext("2d");
-  if (!ctx) return Promise.resolve(null);
-
-  let drew = false;
-  for (const canvas of canvases) {
-    const canvasRect = canvas.getBoundingClientRect();
-    const canvasLeft = canvasRect.left - origin.left;
-    const canvasTop = canvasRect.top - origin.top;
-    const left = Math.max(region.left, canvasLeft);
-    const top = Math.max(region.top, canvasTop);
-    const right = Math.min(region.left + region.width, canvasLeft + canvasRect.width);
-    const bottom = Math.min(region.top + region.height, canvasTop + canvasRect.height);
-    if (right <= left || bottom <= top) continue;
-
-    const scaleX = canvas.width / canvasRect.width;
-    const scaleY = canvas.height / canvasRect.height;
-    ctx.drawImage(
-      canvas,
-      (left - canvasLeft) * scaleX,
-      (top - canvasTop) * scaleY,
-      (right - left) * scaleX,
-      (bottom - top) * scaleY,
-      left - region.left,
-      top - region.top,
-      right - left,
-      bottom - top,
-    );
-    drew = true;
-  }
-
-  if (!drew) return Promise.resolve(null);
-
-  return new Promise((resolve) => {
-    dest.toBlob((blob) => {
-      if (!blob) {
-        resolve(null);
-        return;
-      }
-      resolve(new File([blob], "paper-excerpt.png", { type: "image/png" }));
-    }, "image/png");
-  });
+function colorCss(id: HighlightColorId): string {
+  return HIGHLIGHT_COLORS.find((color) => color.id === id)?.css ?? HIGHLIGHT_COLORS[0].css;
 }
 
 /**
@@ -150,32 +89,74 @@ function captureRegion(content: HTMLElement, region: Box): Promise<File | null> 
  */
 export function PdfViewer({
   fileUrl,
+  fileName = "paper",
   onTextSelected,
   onAddToNotes,
   onRegionCaptured,
   askEnabled = true,
 }: {
   fileUrl: string;
+  fileName?: string;
   onTextSelected: (text: string) => void;
   onAddToNotes: (text: string) => void;
   onRegionCaptured: (file: File) => void;
   askEnabled?: boolean;
 }) {
   const [numPages, setNumPages] = useState<number>(0);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageDraft, setPageDraft] = useState("1");
   const [error, setError] = useState<string | null>(null);
   const [scale, setScale] = useState(DEFAULT_SCALE);
   const [paneWidth, setPaneWidth] = useState(0);
   const [highlightRects, setHighlightRects] = useState<Box[]>([]);
+  const [savedHighlights, setSavedHighlights] = useState<SavedHighlight[]>([]);
+  const [highlightMode, setHighlightMode] = useState(false);
+  const [highlightColor, setHighlightColor] = useState<HighlightColorId>("teal");
+  const [highlightThickness, setHighlightThickness] = useState(2);
+  const [showHighlights, setShowHighlights] = useState(true);
+  const [selectedHighlightId, setSelectedHighlightId] = useState<string | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findQuery, setFindQuery] = useState("");
+  const [findCaseSensitive, setFindCaseSensitive] = useState(false);
+  const [findIndex, setFindIndex] = useState(0);
+  const [hits, setHits] = useState<SearchHit[]>([]);
+  const [findBusy, setFindBusy] = useState(false);
+  const [textReady, setTextReady] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
   const [captureMode, setCaptureMode] = useState(false);
-  const [cropStart, setCropStart] = useState<Point | null>(null);
-  const [cropCurrent, setCropCurrent] = useState<Point | null>(null);
+  const [cropStart, setCropStart] = useState<{ x: number; y: number } | null>(null);
+  const [cropCurrent, setCropCurrent] = useState<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ text: string; top: number; left: number } | null>(null);
+  const viewerRef = useRef<HTMLDivElement>(null);
   const pagePaneRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const captureModeRef = useRef(false);
-  const cropStartRef = useRef<Point | null>(null);
+  const highlightModeRef = useRef(false);
+  const cropStartRef = useRef<{ x: number; y: number } | null>(null);
+  const pointerDownRef = useRef<{ x: number; y: number } | null>(null);
   const onRegionCapturedRef = useRef(onRegionCaptured);
+  const editingPageRef = useRef(false);
+  const pdfRef = useRef<PDFDocumentProxy | null>(null);
+  const documentOptions = useRef(PDF_DOCUMENT_OPTIONS).current;
+  const searchGenRef = useRef(0);
+  const findRangesRef = useRef<Range[]>([]);
+  const onTextLayerReady = useCallback(() => {
+    setTextReady((n) => n + 1);
+  }, []);
+  const onDocumentLoadSuccess = useCallback((pdf: PDFDocumentProxy) => {
+    pdfRef.current = pdf;
+    setNumPages(pdf.numPages);
+    setCurrentPage((page) => Math.min(Math.max(1, page), pdf.numPages));
+    setPageDraft((draft) =>
+      String(Math.min(Math.max(1, Number.parseInt(draft, 10) || 1), pdf.numPages)),
+    );
+  }, []);
+  const onDocumentLoadError = useCallback(() => {
+    setError("Could not load this document in the viewer.");
+  }, []);
   captureModeRef.current = captureMode;
+  highlightModeRef.current = highlightMode;
   onRegionCapturedRef.current = onRegionCaptured;
 
   useEffect(() => {
@@ -184,6 +165,35 @@ export function PdfViewer({
       setMenu(null);
     }
   }, [askEnabled]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+    setPageDraft("1");
+    setScale(DEFAULT_SCALE);
+    setSavedHighlights([]);
+    setSelectedHighlightId(null);
+    setHits([]);
+    setReloadNonce(0);
+  }, [fileUrl]);
+
+  useEffect(() => {
+    if (reloadNonce === 0) return;
+    const pane = pagePaneRef.current;
+    if (!pane) return;
+    const root = pane;
+    function restore() {
+      const page = root.querySelector(`[data-page-number="${currentPage}"]`);
+      if (!page) return false;
+      page.scrollIntoView({ block: "start" });
+      return true;
+    }
+    if (restore()) return;
+    const observer = new MutationObserver(() => {
+      if (restore()) observer.disconnect();
+    });
+    observer.observe(pane, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [reloadNonce, currentPage]);
 
   useEffect(() => {
     const el = pagePaneRef.current;
@@ -250,6 +260,18 @@ export function PdfViewer({
   }, [menu]);
 
   useEffect(() => {
+    if (!showHighlights) setSelectedHighlightId(null);
+  }, [showHighlights]);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setSelectedHighlightId(null);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
     if (!captureMode) {
       setCropStart(null);
       setCropCurrent(null);
@@ -282,18 +304,239 @@ export function PdfViewer({
     };
   }, [captureMode]);
 
+  useEffect(() => {
+    const pane = pagePaneRef.current;
+    if (!pane || numPages === 0) return;
+
+    function syncPage() {
+      if (!pane || editingPageRef.current) return;
+      const paneTop = pane.getBoundingClientRect().top;
+      const pages = [...pane.querySelectorAll("[data-page-number]")] as HTMLElement[];
+      let next = 1;
+      for (const page of pages) {
+        if (page.getBoundingClientRect().top <= paneTop + 64) {
+          next = Number(page.dataset.pageNumber) || next;
+        }
+      }
+      setCurrentPage(next);
+      setPageDraft(String(next));
+    }
+
+    syncPage();
+    pane.addEventListener("scroll", syncPage, { passive: true });
+    return () => pane.removeEventListener("scroll", syncPage);
+  }, [numPages, scale, paneWidth]);
+
+  useEffect(() => {
+    setTextReady(0);
+  }, [scale, paneWidth, reloadNonce, fileUrl]);
+
+  useEffect(() => {
+    const pdf = pdfRef.current;
+    const query = findQuery.trim();
+    if (!findOpen || !query || !pdf) {
+      searchGenRef.current += 1;
+      setHits([]);
+      setFindBusy(false);
+      return;
+    }
+    const generation = ++searchGenRef.current;
+    setFindBusy(true);
+    void findQueryHits(pdf, query, findCaseSensitive).then((pdfHits) => {
+      if (generation !== searchGenRef.current) return;
+      setHits(pdfHits);
+      setFindIndex((index) => (pdfHits.length === 0 ? 0 : Math.min(index, pdfHits.length - 1)));
+      setFindBusy(false);
+    });
+  }, [findOpen, findQuery, findCaseSensitive, numPages]);
+
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root) return;
+    if (!findOpen || !findQuery.trim()) {
+      clearCssSearchHighlights();
+      clearTextLayerHighlights(root);
+      findRangesRef.current = [];
+      return;
+    }
+    if (supportsCssHighlights()) {
+      const ranges = findQueryRanges(root, findQuery, findCaseSensitive);
+      findRangesRef.current = ranges;
+      if (ranges.length > 0) {
+        setHits((current) => {
+          if (current.length === ranges.length) return current;
+          return Array.from({ length: ranges.length }, (_, i) => current[i] ?? { pageNumber: 1, boxes: [] });
+        });
+        setFindIndex((index) => Math.min(index, ranges.length - 1));
+      }
+      return;
+    }
+    const count = applyTextLayerHighlights(root, findQuery, findCaseSensitive);
+    if (count > 0) {
+      setHits((current) => {
+        if (current.length === count) return current;
+        return Array.from({ length: count }, (_, i) => current[i] ?? { pageNumber: 1, boxes: [] });
+      });
+      setFindIndex((index) => Math.min(index, count - 1));
+    }
+  }, [findOpen, findQuery, findCaseSensitive, textReady, scale, paneWidth]);
+
+  useEffect(() => {
+    const root = contentRef.current;
+    if (!root || !findOpen) return;
+    if (supportsCssHighlights()) {
+      applyCssSearchHighlights(findRangesRef.current, findIndex);
+      return;
+    }
+    setActiveTextLayerHighlight(root, findIndex);
+  }, [findIndex, findOpen, hits, textReady, scale, paneWidth, findQuery, findCaseSensitive]);
+
+  useEffect(() => {
+    if (!findOpen) return;
+    const pane = pagePaneRef.current;
+    if (!pane) return;
+    const range = findRangesRef.current[findIndex];
+    const mark = contentRef.current?.querySelector(`[data-search-hit="${findIndex}"]`);
+    const rect =
+      range && !range.collapsed ? range.getBoundingClientRect() : mark instanceof HTMLElement ? mark.getBoundingClientRect() : null;
+    if (!rect || (rect.width < 1 && rect.height < 1)) return;
+    const paneRect = pane.getBoundingClientRect();
+    pane.scrollTo({
+      left: Math.max(0, pane.scrollLeft + rect.left - paneRect.left - paneRect.width / 2 + rect.width / 2),
+      top: Math.max(0, pane.scrollTop + rect.top - paneRect.top - paneRect.height / 2 + rect.height / 2),
+    });
+  }, [findIndex, hits, findOpen, scale, paneWidth, textReady]);
+
+  useEffect(() => {
+    function onFullscreen() {
+      setFullscreen(document.fullscreenElement === viewerRef.current);
+    }
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => document.removeEventListener("fullscreenchange", onFullscreen);
+  }, []);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      const root = viewerRef.current;
+      if (!root) return;
+      const target = event.target as Node | null;
+      const inViewer = root.contains(document.activeElement) || (target ? root.contains(target) : false);
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "f" && inViewer) {
+        event.preventDefault();
+        setFindOpen(true);
+      }
+      if (event.key === "Escape" && findOpen && inViewer) {
+        setFindOpen(false);
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [findOpen]);
+
+  function goToPage(raw: string | number) {
+    const next = Math.min(numPages, Math.max(1, Number.parseInt(String(raw), 10) || 1));
+    setCurrentPage(next);
+    setPageDraft(String(next));
+    const page = contentRef.current?.querySelector(`[data-page-number="${next}"]`);
+    page?.scrollIntoView({ block: "start" });
+  }
+
+  function commitPage() {
+    editingPageRef.current = false;
+    goToPage(pageDraft);
+  }
+
   function dismissSelection() {
     window.getSelection()?.removeAllRanges();
     setHighlightRects([]);
     setMenu(null);
   }
 
-  function handleMouseUp() {
-    if (captureModeRef.current || !askEnabled) return;
+  function applyHighlightFromSelection() {
     const selection = window.getSelection();
-    const text = selection?.toString().trim();
     const content = contentRef.current;
-    if (!text || !selection || selection.rangeCount === 0 || !content) {
+    if (!selection || selection.rangeCount === 0 || selection.isCollapsed || !content) return false;
+    const range = selection.getRangeAt(0);
+    const page = pageElementForRange(range);
+    if (!page || !content.contains(page)) return false;
+    const boxes = boxesToPct(mergeSelectionRects(range, page), page);
+    if (boxes.length === 0) return false;
+    const pageNumber = Number(page.dataset.pageNumber) || 1;
+    setSavedHighlights((prev) => {
+      const overlapping = prev.filter(
+        (item) => item.pageNumber === pageNumber && pctBoxSetsOverlap(item.boxes, boxes),
+      );
+      if (
+        overlapping.length === 1 &&
+        overlapping[0].color === highlightColor &&
+        overlapping[0].thickness === highlightThickness
+      ) {
+        return prev;
+      }
+      const drop = new Set(overlapping.map((item) => item.id));
+      return [
+        ...prev.filter((item) => !drop.has(item.id)),
+        {
+          id: crypto.randomUUID(),
+          pageNumber,
+          boxes,
+          color: highlightColor,
+          thickness: highlightThickness,
+        },
+      ];
+    });
+    setSelectedHighlightId(null);
+    dismissSelection();
+    return true;
+  }
+
+  function selectHighlightAtEvent(event: MouseEvent) {
+    if (!showHighlights) {
+      setSelectedHighlightId(null);
+      return;
+    }
+    const target = event.target;
+    const page =
+      target instanceof Element ? (target.closest(".react-pdf__Page") as HTMLElement | null) : null;
+    if (!page) {
+      setSelectedHighlightId(null);
+      return;
+    }
+    const origin = page.getBoundingClientRect();
+    const x = (event.clientX - origin.left) / (origin.width || 1);
+    const y = (event.clientY - origin.top) / (origin.height || 1);
+    const pageNumber = Number(page.dataset.pageNumber) || 1;
+    const hit = [...savedHighlights].reverse().find(
+      (item) => item.pageNumber === pageNumber && item.boxes.some((box) => pointInPctBox(x, y, box)),
+    );
+    setSelectedHighlightId(hit?.id ?? null);
+  }
+
+  function handleMouseUp(event: React.MouseEvent<HTMLDivElement>) {
+    if (captureModeRef.current) return;
+    if (event.target instanceof Element && event.target.closest("[aria-label='Delete highlight']")) return;
+    const down = pointerDownRef.current;
+    pointerDownRef.current = null;
+    const isClick = Boolean(down && Math.hypot(event.clientX - down.x, event.clientY - down.y) <= 6);
+    const selection = window.getSelection();
+    const hasText = Boolean(selection && !selection.isCollapsed && selection.toString().trim());
+    if (highlightModeRef.current) {
+      if (hasText && !isClick) applyHighlightFromSelection();
+      else selectHighlightAtEvent(event.nativeEvent);
+      return;
+    }
+    if (!askEnabled) {
+      if (isClick || !hasText) selectHighlightAtEvent(event.nativeEvent);
+      return;
+    }
+    if (!hasText || isClick || !selection || selection.rangeCount === 0) {
+      selectHighlightAtEvent(event.nativeEvent);
+      setMenu(null);
+      return;
+    }
+    const content = contentRef.current;
+    const text = selection.toString().trim();
+    if (!content) {
       setMenu(null);
       return;
     }
@@ -309,6 +552,7 @@ export function PdfViewer({
       setMenu(null);
       return;
     }
+    setSelectedHighlightId(null);
     setMenu({ text, ...position });
   }
 
@@ -324,6 +568,60 @@ export function PdfViewer({
     setCropCurrent(point);
   }
 
+  async function downloadPdf(kind: "original" | "highlighted") {
+    const response = await fetch(fileUrl);
+    const blob = await response.blob();
+    let file = blob;
+    let name = downloadName(fileName);
+    if (kind === "highlighted" && savedHighlights.length > 0) {
+      const { stampHighlightsOnPdf } = await import("@/components/viewer/pdfHighlightExport");
+      const stamped = await stampHighlightsOnPdf(await blob.arrayBuffer(), savedHighlights);
+      const bytes = new Uint8Array(stamped.byteLength);
+      bytes.set(stamped);
+      file = new Blob([bytes], { type: "application/pdf" });
+      name = highlightedDownloadName(fileName);
+    }
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  async function printPdf() {
+    const response = await fetch(fileUrl);
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const frame = document.createElement("iframe");
+    frame.setAttribute("aria-hidden", "true");
+    frame.style.position = "fixed";
+    frame.style.right = "0";
+    frame.style.bottom = "0";
+    frame.style.width = "0";
+    frame.style.height = "0";
+    frame.style.border = "0";
+    frame.src = url;
+    document.body.appendChild(frame);
+    frame.addEventListener("load", () => {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+      window.setTimeout(() => {
+        frame.remove();
+        URL.revokeObjectURL(url);
+      }, 1500);
+    });
+  }
+
+  async function toggleFullscreen() {
+    const root = viewerRef.current;
+    if (!root) return;
+    if (document.fullscreenElement === root) await document.exitFullscreen();
+    else await root.requestFullscreen();
+  }
+
   const pageWidth = paneWidth > 0 ? Math.floor(paneWidth * scale) : 0;
   const cropBox = cropStart && cropCurrent ? boxFromPoints(cropStart, cropCurrent) : null;
 
@@ -332,67 +630,85 @@ export function PdfViewer({
   }
 
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="mb-2 flex shrink-0 items-center justify-center gap-1 rounded-md border border-border bg-card/95 px-2 py-1">
-        <button
-          type="button"
-          onClick={() => setScale((s) => Math.max(MIN_SCALE, +(s - SCALE_STEP).toFixed(2)))}
-          disabled={scale <= MIN_SCALE}
-          aria-label="Zoom out"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-        >
-          <Minus className="h-3.5 w-3.5" />
-        </button>
-        <span className="w-12 text-center text-xs tabular-nums text-muted-foreground">
-          {Math.round(scale * 100)}%
-        </span>
-        <button
-          type="button"
-          onClick={() => setScale((s) => Math.min(MAX_SCALE, +(s + SCALE_STEP).toFixed(2)))}
-          disabled={scale >= MAX_SCALE}
-          aria-label="Zoom in"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-40"
-        >
-          <Plus className="h-3.5 w-3.5" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setScale(DEFAULT_SCALE)}
-          aria-label="Reset zoom"
-          className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-        {askEnabled && (
-          <>
-            <span className="mx-1 h-4 w-px bg-border" />
-            <button
-              type="button"
-              onClick={() => {
-                setMenu(null);
-                setCaptureMode((on) => !on);
-              }}
-              aria-label="Capture region"
-              aria-pressed={captureMode}
-              title="Capture a region of the paper"
-              className={`flex h-7 w-7 items-center justify-center rounded-md hover:bg-accent hover:text-foreground ${
-                captureMode ? "bg-primary/15 text-primary" : "text-muted-foreground"
-              }`}
-            >
-              <Crop className="h-3.5 w-3.5" />
-            </button>
-          </>
-        )}
-      </div>
+    <div
+      ref={viewerRef}
+      tabIndex={-1}
+      className={`flex h-full min-h-0 min-w-0 flex-col outline-none ${fullscreen ? "bg-card p-3" : ""}`}
+    >
+      <ViewerToolbar
+        numPages={numPages}
+        currentPage={currentPage}
+        pageDraft={pageDraft}
+        onPageDraft={(value) => {
+          editingPageRef.current = true;
+          setPageDraft(value);
+        }}
+        onCommitPage={commitPage}
+        onPrevPage={() => goToPage(currentPage - 1)}
+        onNextPage={() => goToPage(currentPage + 1)}
+        scale={scale}
+        minScale={MIN_SCALE}
+        maxScale={MAX_SCALE}
+        onZoomOut={() => setScale((s) => Math.max(MIN_SCALE, +(s - SCALE_STEP).toFixed(2)))}
+        onZoomIn={() => setScale((s) => Math.min(MAX_SCALE, +(s + SCALE_STEP).toFixed(2)))}
+        onReload={() => {
+          setScale(DEFAULT_SCALE);
+          setReloadNonce((n) => n + 1);
+        }}
+        findOpen={findOpen}
+        findQuery={findQuery}
+        findIndex={findIndex}
+        findCount={hits.length}
+        findBusy={findBusy}
+        findCaseSensitive={findCaseSensitive}
+        onToggleFind={() => setFindOpen((open) => !open)}
+        onFindQuery={(value) => {
+          setFindQuery(value);
+          setFindIndex(0);
+        }}
+        onFindPrev={() => setFindIndex((index) => (hits.length === 0 ? 0 : (index - 1 + hits.length) % hits.length))}
+        onFindNext={() => setFindIndex((index) => (hits.length === 0 ? 0 : (index + 1) % hits.length))}
+        onFindCaseSensitive={() => setFindCaseSensitive((value) => !value)}
+        onCloseFind={() => setFindOpen(false)}
+        highlightMode={highlightMode}
+        highlightColor={highlightColor}
+        highlightThickness={highlightThickness}
+        showHighlights={showHighlights}
+        onToggleHighlight={() => {
+          setCaptureMode(false);
+          setMenu(null);
+          setHighlightMode((on) => !on);
+        }}
+        onHighlightColor={setHighlightColor}
+        onHighlightThickness={setHighlightThickness}
+        onShowHighlights={setShowHighlights}
+        captureMode={captureMode}
+        askEnabled={askEnabled}
+        onToggleCapture={() => {
+          setHighlightMode(false);
+          setMenu(null);
+          setCaptureMode((on) => !on);
+        }}
+        fullscreen={fullscreen}
+        onToggleFullscreen={() => void toggleFullscreen()}
+        onDownloadOriginal={() => void downloadPdf("original")}
+        onDownloadHighlighted={() => void downloadPdf("highlighted")}
+        hasHighlights={savedHighlights.length > 0}
+        onPrint={() => void printPdf()}
+      />
 
       <div
         ref={pagePaneRef}
         className={`min-h-0 min-w-0 flex-1 overflow-auto ${captureMode ? "cursor-crosshair" : ""}`}
+        onMouseDown={(event) => {
+          pointerDownRef.current = { x: event.clientX, y: event.clientY };
+        }}
         onMouseUp={handleMouseUp}
       >
         <div
           ref={contentRef}
           className={`relative ${captureMode ? "select-none" : ""}`}
+          style={{ minWidth: pageWidth > 0 ? Math.max(pageWidth, paneWidth) : undefined }}
           onMouseDown={handleCropMouseDown}
         >
           <div className="pointer-events-none absolute inset-0 z-[1]">
@@ -423,26 +739,82 @@ export function PdfViewer({
             )}
           </div>
           <Document
+            key={`${fileUrl}-${reloadNonce}`}
             file={fileUrl}
-            onLoadSuccess={({ numPages: n }) => setNumPages(n)}
-            onLoadError={() => setError("Could not load this document in the viewer.")}
-            loading={<p className="text-sm text-muted-foreground">Loading document...</p>}
-            className="flex min-w-full flex-col gap-4"
+            options={documentOptions}
+            onLoadSuccess={onDocumentLoadSuccess}
+            onLoadError={onDocumentLoadError}
+            loading={DOCUMENT_LOADING}
+            className="flex min-w-full flex-col items-center gap-4"
           >
             {pageWidth > 0 &&
-              Array.from({ length: numPages }, (_, i) => (
-                <Page
-                  key={i}
-                  pageNumber={i + 1}
-                  width={pageWidth}
-                  renderAnnotationLayer
-                  renderTextLayer
-                />
-              ))}
+              Array.from({ length: numPages }, (_, i) => {
+                const pageNumber = i + 1;
+                return (
+                  <Page
+                    key={pageNumber}
+                    pageNumber={pageNumber}
+                    width={pageWidth}
+                    className="shrink-0"
+                    renderAnnotationLayer
+                    renderTextLayer
+                    onRenderTextLayerSuccess={onTextLayerReady}
+                  >
+                    {showHighlights &&
+                      savedHighlights
+                        .filter((item) => item.pageNumber === pageNumber)
+                        .map((item) => {
+                          const selected = item.id === selectedHighlightId;
+                          const growFactor = (item.thickness - 2) * 0.12;
+                          return (
+                            <Fragment key={item.id}>
+                              {item.boxes.map((box, index) => {
+                                const grow = growFactor * box.height;
+                                return (
+                                  <div
+                                    key={`${item.id}-${index}`}
+                                    data-highlight-id={item.id}
+                                    className={`pointer-events-none absolute z-[1] ${
+                                      selected ? "outline outline-1 outline-offset-[-1px] outline-foreground/80" : ""
+                                    }`}
+                                    style={{
+                                      top: `${(box.top - grow / 2) * 100}%`,
+                                      left: `${box.left * 100}%`,
+                                      width: `${box.width * 100}%`,
+                                      height: `${(box.height + grow) * 100}%`,
+                                      background: colorCss(item.color),
+                                    }}
+                                  />
+                                );
+                              })}
+                              {selected && (
+                                <button
+                                  type="button"
+                                  aria-label="Delete highlight"
+                                  className="absolute z-20 flex h-7 w-7 items-center justify-center rounded-full border border-red-400/70 bg-white text-red-600 shadow-sm hover:border-red-600 hover:bg-red-600 hover:text-white"
+                                  style={deleteButtonAnchor(item.boxes)}
+                                  onPointerDown={(event) => {
+                                    event.preventDefault();
+                                    event.stopPropagation();
+                                    setSavedHighlights((prev) => prev.filter((highlight) => highlight.id !== item.id));
+                                    setSelectedHighlightId(null);
+                                  }}
+                                  onMouseDown={(event) => event.stopPropagation()}
+                                  onMouseUp={(event) => event.stopPropagation()}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </Fragment>
+                          );
+                        })}
+                  </Page>
+                );
+              })}
           </Document>
         </div>
       </div>
-      {menu && askEnabled && (
+      {menu && askEnabled && !highlightMode && (
         <SelectionMenu
           top={menu.top}
           left={menu.left}

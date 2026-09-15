@@ -150,6 +150,42 @@ body {
   background-color: rgb(var(--primary) / 0.38);
 }
 
+/* Inner find marks must stay in flow inside pdf.js's scaleX-positioned spans.
+   Overlay boxes from getClientRects sit high and to the right of the canvas. */
+::highlight(pdf-find) {
+  color: transparent;
+  background-color: rgb(250 204 21 / 0.35);
+}
+
+::highlight(pdf-find-active) {
+  color: transparent;
+  background-color: rgb(249 115 22 / 0.45);
+}
+
+.textLayer span.pdf-find-hit,
+.textLayer .markedContent span.pdf-find-hit,
+.react-pdf__Page__textLayer span.pdf-find-hit,
+.react-pdf__Page__textLayer .markedContent span.pdf-find-hit,
+.react-pdf__Page__textContent span.pdf-find-hit {
+  position: static !important;
+  display: inline !important;
+  left: auto !important;
+  top: auto !important;
+  transform: none !important;
+  font-size: inherit !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: transparent !important;
+  background-color: rgb(250 204 21 / 0.35);
+}
+
+.textLayer span.pdf-find-hit-active,
+.react-pdf__Page__textLayer span.pdf-find-hit-active,
+.react-pdf__Page__textContent span.pdf-find-hit-active {
+  background-color: rgb(249 115 22 / 0.45);
+}
+
 .react-pdf__Page canvas {
   display: block;
   position: relative;

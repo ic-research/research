@@ -27,8 +27,12 @@ export function ProviderSettingsForm() {
   const [embeddingCustom, setEmbeddingCustom] = useState(false);
   const [openaiKey, setOpenaiKey] = useState("");
   const [anthropicKey, setAnthropicKey] = useState("");
+  const [openrouterKey, setOpenrouterKey] = useState("");
+  const [geminiKey, setGeminiKey] = useState("");
   const [clearOpenai, setClearOpenai] = useState(false);
   const [clearAnthropic, setClearAnthropic] = useState(false);
+  const [clearOpenrouter, setClearOpenrouter] = useState(false);
+  const [clearGemini, setClearGemini] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "resetting">("loading");
   const [saved, setSaved] = useState(false);
@@ -57,8 +61,12 @@ export function ProviderSettingsForm() {
     );
     setOpenaiKey("");
     setAnthropicKey("");
+    setOpenrouterKey("");
+    setGeminiKey("");
     setClearOpenai(false);
     setClearAnthropic(false);
+    setClearOpenrouter(false);
+    setClearGemini(false);
     setSaved(false);
   }
 
@@ -114,6 +122,10 @@ export function ProviderSettingsForm() {
       else if (openaiKey.trim()) body.openai_api_key = openaiKey.trim();
       if (clearAnthropic) body.anthropic_api_key = null;
       else if (anthropicKey.trim()) body.anthropic_api_key = anthropicKey.trim();
+      if (clearOpenrouter) body.openrouter_api_key = null;
+      else if (openrouterKey.trim()) body.openrouter_api_key = openrouterKey.trim();
+      if (clearGemini) body.gemini_api_key = null;
+      else if (geminiKey.trim()) body.gemini_api_key = geminiKey.trim();
       apply(await updateProviderSettings(body));
       setSaved(true);
     } catch (err) {
@@ -252,6 +264,38 @@ export function ProviderSettingsForm() {
               setClearAnthropic(true);
             }}
             showClear={loaded?.sources.anthropic_api_key === "user"}
+          />
+          <KeyField
+            label="OpenRouter"
+            masked={loaded?.openrouter_api_key_masked ?? null}
+            source={loaded?.sources.openrouter_api_key ?? null}
+            value={openrouterKey}
+            onChange={(value) => {
+              setOpenrouterKey(value);
+              setClearOpenrouter(false);
+            }}
+            clearing={clearOpenrouter}
+            onClear={() => {
+              setOpenrouterKey("");
+              setClearOpenrouter(true);
+            }}
+            showClear={loaded?.sources.openrouter_api_key === "user"}
+          />
+          <KeyField
+            label="Gemini"
+            masked={loaded?.gemini_api_key_masked ?? null}
+            source={loaded?.sources.gemini_api_key ?? null}
+            value={geminiKey}
+            onChange={(value) => {
+              setGeminiKey(value);
+              setClearGemini(false);
+            }}
+            clearing={clearGemini}
+            onClear={() => {
+              setGeminiKey("");
+              setClearGemini(true);
+            }}
+            showClear={loaded?.sources.gemini_api_key === "user"}
           />
         </div>
       </section>

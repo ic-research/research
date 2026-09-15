@@ -240,6 +240,8 @@ class ProviderSources(BaseModel):
     embedding_model_name: str | None = None
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    gemini_api_key: str | None = None
 
 
 class ProviderSettingsRead(BaseModel):
@@ -253,6 +255,10 @@ class ProviderSettingsRead(BaseModel):
     openai_api_key_masked: str | None = None
     anthropic_api_key_set: bool
     anthropic_api_key_masked: str | None = None
+    openrouter_api_key_set: bool
+    openrouter_api_key_masked: str | None = None
+    gemini_api_key_set: bool
+    gemini_api_key_masked: str | None = None
     has_user_overrides: bool
     sources: ProviderSources
     catalog: ProviderCatalog
@@ -265,6 +271,8 @@ class ProviderSettingsCreate(BaseModel):
     embedding_model_name: str
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    gemini_api_key: str | None = None
 
 
 class ProviderSettingsUpdate(BaseModel):
@@ -280,3 +288,5 @@ class ProviderSettingsUpdate(BaseModel):
     embedding_model_name: str | None = None
     openai_api_key: str | None = None
     anthropic_api_key: str | None = None
+    openrouter_api_key: str | None = None
+    gemini_api_key: str | None = None

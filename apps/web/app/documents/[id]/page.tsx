@@ -167,6 +167,7 @@ export default function DocumentPage() {
         {document.normalized_content_url && (
           <PdfViewer
             fileUrl={getDocumentFileUrl(documentId)}
+            fileName={document.title}
             askEnabled={ready}
             onTextSelected={handleTextSelected}
             onAddToNotes={handleAddToNotes}
