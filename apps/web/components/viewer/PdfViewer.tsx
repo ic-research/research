@@ -661,7 +661,12 @@ export function PdfViewer({
         findCount={hits.length}
         findBusy={findBusy}
         findCaseSensitive={findCaseSensitive}
-        onToggleFind={() => setFindOpen((open) => !open)}
+        onToggleFind={() => {
+          setFindOpen((open) => !open);
+          setHighlightMode(false);
+          setCaptureMode(false);
+          setMenu(null);
+        }}
         onFindQuery={(value) => {
           setFindQuery(value);
           setFindIndex(0);
@@ -675,6 +680,7 @@ export function PdfViewer({
         highlightThickness={highlightThickness}
         showHighlights={showHighlights}
         onToggleHighlight={() => {
+          setFindOpen(false);
           setCaptureMode(false);
           setMenu(null);
           setHighlightMode((on) => !on);
@@ -685,6 +691,7 @@ export function PdfViewer({
         captureMode={captureMode}
         askEnabled={askEnabled}
         onToggleCapture={() => {
+          setFindOpen(false);
           setHighlightMode(false);
           setMenu(null);
           setCaptureMode((on) => !on);

@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import {
   CaseSensitive,
+  Check,
   ChevronLeft,
   ChevronRight,
   Crop,
   Download,
+  FileText,
   Highlighter,
   Maximize2,
   Minimize2,
@@ -15,17 +17,24 @@ import {
   Printer,
   RefreshCw,
   Search,
-  X,
 } from "lucide-react";
 
 export const HIGHLIGHT_COLORS = [
   { id: "teal", label: "Teal", swatch: "#3D8B82", css: "rgb(var(--primary) / 0.42)" },
-  { id: "yellow", label: "Yellow", swatch: "#EAB308", css: "rgba(250, 204, 21, 0.5)" },
+  { id: "yellow", label: "Yellow", swatch: "#F5C400", css: "rgba(250, 204, 21, 0.5)" },
   { id: "cyan", label: "Cyan", swatch: "#22D3EE", css: "rgba(34, 211, 238, 0.42)" },
   { id: "green", label: "Green", swatch: "#4ADE80", css: "rgba(74, 222, 128, 0.45)" },
   { id: "magenta", label: "Magenta", swatch: "#F472B6", css: "rgba(244, 114, 182, 0.42)" },
   { id: "red", label: "Red", swatch: "#F87171", css: "rgba(248, 113, 113, 0.45)" },
 ] as const;
+
+function swatchIsLight(hex: string) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 165;
+}
 
 export type HighlightColorId = (typeof HIGHLIGHT_COLORS)[number]["id"];
 
@@ -61,23 +70,52 @@ function ToolbarButton({
       >
         {children}
       </button>
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute left-1/2 top-full z-50 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover/tip:opacity-100"
-      >
-        {label}
-      </span>
+      {!pressed && (
+        <span
+          role="tooltip"
+          className="pointer-events-none absolute left-1/2 top-full z-50 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded-md border border-border bg-popover px-2 py-1 text-[11px] text-popover-foreground opacity-0 shadow-sm transition-opacity group-hover/tip:opacity-100"
+        >
+          {label}
+        </span>
+      )}
     </span>
   );
 }
 
-function Panel({ children }: { children: ReactNode }) {
+function Dropdown({
+  align = "center",
+  label,
+  role = "dialog",
+  className = "",
+  panelRef,
+  children,
+}: {
+  align?: "left" | "center" | "right";
+  label: string;
+  role?: "dialog" | "menu";
+  className?: string;
+  panelRef?: Ref<HTMLDivElement>;
+  children: ReactNode;
+}) {
+  const alignClass =
+    align === "right" ? "right-0" : align === "left" ? "left-0" : "left-1/2 -translate-x-1/2";
   return (
-    <div className="flex justify-center">
-      <div className="flex max-w-full flex-wrap items-center gap-2 rounded-md border border-border bg-card px-2.5 py-1.5">
-        {children}
-      </div>
+    <div
+      ref={panelRef}
+      role={role}
+      aria-label={label}
+      className={`absolute top-full z-50 mt-1.5 overflow-hidden rounded-lg border border-border/80 bg-popover text-popover-foreground shadow-[0_10px_40px_rgba(0,0,0,0.38)] ${alignClass} ${className}`}
+    >
+      {children}
     </div>
+  );
+}
+
+function FieldLabel({ children }: { children: ReactNode }) {
+  return (
+    <span className="text-[10px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+      {children}
+    </span>
   );
 }
 
@@ -169,24 +207,46 @@ export function ViewerToolbar({
   onPrint: () => void;
 }) {
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const searchRef = useRef<HTMLSpanElement>(null);
+  const searchPanelRef = useRef<HTMLDivElement>(null);
+  const highlightRef = useRef<HTMLSpanElement>(null);
+  const highlightPanelRef = useRef<HTMLDivElement>(null);
   const downloadRef = useRef<HTMLSpanElement>(null);
+  const downloadPanelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (!downloadOpen) return;
-    function onPointerDown(event: PointerEvent) {
-      if (downloadRef.current?.contains(event.target as Node)) return;
-      setDownloadOpen(false);
+    if (findOpen || highlightMode || captureMode) setDownloadOpen(false);
+  }, [findOpen, highlightMode, captureMode]);
+
+  useEffect(() => {
+    const popoverOpen = downloadOpen || findOpen || highlightMode;
+    if (!popoverOpen) return;
+    function inPair(trigger: HTMLElement | null, panel: HTMLElement | null, target: Node) {
+      return Boolean(trigger?.contains(target) || panel?.contains(target));
+    }
+    function onClick(event: MouseEvent) {
+      const target = event.target as Node;
+      if (downloadOpen && !inPair(downloadRef.current, downloadPanelRef.current, target)) {
+        setDownloadOpen(false);
+      }
+      if (findOpen && !inPair(searchRef.current, searchPanelRef.current, target)) onCloseFind();
+      if (highlightMode && !inPair(highlightRef.current, highlightPanelRef.current, target)) {
+        onToggleHighlight();
+      }
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setDownloadOpen(false);
+      if (event.key !== "Escape") return;
+      if (downloadOpen) setDownloadOpen(false);
+      else if (findOpen) onCloseFind();
+      else if (highlightMode) onToggleHighlight();
     }
-    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKey);
     };
-  }, [downloadOpen]);
+  }, [downloadOpen, findOpen, highlightMode, onCloseFind, onToggleHighlight]);
 
   const findStatus = !findQuery.trim()
     ? ""
@@ -197,11 +257,13 @@ export function ViewerToolbar({
         : `${findIndex + 1} of ${findCount}`;
 
   return (
-    <div className="mb-2 shrink-0 space-y-2 overflow-visible">
+    <div className="relative z-20 mb-2 shrink-0 overflow-visible">
       <div className="flex flex-wrap items-center justify-center gap-0.5 rounded-md border border-border bg-card/95 px-1.5 py-1">
-        <ToolbarButton label="Search" pressed={findOpen} onClick={onToggleFind}>
-          <Search className="h-3.5 w-3.5" />
-        </ToolbarButton>
+        <span ref={searchRef} className="relative inline-flex">
+          <ToolbarButton label="Search" pressed={findOpen} onClick={onToggleFind}>
+            <Search className="h-3.5 w-3.5" />
+          </ToolbarButton>
+        </span>
         <Divider />
         <ToolbarButton label="Previous page" disabled={currentPage <= 1} onClick={onPrevPage}>
           <ChevronLeft className="h-3.5 w-3.5" />
@@ -239,9 +301,11 @@ export function ViewerToolbar({
           <RefreshCw className="h-3.5 w-3.5" />
         </ToolbarButton>
         <Divider />
-        <ToolbarButton label="Highlight" pressed={highlightMode} onClick={onToggleHighlight}>
-          <Highlighter className="h-3.5 w-3.5" />
-        </ToolbarButton>
+        <span ref={highlightRef} className="relative inline-flex">
+          <ToolbarButton label="Highlight" pressed={highlightMode} onClick={onToggleHighlight}>
+            <Highlighter className="h-3.5 w-3.5" />
+          </ToolbarButton>
+        </span>
         {askEnabled && (
           <ToolbarButton label="Capture region" pressed={captureMode} onClick={onToggleCapture}>
             <Crop className="h-3.5 w-3.5" />
@@ -255,41 +319,17 @@ export function ViewerToolbar({
           <ToolbarButton
             label="Download"
             pressed={downloadOpen}
-            onClick={() => setDownloadOpen((open) => !open)}
+            onClick={() => {
+              setDownloadOpen((open) => !open);
+              if (!downloadOpen) {
+                if (highlightMode) onToggleHighlight();
+                if (findOpen) onCloseFind();
+                if (captureMode) onToggleCapture();
+              }
+            }}
           >
             <Download className="h-3.5 w-3.5" />
           </ToolbarButton>
-          {downloadOpen && (
-            <div
-              role="menu"
-              aria-label="Download"
-              className="absolute right-0 top-full z-50 mt-1.5 min-w-48 rounded-md border border-border bg-popover py-1 shadow-md"
-            >
-              <button
-                type="button"
-                role="menuitem"
-                className="block w-full px-3 py-1.5 text-left text-xs text-popover-foreground hover:bg-accent"
-                onClick={() => {
-                  setDownloadOpen(false);
-                  onDownloadOriginal();
-                }}
-              >
-                Original PDF
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={!hasHighlights}
-                className="block w-full px-3 py-1.5 text-left text-xs text-popover-foreground hover:bg-accent disabled:opacity-40"
-                onClick={() => {
-                  setDownloadOpen(false);
-                  onDownloadHighlighted();
-                }}
-              >
-                PDF with highlights
-              </button>
-            </div>
-          )}
         </span>
         <ToolbarButton label="Print" onClick={onPrint}>
           <Printer className="h-3.5 w-3.5" />
@@ -297,8 +337,7 @@ export function ViewerToolbar({
       </div>
 
       {findOpen && (
-        <Panel>
-          <Search className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+        <Dropdown panelRef={searchPanelRef} label="Search document" className="w-[272px] p-2.5">
           <input
             aria-label="Find in document"
             autoFocus
@@ -314,72 +353,132 @@ export function ViewerToolbar({
               if (event.key === "Escape") onCloseFind();
             }}
             placeholder="Find in document"
-            className="h-7 w-52 max-w-full rounded-md border border-border bg-background px-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+            className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
           />
-          <span aria-live="polite" className="min-w-14 text-center text-xs tabular-nums text-muted-foreground">
-            {findStatus}
-          </span>
-          <ToolbarButton label="Previous match" disabled={findCount === 0} onClick={onFindPrev}>
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </ToolbarButton>
-          <ToolbarButton label="Next match" disabled={findCount === 0} onClick={onFindNext}>
-            <ChevronRight className="h-3.5 w-3.5" />
-          </ToolbarButton>
-          <ToolbarButton label="Match case" pressed={findCaseSensitive} onClick={onFindCaseSensitive}>
-            <CaseSensitive className="h-3.5 w-3.5" />
-          </ToolbarButton>
-          <ToolbarButton label="Close search" onClick={onCloseFind}>
-            <X className="h-3.5 w-3.5" />
-          </ToolbarButton>
-        </Panel>
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <span aria-live="polite" className="min-w-0 truncate text-[11px] tabular-nums text-muted-foreground">
+              {findStatus || "Type to search"}
+            </span>
+            <div className="flex items-center">
+              <ToolbarButton label="Previous match" disabled={findCount === 0} onClick={onFindPrev}>
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </ToolbarButton>
+              <ToolbarButton label="Next match" disabled={findCount === 0} onClick={onFindNext}>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </ToolbarButton>
+              <ToolbarButton label="Match case" pressed={findCaseSensitive} onClick={onFindCaseSensitive}>
+                <CaseSensitive className="h-3.5 w-3.5" />
+              </ToolbarButton>
+            </div>
+          </div>
+        </Dropdown>
       )}
 
       {highlightMode && (
-        <Panel>
-          <p className="text-xs text-muted-foreground">Highlight color</p>
-          <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Highlight color">
-            {HIGHLIGHT_COLORS.map((color) => (
-              <button
-                key={color.id}
-                type="button"
-                role="radio"
-                aria-checked={highlightColor === color.id}
-                aria-label={color.label}
-                title={color.label}
-                onClick={() => onHighlightColor(color.id)}
-                className={`h-5 w-5 rounded-full border border-black/15 ${
-                  highlightColor === color.id ? "ring-2 ring-foreground/50 ring-offset-2 ring-offset-card" : ""
-                }`}
-                style={{ background: color.swatch }}
+        <Dropdown panelRef={highlightPanelRef} label="Highlight options" className="w-[232px] p-3">
+          <div className="space-y-3">
+            <div>
+              <FieldLabel>Color</FieldLabel>
+              <div className="mt-2 flex items-center justify-between" role="radiogroup" aria-label="Highlight color">
+                {HIGHLIGHT_COLORS.map((color) => {
+                  const selected = highlightColor === color.id;
+                  return (
+                    <button
+                      key={color.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      aria-label={color.label}
+                      title={color.label}
+                      onClick={() => onHighlightColor(color.id)}
+                      className={`relative flex h-7 w-7 items-center justify-center rounded-full shadow-[inset_0_-1px_1px_rgba(0,0,0,0.28)] transition hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                        selected ? "ring-2 ring-white/85 ring-offset-2 ring-offset-popover" : "opacity-80 hover:opacity-100"
+                      }`}
+                      style={{ background: color.swatch }}
+                    >
+                      {selected && (
+                        <Check
+                          className={`h-3 w-3 drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)] ${
+                            swatchIsLight(color.swatch) ? "text-black/75" : "text-white"
+                          }`}
+                          strokeWidth={3}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <div className="mb-2 flex items-center justify-between">
+                <FieldLabel>Thickness</FieldLabel>
+                <span className="text-[11px] tabular-nums text-foreground/80">{highlightThickness}</span>
+              </div>
+              <input
+                type="range"
+                min={1}
+                max={5}
+                value={highlightThickness}
+                aria-label="Highlight thickness"
+                title="Highlight thickness"
+                onChange={(event) => onHighlightThickness(Number(event.target.value))}
+                className="h-1.5 w-full accent-primary"
               />
-            ))}
+            </div>
+            <label className="flex cursor-pointer items-center justify-between border-t border-border/70 pt-2.5 text-xs text-foreground">
+              Show all
+              <input
+                type="checkbox"
+                checked={showHighlights}
+                onChange={(event) => onShowHighlights(event.target.checked)}
+                className="accent-primary"
+                title="Show all highlights"
+              />
+            </label>
           </div>
-          <span className="hidden h-4 w-px bg-border sm:block" />
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            Thickness
-            <input
-              type="range"
-              min={1}
-              max={5}
-              value={highlightThickness}
-              aria-label="Highlight thickness"
-              title="Highlight thickness"
-              onChange={(event) => onHighlightThickness(Number(event.target.value))}
-              className="h-1 w-20 accent-primary"
-            />
-          </label>
-          <span className="hidden h-4 w-px bg-border sm:block" />
-          <label className="flex items-center gap-2 text-xs text-muted-foreground" title="Show all highlights">
-            Show all
-            <input
-              type="checkbox"
-              checked={showHighlights}
-              onChange={(event) => onShowHighlights(event.target.checked)}
-              className="accent-primary"
-            />
-          </label>
-        </Panel>
+        </Dropdown>
+      )}
+
+      {downloadOpen && (
+        <Dropdown panelRef={downloadPanelRef} role="menu" label="Download" className="w-[232px] p-1">
+          <button
+            type="button"
+            role="menuitem"
+            aria-label="Original PDF"
+            className="flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-popover-foreground hover:bg-accent"
+            onClick={() => {
+              setDownloadOpen(false);
+              onDownloadOriginal();
+            }}
+          >
+            <FileText className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <span>
+              <span className="block text-xs font-medium">Original PDF</span>
+              <span className="mt-0.5 block text-[11px] text-muted-foreground">The source file</span>
+            </span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            aria-label="PDF with highlights"
+            disabled={!hasHighlights}
+            className="flex w-full items-start gap-2.5 rounded-md px-2.5 py-2 text-left text-popover-foreground hover:bg-accent disabled:opacity-40"
+            onClick={() => {
+              setDownloadOpen(false);
+              onDownloadHighlighted();
+            }}
+          >
+            <Highlighter className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" />
+            <span>
+              <span className="block text-xs font-medium">PDF with highlights</span>
+              <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                {hasHighlights ? "Includes your marks" : "Mark a passage first"}
+              </span>
+            </span>
+          </button>
+        </Dropdown>
       )}
     </div>
   );
 }
+

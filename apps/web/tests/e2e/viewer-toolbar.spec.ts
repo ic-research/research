@@ -98,3 +98,59 @@ test("highlight tool shows a color palette", async ({ page }) => {
   await expect(page.getByLabel("Highlight thickness")).toBeVisible();
   await expect(page.getByText("Show all")).toBeVisible();
 });
+
+test("search and highlight dropdowns close without keeping a second toolbar row", async ({
+  page,
+}) => {
+  await openSample(page);
+  await waitForPdfText(page);
+
+  const pdf = page.locator(".react-pdf__Page").first();
+  await expect(pdf).toBeVisible();
+  const paperTop = async () => (await pdf.boundingBox())?.y ?? 0;
+  const resting = await paperTop();
+
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByLabel("Find in document")).toBeVisible();
+  expect(await paperTop()).toBeCloseTo(resting, 0);
+
+  await page.getByRole("button", { name: "Reload" }).click();
+  await expect(page.getByLabel("Find in document")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Highlight" }).click();
+  await expect(page.getByRole("radio", { name: "Teal" })).toBeVisible();
+  expect(await paperTop()).toBeCloseTo(resting, 0);
+
+  const box = await pdf.boundingBox();
+  expect(box).toBeTruthy();
+  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height * 0.75);
+  await expect(page.getByRole("radio", { name: "Teal" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Highlight" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("search, highlight, and download are exclusive", async ({ page }) => {
+  await openSample(page);
+
+  await page.getByRole("button", { name: "Highlight" }).click();
+  await expect(page.getByRole("radio", { name: "Teal" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByLabel("Find in document")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Teal" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Highlight" })).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "Highlight" }).click();
+  await expect(page.getByRole("radio", { name: "Teal" })).toBeVisible();
+  await expect(page.getByLabel("Find in document")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Search" })).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "Download" }).click();
+  await expect(page.getByRole("menuitem", { name: "Original PDF" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Teal" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Highlight" })).toHaveAttribute("aria-pressed", "false");
+
+  await page.getByRole("button", { name: "Highlight" }).click();
+  await expect(page.getByRole("radio", { name: "Teal" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Original PDF" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Download" })).toHaveAttribute("aria-pressed", "false");
+});
