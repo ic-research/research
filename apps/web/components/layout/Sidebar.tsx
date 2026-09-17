@@ -1,12 +1,12 @@
 "use client";
 
-import { Home, Settings } from "lucide-react";
+import { FolderPlus, Home, Settings } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { DocumentList } from "@/components/library/DocumentList";
-import { UploadButton } from "@/components/library/UploadButton";
+import { ProjectList } from "@/components/library/ProjectList";
+import { createProject } from "@/lib/api";
 
 function navClass(active: boolean) {
   return `flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${
@@ -16,12 +16,25 @@ function navClass(active: boolean) {
   }`;
 }
 
-/** Global sidebar: Home and Upload, then the library, Settings pinned at the bottom. */
+/** Global sidebar: Home and New project, then projects, Settings pinned at the bottom. */
 export function Sidebar() {
   const [refreshKey, setRefreshKey] = useState(0);
+  const [creating, setCreating] = useState(false);
   const pathname = usePathname();
+  const router = useRouter();
   const homeActive = pathname === "/";
   const settingsActive = pathname === "/settings";
+
+  async function handleNewProject() {
+    setCreating(true);
+    try {
+      const project = await createProject();
+      setRefreshKey((k) => k + 1);
+      router.push(`/projects/${project.id}`);
+    } finally {
+      setCreating(false);
+    }
+  }
 
   return (
     <aside className="flex w-72 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground">
@@ -30,13 +43,21 @@ export function Sidebar() {
           <Home className="h-4 w-4 shrink-0 text-muted-foreground" />
           Home
         </Link>
-        <UploadButton onUploaded={() => setRefreshKey((k) => k + 1)} />
+        <button
+          type="button"
+          onClick={() => void handleNewProject()}
+          disabled={creating}
+          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-sidebar-foreground transition-colors hover:bg-sidebar-accent disabled:opacity-50"
+        >
+          <FolderPlus className="h-4 w-4 shrink-0 text-muted-foreground" />
+          {creating ? "Creating…" : "New project"}
+        </button>
 
         <div className="mt-4 flex flex-col gap-1">
           <p className="px-2.5 pb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Your library
+            Your projects
           </p>
-          <DocumentList refreshKey={refreshKey} />
+          <ProjectList refreshKey={refreshKey} />
         </div>
       </div>
       <div className="shrink-0 border-t border-sidebar-border px-2 py-2">

@@ -1,31 +1,16 @@
 import { expect, test } from "@playwright/test";
 
-import { DOCUMENT_ID, EXPECTED_TEXT, FIXTURE_PDF, selectSamplePassage } from "./pdfHelpers";
-
-// FR-004/FR-007: selecting text in the PDF viewer must populate the chat input
-// with exactly that text, with no manual retyping. The backend is mocked at the
-// network layer so this test only needs the frontend dev server running.
+import {
+  DOCUMENT_ID,
+  EXPECTED_TEXT,
+  PROJECT_ID,
+  mockSampleDocument,
+  openSample,
+  selectSamplePassage,
+} from "./pdfHelpers";
 
 test("selecting text offers Add to chat and fills the input after choosing it", async ({ page }) => {
-  await page.route(`**/api/documents/${DOCUMENT_ID}`, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        id: DOCUMENT_ID,
-        title: "Sample Paper",
-        ingestion_status: "ready",
-        page_count: 1,
-        normalized_content_url: `/api/documents/${DOCUMENT_ID}/file`,
-      }),
-    });
-  });
-
-  await page.route(`**/api/documents/${DOCUMENT_ID}/file`, async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/pdf", path: FIXTURE_PDF });
-  });
-
-  await page.goto(`/documents/${DOCUMENT_ID}`);
+  await openSample(page);
   await selectSamplePassage(page);
 
   await expect(page.getByRole("menuitem", { name: "Add to chat" })).toBeVisible();
@@ -39,25 +24,8 @@ test("selecting text offers Add to chat and fills the input after choosing it", 
 test("selecting text can append the passage to notes", async ({ page }) => {
   const noteId = "44444444-4444-4444-4444-444444444444";
 
-  await page.route(`**/api/documents/${DOCUMENT_ID}`, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        id: DOCUMENT_ID,
-        title: "Sample Paper",
-        ingestion_status: "ready",
-        page_count: 1,
-        normalized_content_url: `/api/documents/${DOCUMENT_ID}/file`,
-      }),
-    });
-  });
-
-  await page.route(`**/api/documents/${DOCUMENT_ID}/file`, async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/pdf", path: FIXTURE_PDF });
-  });
-
-  await page.route(`**/api/documents/${DOCUMENT_ID}/note`, async (route) => {
+  await mockSampleDocument(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/note`, async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -69,7 +37,6 @@ test("selecting text can append the passage to notes", async ({ page }) => {
       }),
     });
   });
-
   await page.route(`**/api/notes/${noteId}`, async (route) => {
     const posted = route.request().postDataJSON() as { content?: string };
     await route.fulfill({
@@ -84,7 +51,7 @@ test("selecting text can append the passage to notes", async ({ page }) => {
     });
   });
 
-  await page.goto(`/documents/${DOCUMENT_ID}`);
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
   await selectSamplePassage(page);
   await page.getByRole("menuitem", { name: "Add to notes" }).click();
 
@@ -94,27 +61,8 @@ test("selecting text can append the passage to notes", async ({ page }) => {
 
 test("a still-processing document opens the viewer with chat locked", async ({ page }) => {
   const processingId = "22222222-2222-2222-2222-222222222222";
-
-  await page.route(`**/api/documents/${processingId}`, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        id: processingId,
-        title: "Incoming Paper",
-        ingestion_status: "processing",
-        page_count: 1,
-        normalized_content_url: `/api/documents/${processingId}/file`,
-        ingestion_error: null,
-      }),
-    });
-  });
-
-  await page.route(`**/api/documents/${processingId}/file`, async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/pdf", path: FIXTURE_PDF });
-  });
-
-  await page.goto(`/documents/${processingId}`);
+  await mockSampleDocument(page, processingId, PROJECT_ID, "processing");
+  await page.goto(`/projects/${PROJECT_ID}?paper=${processingId}`);
 
   await expect(page.getByText(/Preparing this paper/i)).toBeVisible();
   await expect(page.getByRole("tab", { name: "Chat" })).toBeDisabled();

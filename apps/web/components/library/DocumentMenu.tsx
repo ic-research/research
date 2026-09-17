@@ -166,7 +166,7 @@ export function DocumentMenu({
       )}
 
       {dialog === "rename" && (
-        <Modal kicker="Library" title="Rename" onClose={() => !busy && setDialog(null)} wide>
+        <Modal kicker="Project" title="Rename" onClose={() => !busy && setDialog(null)} wide>
           <form onSubmit={saveRename}>
             <label className="block">
               <span className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
@@ -202,11 +202,11 @@ export function DocumentMenu({
       )}
 
       {dialog === "delete" && (
-        <Modal kicker="Library" title="Remove from library" onClose={() => !busy && setDialog(null)}>
+        <Modal kicker="Project" title="Remove paper" onClose={() => !busy && setDialog(null)}>
           <p className="text-sm leading-relaxed text-muted-foreground">
             <span className="text-foreground">{title}</span>
             <span className="mt-2 block">
-              Chat, notes, the article, and the search index are removed with it. This cannot be undone.
+              Chat, the search index, and highlighter marks for this paper are removed. Project notes and Write stay. This cannot be undone.
             </span>
           </p>
           {error && <p className="mt-3 text-sm text-destructive">{error}</p>}

@@ -1,38 +1,42 @@
 "use client";
 
-import { PanelRightClose } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
+import { PanelRightClose, PenLine } from "lucide-react";
 
-export type CompanionTab = "chat" | "notes" | "write";
+export type CompanionTab = "chat" | "notes";
 
 const TABS: { id: CompanionTab; label: string }[] = [
   { id: "chat", label: "Chat" },
   { id: "notes", label: "Notes" },
-  { id: "write", label: "Write" },
 ];
 
 /**
- * Single companion column for a document: Chat, Notes, and Write share one
- * full-height pane instead of three cramped columns. Inactive panels stay
- * mounted (hidden) so notes autosave state and chat history survive tab
- * switches and collapsing the pane.
+ * Companion column for a document: Chat and Notes share one full-height pane.
+ * Inactive panels stay mounted (hidden) so notes autosave state and chat
+ * history survive tab switches and collapsing the pane. Write lives in the
+ * studio at /projects/[id]/write, reached from the Write action here.
  */
 export function CompanionPanel({
   tab,
   onTabChange,
   onCollapse,
+  writeHref,
+  writeDisabled = false,
+  chatDisabled = false,
   lock,
   chat,
   notes,
-  article,
 }: {
   tab: CompanionTab;
   onTabChange: (tab: CompanionTab) => void;
   onCollapse: () => void;
+  writeHref: string;
+  writeDisabled?: boolean;
+  chatDisabled?: boolean;
   lock?: { kicker: string; title: string; body: string } | null;
   chat: ReactNode;
   notes: ReactNode;
-  article: ReactNode;
 }) {
   const locked = Boolean(lock);
 
@@ -54,7 +58,7 @@ export function CompanionPanel({
                 aria-selected={selected}
                 aria-controls={`companion-panel-${item.id}`}
                 id={`companion-tab-${item.id}`}
-                disabled={locked}
+                disabled={item.id === "chat" ? locked || chatDisabled : false}
                 onClick={() => onTabChange(item.id)}
                 className={`border-b-2 px-3 py-2.5 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
                   selected
@@ -67,6 +71,7 @@ export function CompanionPanel({
             );
           })}
         </div>
+        <WriteLink href={writeHref} disabled={writeDisabled} />
         <button
           type="button"
           onClick={onCollapse}
@@ -93,12 +98,28 @@ export function CompanionPanel({
           <CompanionPane id="notes" active={tab === "notes"}>
             {notes}
           </CompanionPane>
-          <CompanionPane id="write" active={tab === "write"}>
-            {article}
-          </CompanionPane>
         </>
       )}
     </aside>
+  );
+}
+
+export function WriteLink({ href, disabled }: { href: string; disabled?: boolean }) {
+  const className =
+    "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
+  if (disabled) {
+    return (
+      <span aria-disabled="true" className={`${className} cursor-not-allowed opacity-40`}>
+        <PenLine className="h-3.5 w-3.5" />
+        Write
+      </span>
+    );
+  }
+  return (
+    <Link href={href} className={className}>
+      <PenLine className="h-3.5 w-3.5" />
+      Write
+    </Link>
   );
 }
 

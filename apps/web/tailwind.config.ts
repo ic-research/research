@@ -10,6 +10,8 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ["var(--font-inter)", "ui-sans-serif", "system-ui", "sans-serif"],
+        serif: ["var(--font-source-serif)", "Georgia", "serif"],
+        mono: ["var(--font-jetbrains)", "ui-monospace", "Menlo", "monospace"],
       },
       /* One small radius for surfaces, buttons, and inputs. `rounded-full`
          stays a circle (status dots). lg/xl/2xl collapse to the same 6px

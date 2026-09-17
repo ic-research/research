@@ -32,11 +32,11 @@ function toNotePassage(text: string) {
 }
 
 export function NotesEditor({
-  documentId,
+  projectId,
   quoteToAppend,
   onQuoteConsumed,
 }: {
-  documentId: string;
+  projectId: string;
   quoteToAppend?: string | null;
   onQuoteConsumed?: () => void;
 }) {
@@ -57,13 +57,13 @@ export function NotesEditor({
   const appendedQuoteRef = useRef<string | null>(null);
 
   useEffect(() => {
-    getNote(documentId).then((note) => {
+    getNote(projectId).then((note) => {
       setNoteId(note.note_id);
       setContent(note.content);
       setProposal(note.pending_proposal);
       loadedRef.current = true;
     });
-  }, [documentId]);
+  }, [projectId]);
 
   useEffect(() => {
     if (!quoteToAppend) {

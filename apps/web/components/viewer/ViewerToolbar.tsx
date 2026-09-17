@@ -38,6 +38,21 @@ function swatchIsLight(hex: string) {
 
 export type HighlightColorId = (typeof HIGHLIGHT_COLORS)[number]["id"];
 
+/** Marker cursor for highlight-tool mode; fill follows the chosen ink, tip is the hotspot. */
+export function highlighterCursorValue(colorId: HighlightColorId): string {
+  const fill = HIGHLIGHT_COLORS.find((color) => color.id === colorId)?.swatch ?? HIGHLIGHT_COLORS[0].swatch;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+    <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M5 28 13 15.2 18.6 18.8 9.2 30Z" fill="#fff" stroke="#fff" stroke-width="3.2"/>
+      <path d="M13 15.2 22.2 6.2 26.8 10.8 18.6 18.8Z" fill="#fff" stroke="#fff" stroke-width="3.2"/>
+      <path d="M5 28 13 15.2 18.6 18.8 9.2 30Z" fill="${fill}" stroke="#111827" stroke-width="1.35"/>
+      <path d="M13 15.2 22.2 6.2 26.8 10.8 18.6 18.8Z" fill="${fill}" stroke="#111827" stroke-width="1.35"/>
+      <path d="M22.2 6.2 25.2 3.4 28.8 7.2 26.8 10.8Z" fill="#f4f1ea" stroke="#111827" stroke-width="1.35"/>
+    </g>
+  </svg>`;
+  return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}") 5 28, crosshair`;
+}
+
 const ICON =
   "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-40";
 
@@ -146,10 +161,12 @@ export function ViewerToolbar({
   onFindCaseSensitive,
   onCloseFind,
   highlightMode,
+  highlightMenuOpen,
   highlightColor,
   highlightThickness,
   showHighlights,
   onToggleHighlight,
+  onCloseHighlight,
   onHighlightColor,
   onHighlightThickness,
   onShowHighlights,
@@ -189,10 +206,12 @@ export function ViewerToolbar({
   onFindCaseSensitive: () => void;
   onCloseFind: () => void;
   highlightMode: boolean;
+  highlightMenuOpen: boolean;
   highlightColor: HighlightColorId;
   highlightThickness: number;
   showHighlights: boolean;
   onToggleHighlight: () => void;
+  onCloseHighlight: () => void;
   onHighlightColor: (id: HighlightColorId) => void;
   onHighlightThickness: (value: number) => void;
   onShowHighlights: (value: boolean) => void;
@@ -230,15 +249,16 @@ export function ViewerToolbar({
         setDownloadOpen(false);
       }
       if (findOpen && !inPair(searchRef.current, searchPanelRef.current, target)) onCloseFind();
-      if (highlightMode && !inPair(highlightRef.current, highlightPanelRef.current, target)) {
-        onToggleHighlight();
+      if (highlightMode) {
+        const el = target instanceof Element ? target : target.parentElement;
+        if (!el?.closest("[data-viewer-root]")) onCloseHighlight();
       }
     }
     function onKey(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       if (downloadOpen) setDownloadOpen(false);
       else if (findOpen) onCloseFind();
-      else if (highlightMode) onToggleHighlight();
+      else if (highlightMode) onCloseHighlight();
     }
     document.addEventListener("click", onClick);
     document.addEventListener("keydown", onKey);
@@ -246,7 +266,7 @@ export function ViewerToolbar({
       document.removeEventListener("click", onClick);
       document.removeEventListener("keydown", onKey);
     };
-  }, [downloadOpen, findOpen, highlightMode, onCloseFind, onToggleHighlight]);
+  }, [downloadOpen, findOpen, highlightMode, onCloseFind, onCloseHighlight]);
 
   const findStatus = !findQuery.trim()
     ? ""
@@ -322,7 +342,7 @@ export function ViewerToolbar({
             onClick={() => {
               setDownloadOpen((open) => !open);
               if (!downloadOpen) {
-                if (highlightMode) onToggleHighlight();
+                if (highlightMode) onCloseHighlight();
                 if (findOpen) onCloseFind();
                 if (captureMode) onToggleCapture();
               }
@@ -374,7 +394,7 @@ export function ViewerToolbar({
         </Dropdown>
       )}
 
-      {highlightMode && (
+      {highlightMenuOpen && (
         <Dropdown panelRef={highlightPanelRef} label="Highlight options" className="w-[232px] p-3">
           <div className="space-y-3">
             <div>

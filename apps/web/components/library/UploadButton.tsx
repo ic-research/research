@@ -4,14 +4,16 @@ import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import { UploadDialog } from "@/components/library/UploadDialog";
-import { DocumentSummary } from "@/lib/api";
+import { DocumentSummary, ProjectSummary } from "@/lib/api";
 
 export function UploadButton({
   onUploaded,
   layout = "sidebar",
+  projectId,
 }: {
-  onUploaded: (document: DocumentSummary) => void;
+  onUploaded: (result?: { project: ProjectSummary; document: DocumentSummary }) => void;
   layout?: "sidebar" | "toolbar";
+  projectId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const isToolbar = layout === "toolbar";
@@ -30,7 +32,9 @@ export function UploadButton({
         <Plus className={`shrink-0 ${isToolbar ? "h-3.5 w-3.5" : "h-4 w-4 text-muted-foreground"}`} />
         Upload
       </button>
-      {open && <UploadDialog onClose={() => setOpen(false)} onUploaded={onUploaded} />}
+      {open && (
+        <UploadDialog projectId={projectId} onClose={() => setOpen(false)} onUploaded={onUploaded} />
+      )}
     </div>
   );
 }

@@ -5,20 +5,13 @@ as it was (constitution Principle VI — state, never wording)."""
 
 
 def _make_document_and_note(fake_session, content: str):
-    from app.models.document import Document, IngestionStatus
     from app.models.note import Note
+    from tests.factories import make_project
 
-    document = Document(
-        title="Sample Paper",
-        source_filename="sample.pdf",
-        file_size_bytes=1024,
-        page_count=10,
-        ingestion_status=IngestionStatus.READY,
-    )
-    fake_session.add(document)
-    note = Note(document_id=document.id, content=content)
+    project = make_project(fake_session)
+    note = Note(project_id=project.id, content=content)
     fake_session.add(note)
-    return document, note
+    return project, note
 
 
 async def test_discard_and_failure_both_leave_content_byte_identical(client, fake_session, monkeypatch):

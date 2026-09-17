@@ -123,8 +123,11 @@ test("search and highlight dropdowns close without keeping a second toolbar row"
 
   const box = await pdf.boundingBox();
   expect(box).toBeTruthy();
-  await page.mouse.click(box!.x + box!.width / 2, box!.y + box!.height * 0.75);
+  await page.mouse.click(box!.x + 48, box!.y + Math.min(220, box!.height * 0.4));
   await expect(page.getByRole("radio", { name: "Teal" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Highlight" })).toHaveAttribute("aria-pressed", "true");
+
+  await page.getByRole("tab", { name: "Chat" }).click();
   await expect(page.getByRole("button", { name: "Highlight" })).toHaveAttribute("aria-pressed", "false");
 });
 
@@ -153,4 +156,64 @@ test("search, highlight, and download are exclusive", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Teal" })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Original PDF" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Download" })).toHaveAttribute("aria-pressed", "false");
+});
+
+test("highlight tool stays on after marking so you can continue", async ({ page }) => {
+  await openSample(page);
+  await page.getByRole("button", { name: "Highlight" }).click();
+  await selectSamplePassage(page);
+  await expect(page.locator("[data-highlight-id]").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Highlight" })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("highlight tool uses a marker cursor and does not offer Add to chat", async ({ page }) => {
+  await openSample(page);
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  const pane = page.locator("[data-page-pane]");
+  await expect(pane).toHaveClass(/pdf-highlighter-mode/);
+  await expect
+    .poll(async () => pane.evaluate((el) => getComputedStyle(el).cursor))
+    .toMatch(/url\(/);
+
+  await selectSamplePassage(page);
+  await expect(page.locator("[data-highlight-id]").first()).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Add to chat" })).toHaveCount(0);
+});
+
+test("highlighter palette color does not tint a normal text selection", async ({ page }) => {
+  await openSample(page);
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  await page.getByRole("radio", { name: "Yellow" }).click();
+  await selectSamplePassage(page, { mouseup: false });
+  const marker = page.locator("[data-selection-preview='marker']").first();
+  await expect(marker).toBeVisible();
+  await expect
+    .poll(async () => marker.evaluate((el) => getComputedStyle(el).backgroundColor))
+    .toMatch(/250,\s*204,\s*21/);
+
+  await page.getByRole("tab", { name: "Chat" }).click();
+  await expect(page.getByRole("button", { name: "Highlight", exact: true })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+
+  await selectSamplePassage(page);
+  await expect(page.getByRole("menuitem", { name: "Add to chat" })).toBeVisible();
+  const textWash = page.locator("[data-selection-preview='text']").first();
+  await expect(textWash).toBeVisible();
+  const color = await textWash.evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(color).not.toMatch(/250,\s*204,\s*21/);
+});
+
+test("highlights persist after a page reload", async ({ page }) => {
+  await openSample(page);
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  const saved = page.waitForRequest(
+    (request) => request.url().includes("/highlights") && request.method() === "PUT",
+  );
+  await selectSamplePassage(page);
+  await expect(page.locator("[data-highlight-id]").first()).toBeVisible();
+  await saved;
+  await page.reload();
+  await expect(page.locator("[data-highlight-id]").first()).toBeVisible({ timeout: 15000 });
 });

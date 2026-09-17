@@ -59,6 +59,7 @@ async def test_ingestion_job_updates_document_status(monkeypatch):
 
             class _Doc:
                 id = document_id
+                project_id = uuid.uuid4()
                 normalized_markdown_path = None
                 ingestion_status = IngestionStatus.PROCESSING
                 ingestion_error = None

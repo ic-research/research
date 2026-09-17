@@ -2,11 +2,10 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.note_extender.graph import run_note_extender
-from app.api.documents import get_document_or_404
+from app.api.lookups import first_for, get_project_or_404
 from app.db.session import get_session
 from app.models.note import Note
 from app.models.note_proposal import NoteProposal
@@ -23,13 +22,12 @@ from app.providers.runtime import refresh_provider_runtime
 router = APIRouter()
 
 
-async def _get_or_create_note(session: AsyncSession, document_id: uuid.UUID) -> Note:
+async def get_or_create_note(session: AsyncSession, project_id: uuid.UUID) -> Note:
     """Notes are created lazily on first access — there's no explicit
-    "create a note" step (research.md §1)."""
-    result = await session.execute(select(Note).where(Note.document_id == document_id))
-    note = result.scalars().first()
+    "create a note" step."""
+    note = await first_for(session, Note, "project_id", project_id)
     if note is None:
-        note = Note(document_id=document_id, content="")
+        note = Note(project_id=project_id, content="")
         session.add(note)
         await session.commit()
         await session.refresh(note)
@@ -43,7 +41,7 @@ async def _get_note_or_404(session: AsyncSession, note_id: uuid.UUID) -> Note:
     return note
 
 
-def _to_note_read(note: Note, proposal: NoteProposal | None) -> NoteRead:
+def to_note_read(note: Note, proposal: NoteProposal | None) -> NoteRead:
     return NoteRead(
         note_id=note.id,
         content=note.content,
@@ -56,12 +54,12 @@ def _to_note_read(note: Note, proposal: NoteProposal | None) -> NoteRead:
     )
 
 
-@router.get("/documents/{document_id}/note", response_model=NoteRead)
-async def get_note(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
-    await get_document_or_404(session, document_id)
-    note = await _get_or_create_note(session, document_id)
+@router.get("/projects/{project_id}/note", response_model=NoteRead)
+async def get_note(project_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    await get_project_or_404(session, project_id)
+    note = await get_or_create_note(session, project_id)
     proposal = await session.get(NoteProposal, note.id)
-    return _to_note_read(note, proposal)
+    return to_note_read(note, proposal)
 
 
 @router.patch("/notes/{note_id}", response_model=NoteRead)
@@ -70,7 +68,7 @@ async def patch_note(note_id: uuid.UUID, body: NotePatch, session: AsyncSession 
     note.content = body.content
     await session.commit()
     await session.refresh(note)
-    return _to_note_read(note, None)
+    return to_note_read(note, None)
 
 
 @router.post("/notes/{note_id}/extend", status_code=201, response_model=NoteProposalRead)
@@ -95,7 +93,6 @@ async def extend_note(note_id: uuid.UUID, body: ExtendRequest, session: AsyncSes
             ).model_dump(),
         )
 
-    # Upsert: at most one pending proposal per note (research.md §2, FR-010)
     existing = await session.get(NoteProposal, note.id)
     if existing is not None:
         existing.selected_passage = body.selected_passage
@@ -143,7 +140,7 @@ async def accept_proposal(note_id: uuid.UUID, session: AsyncSession = Depends(ge
     await session.commit()
     await session.refresh(note)
 
-    return _to_note_read(note, None)
+    return to_note_read(note, None)
 
 
 @router.post("/notes/{note_id}/proposal/discard", status_code=204)

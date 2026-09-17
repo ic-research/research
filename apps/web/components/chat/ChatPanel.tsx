@@ -60,7 +60,8 @@ function fileToBase64(file: File): Promise<{ image_base64: string; image_media_t
 }
 
 export function ChatPanel({
-  documentId,
+  projectId,
+  focusedDocumentId,
   inputValue,
   onInputChange,
   attachedImages,
@@ -68,7 +69,8 @@ export function ChatPanel({
   onAddToChat,
   onAddToNotes,
 }: {
-  documentId: string;
+  projectId: string;
+  focusedDocumentId?: string | null;
   inputValue: string;
   onInputChange: (value: string) => void;
   attachedImages: File[];
@@ -87,12 +89,12 @@ export function ChatPanel({
   const historyRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    getChatHistory(documentId)
+    getChatHistory(projectId)
       .then(setHistory)
       .catch(() => {
         /* history is a nice-to-have on load; the panel still works without it */
       });
-  }, [documentId]);
+  }, [projectId]);
 
   useEffect(() => {
     const urls = attachedImages.map((file) => URL.createObjectURL(file));
@@ -166,8 +168,8 @@ export function ChatPanel({
     const images = await Promise.all(files.map(fileToBase64));
 
     await streamChat(
-      documentId,
-      { question, selected_text: null, images },
+      projectId,
+      { question, selected_text: null, focused_document_id: focusedDocumentId, images },
       {
         onComplete: (data) => {
           imageSrcs.forEach((url) => URL.revokeObjectURL(url));
@@ -183,7 +185,7 @@ export function ChatPanel({
               created_at: new Date().toISOString(),
               image_urls: files.map(
                 (_, index) =>
-                  `/api/documents/${documentId}/chat/${data.chat_turn_id}/image/${index}`,
+                  `/api/projects/${projectId}/chat/${data.chat_turn_id}/image/${index}`,
               ),
             },
           ]);

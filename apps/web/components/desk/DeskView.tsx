@@ -1,19 +1,19 @@
 "use client";
 
-import { FileText, PenLine, BookOpen, ScrollText } from "lucide-react";
+import { FileText, PenLine, BookOpen, ScrollText, Folder } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { DocumentMenu } from "@/components/library/DocumentMenu";
+import { ProjectMenu } from "@/components/library/ProjectMenu";
 import { UploadButton } from "@/components/library/UploadButton";
-import { DeskDocument, DeskRead, IngestionStatus, getDesk } from "@/lib/api";
+import { DeskProject, DeskRead, createProject, getDesk } from "@/lib/api";
 
 const POLL_INTERVAL_MS = 2000;
 
-type DeskFilter = "papers" | "ready" | "notes" | "articles";
+type DeskFilter = "projects" | "ready" | "notes" | "articles";
 
-function sortForContinue(documents: DeskDocument[]): DeskDocument[] {
-  return [...documents].sort((a, b) => {
+function sortForContinue(items: DeskProject[]): DeskProject[] {
+  return [...items].sort((a, b) => {
     const aOpened = a.last_opened_at ? Date.parse(a.last_opened_at) : 0;
     const bOpened = b.last_opened_at ? Date.parse(b.last_opened_at) : 0;
     if (aOpened !== bOpened) return bOpened - aOpened;
@@ -21,25 +21,11 @@ function sortForContinue(documents: DeskDocument[]): DeskDocument[] {
   });
 }
 
-function attentionReason(doc: DeskDocument): string | null {
-  if (doc.ingestion_status === "failed") return "Failed to ingest";
-  if (doc.ingestion_status === "processing") return "Still processing";
-  return null;
-}
-
-function StatusDot({ status }: { status: IngestionStatus }) {
-  const styles: Record<IngestionStatus, string> = {
-    processing: "bg-warning",
-    ready: "bg-success",
-    failed: "bg-destructive",
-  };
-  return <span className={`h-2 w-2 shrink-0 rounded-full ${styles[status]}`} title={status} />;
-}
-
 export function DeskView() {
   const [desk, setDesk] = useState<DeskRead | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<DeskFilter | null>(null);
+  const [creating, setCreating] = useState(false);
 
   const refresh = useCallback(() => {
     getDesk()
@@ -56,20 +42,26 @@ export function DeskView() {
     return () => clearInterval(interval);
   }, [refresh]);
 
-  const continueDocs = useMemo(() => {
+  const continueItems = useMemo(() => {
     if (!desk) return [];
-    let list = desk.documents;
-    if (filter === "ready") list = list.filter((d) => d.ingestion_status === "ready");
-    else if (filter === "notes") list = list.filter((d) => d.has_notes);
-    else if (filter === "articles") list = list.filter((d) => d.has_article);
-    else if (!filter) list = list.filter((d) => d.ingestion_status !== "failed");
+    let list = desk.items;
+    if (filter === "ready") list = list.filter((item) => item.ready_count > 0);
+    else if (filter === "notes") list = list.filter((item) => item.has_notes);
+    else if (filter === "articles") list = list.filter((item) => item.has_article);
     return sortForContinue(list).slice(0, 8);
   }, [desk, filter]);
 
-  const attentionDocs = useMemo(() => {
-    if (!desk) return [];
-    return sortForContinue(desk.documents).filter((d) => attentionReason(d) !== null);
-  }, [desk]);
+  async function handleNewProject() {
+    setCreating(true);
+    try {
+      const project = await createProject();
+      window.location.href = `/projects/${project.id}`;
+    } catch {
+      setError("Could not create a project.");
+    } finally {
+      setCreating(false);
+    }
+  }
 
   if (error && !desk) {
     return (
@@ -87,7 +79,7 @@ export function DeskView() {
     );
   }
 
-  if (desk.papers === 0) {
+  if (desk.projects === 0) {
     return (
       <main className="flex h-full items-center justify-center p-8">
         <div className="max-w-sm text-center">
@@ -96,9 +88,17 @@ export function DeskView() {
           </div>
           <h1 className="mb-2 text-xl font-semibold text-foreground">Your desk is empty</h1>
           <p className="mb-5 text-sm text-muted-foreground">
-            Upload a paper to start reading, taking notes, and drafting an article.
+            Start a project, then add papers to read, take notes, and write.
           </p>
-          <div className="flex justify-center">
+          <div className="flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleNewProject()}
+              disabled={creating}
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            >
+              {creating ? "Creating…" : "New project"}
+            </button>
             <UploadButton layout="toolbar" onUploaded={refresh} />
           </div>
           <p className="mt-3 text-xs text-muted-foreground">PDF or an arXiv link, up to 100 pages / 20MB.</p>
@@ -108,8 +108,8 @@ export function DeskView() {
   }
 
   const stats: { key: DeskFilter; label: string; value: number; icon: typeof FileText }[] = [
-    { key: "papers", label: "Papers", value: desk.papers, icon: FileText },
-    { key: "ready", label: "Ready", value: desk.ready, icon: BookOpen },
+    { key: "projects", label: "Projects", value: desk.projects, icon: Folder },
+    { key: "ready", label: "Ready papers", value: desk.ready, icon: BookOpen },
     { key: "notes", label: "Notes", value: desk.notes_started, icon: PenLine },
     { key: "articles", label: "Articles", value: desk.articles_drafted, icon: ScrollText },
   ];
@@ -120,9 +120,19 @@ export function DeskView() {
         <header className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-xl font-semibold text-foreground">Desk</h1>
-            <p className="mt-1 text-sm text-muted-foreground">Continue a paper, or add one.</p>
+            <p className="mt-1 text-sm text-muted-foreground">Continue a project, or start one.</p>
           </div>
-          <UploadButton layout="toolbar" onUploaded={refresh} />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleNewProject()}
+              disabled={creating}
+              className="inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-sm text-foreground transition-colors hover:bg-accent disabled:opacity-50"
+            >
+              {creating ? "Creating…" : "New project"}
+            </button>
+            <UploadButton layout="toolbar" onUploaded={refresh} />
+          </div>
         </header>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -136,9 +146,7 @@ export function DeskView() {
                 aria-pressed={active}
                 onClick={() => setFilter(active ? null : stat.key)}
                 className={`rounded-md border px-3 py-3 text-left transition-colors ${
-                  active
-                    ? "border-primary bg-primary/10"
-                    : "border-border bg-card hover:bg-accent"
+                  active ? "border-primary bg-primary/10" : "border-border bg-card hover:bg-accent"
                 }`}
               >
                 <p className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -151,82 +159,43 @@ export function DeskView() {
           })}
         </div>
 
-        <div
-          className={`grid min-h-0 gap-4 ${
-            attentionDocs.length > 0 ? "lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]" : "grid-cols-1"
-          }`}
-        >
-          <section className="rounded-md border border-border bg-card p-4">
-            <h2 className="mb-3 text-sm font-medium text-foreground">
-              {filter ? stats.find((s) => s.key === filter)?.label : "Continue"}
-            </h2>
-            {continueDocs.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nothing in this list yet.</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {continueDocs.map((doc) => (
-                  <PaperRow key={doc.id} doc={doc} onChanged={refresh} />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          {attentionDocs.length > 0 && (
-            <section className="rounded-md border border-border bg-card p-4">
-              <h2 className="mb-3 text-sm font-medium text-foreground">Needs attention</h2>
-              <ul className="flex flex-col gap-1">
-                {attentionDocs.map((doc) => (
-                  <PaperRow key={doc.id} doc={doc} detail={attentionReason(doc) ?? undefined} onChanged={refresh} />
-                ))}
-              </ul>
-            </section>
+        <section className="rounded-md border border-border bg-card p-4">
+          <h2 className="mb-3 text-sm font-medium text-foreground">
+            {filter ? stats.find((s) => s.key === filter)?.label : "Continue"}
+          </h2>
+          {continueItems.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nothing in this list yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {continueItems.map((item) => (
+                <ProjectRow key={item.id} item={item} onChanged={refresh} />
+              ))}
+            </ul>
           )}
-        </div>
+        </section>
       </div>
     </main>
   );
 }
 
-function PaperRow({
-  doc,
-  detail,
-  onChanged,
-}: {
-  doc: DeskDocument;
-  detail?: string;
-  onChanged: () => void;
-}) {
+function ProjectRow({ item, onChanged }: { item: DeskProject; onChanged: () => void }) {
   const marks = [
-    doc.has_notes ? "Notes" : doc.ingestion_status === "ready" ? "No notes" : null,
-    doc.has_article ? "Article" : null,
+    `${item.paper_count} paper${item.paper_count === 1 ? "" : "s"}`,
+    item.has_notes ? "Notes" : null,
+    item.has_article ? "Article" : null,
   ].filter(Boolean);
-
-  const content = (
-    <>
-      <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">{doc.title}</span>
-      {detail && <span className="shrink-0 text-xs text-muted-foreground">{detail}</span>}
-      {!detail && marks.length > 0 && (
-        <span className="shrink-0 text-xs text-muted-foreground">{marks.join(" · ")}</span>
-      )}
-      <StatusDot status={doc.ingestion_status} />
-    </>
-  );
-
-  const rowClass =
-    "flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm text-foreground transition-colors hover:bg-accent";
 
   return (
     <li className="flex items-center gap-0.5">
-      <Link href={`/documents/${doc.id}`} className={rowClass}>
-        {content}
+      <Link
+        href={`/projects/${item.id}`}
+        className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2.5 text-sm text-foreground transition-colors hover:bg-accent"
+      >
+        <Folder className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate">{item.title}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{marks.join(" · ")}</span>
       </Link>
-      <DocumentMenu
-        documentId={doc.id}
-        title={doc.title}
-        onRenamed={onChanged}
-        onDeleted={onChanged}
-      />
+      <ProjectMenu projectId={item.id} title={item.title} onRenamed={onChanged} onDeleted={onChanged} />
     </li>
   );
 }

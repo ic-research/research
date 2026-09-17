@@ -34,6 +34,8 @@ class ExplainerImage(TypedDict):
 
 class ExplainerState(TypedDict):
     document_id: str
+    document_ids: list[str]
+    focused_document_id: str | None
     question: str
     selected_text: str | None
     images: list[ExplainerImage]
@@ -58,34 +60,58 @@ def _query_text(state: ExplainerState) -> str:
 
 
 async def retrieve_node(state: ExplainerState) -> ExplainerState:
-    """Embeds the question/selection and queries Qdrant filtered by document_id
-    (platform research.md §3) — this filter is what makes FR-009/FR-015's
-    per-document scoping structural, not just a prompt instruction."""
+    """Embeds the question/selection and queries Qdrant filtered by the project's
+    ready document ids, with an extra query for the currently open paper so it
+    is preferred without excluding the rest (FR-007)."""
     from qdrant_client.models import FieldCondition, Filter, MatchValue
 
     from app.config import get_settings
 
     embeddings = get_embeddings()
     vector = embeddings.embed_query(_query_text(state))
-
     client = get_qdrant_client()
-    results = client.query_points(
-        collection_name=get_settings().qdrant_collection,
-        query=vector,
-        query_filter=Filter(
-            must=[FieldCondition(key="document_id", match=MatchValue(value=state["document_id"]))]
-        ),
-        limit=TOP_K,
-    ).points
+    collection = get_settings().qdrant_collection
 
-    retrieved: list[RetrievedChunk] = [
-        {
-            "id": str(point.id),
-            "text": point.payload.get("text", ""),
-            "source_locator": point.payload.get("source_locator", ""),
-        }
-        for point in results
-    ]
+    document_ids = [str(item) for item in state.get("document_ids") or [] if item]
+    if not document_ids and state.get("document_id"):
+        document_ids = [str(state["document_id"])]
+    focused_id = str(state["focused_document_id"]) if state.get("focused_document_id") else None
+
+    async def _query(ids: list[str], limit: int) -> list[RetrievedChunk]:
+        if not ids:
+            return []
+        conditions = [FieldCondition(key="document_id", match=MatchValue(value=item)) for item in ids]
+        query_filter = Filter(must=conditions) if len(conditions) == 1 else Filter(should=conditions)
+        results = client.query_points(
+            collection_name=collection,
+            query=vector,
+            query_filter=query_filter,
+            limit=limit,
+        ).points
+        return [
+            {
+                "id": str(point.id),
+                "text": point.payload.get("text", ""),
+                "source_locator": point.payload.get("source_locator", ""),
+            }
+            for point in results
+        ]
+
+    retrieved: list[RetrievedChunk] = []
+    seen: set[str] = set()
+    if focused_id and focused_id in document_ids:
+        for chunk in await _query([focused_id], TOP_K):
+            if chunk["id"] not in seen:
+                retrieved.append(chunk)
+                seen.add(chunk["id"])
+        rest = [item for item in document_ids if item != focused_id]
+        for chunk in await _query(rest, TOP_K):
+            if chunk["id"] not in seen:
+                retrieved.append(chunk)
+                seen.add(chunk["id"])
+    else:
+        retrieved = await _query(document_ids, TOP_K)
+
     return {**state, "retrieved_chunks": retrieved}
 
 
@@ -108,7 +134,7 @@ def _build_prompt(state: ExplainerState) -> str:
     )
 
     return (
-        "You are explaining a concept from a research paper. Answer using ONLY the "
+        "You are explaining a concept from research papers in this project. Answer using ONLY the "
         "numbered passages below and any attached images; if they don't cover the "
         "question, say so plainly. "
         "Write mathematics in Markdown the way editors like Cursor do: "
@@ -177,21 +203,26 @@ def get_explainer_graph():
 
 
 async def run_explainer(
-    document_id: uuid.UUID,
+    document_ids: uuid.UUID | list[uuid.UUID],
     question: str,
     selected_text: str | None,
     *,
+    focused_document_id: uuid.UUID | None = None,
     images: list[tuple[bytes, str]] | None = None,
 ) -> ExplainerState:
     """Entry point the chat route calls. Never raises for a model/retrieval
     failure — returns status="failed" so the caller can persist that state
-    (FR-011/FR-019) instead of crashing the request."""
+    instead of crashing the request."""
+    ids = document_ids if isinstance(document_ids, list) else [document_ids]
     packed: list[ExplainerImage] = [
         {"base64": base64.b64encode(raw).decode("ascii"), "media_type": media_type}
         for raw, media_type in (images or [])
     ]
+    id_strings = [str(item) for item in ids]
     initial_state: ExplainerState = {
-        "document_id": str(document_id),
+        "document_id": id_strings[0] if id_strings else "",
+        "document_ids": id_strings,
+        "focused_document_id": str(focused_document_id) if focused_document_id else None,
         "question": question,
         "selected_text": selected_text,
         "images": packed,

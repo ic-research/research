@@ -4,13 +4,14 @@ import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
 import { Trash2 } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
 
 import { SelectionMenu, menuPositionForRange } from "@/components/viewer/SelectionMenu";
 import {
   HIGHLIGHT_COLORS,
+  highlighterCursorValue,
   type HighlightColorId,
   ViewerToolbar,
 } from "@/components/viewer/ViewerToolbar";
@@ -38,6 +39,7 @@ import {
   supportsCssHighlights,
   type SearchHit,
 } from "@/components/viewer/pdfSearch";
+import { getDocumentHighlights, putDocumentHighlights, type StoredHighlight } from "@/lib/api";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -56,6 +58,7 @@ const MAX_SCALE = 2.5;
 const SCALE_STEP = 0.15;
 const DEFAULT_SCALE = 1;
 const DOCUMENT_LOADING = <p className="text-sm text-muted-foreground">Loading document...</p>;
+const HIGHLIGHT_AUTOSAVE_MS = 750;
 
 type SavedHighlight = {
   id: string;
@@ -64,6 +67,29 @@ type SavedHighlight = {
   color: HighlightColorId;
   thickness: number;
 };
+
+function toSavedHighlight(mark: StoredHighlight): SavedHighlight {
+  const color = HIGHLIGHT_COLORS.some((item) => item.id === mark.color)
+    ? (mark.color as HighlightColorId)
+    : HIGHLIGHT_COLORS[0].id;
+  return {
+    id: mark.id,
+    pageNumber: mark.page_number,
+    boxes: mark.boxes,
+    color,
+    thickness: mark.thickness,
+  };
+}
+
+function toStoredHighlight(item: SavedHighlight): StoredHighlight {
+  return {
+    id: item.id,
+    page_number: item.pageNumber,
+    boxes: item.boxes,
+    color: item.color,
+    thickness: item.thickness,
+  };
+}
 
 function downloadName(fileName: string): string {
   const trimmed = fileName.trim() || "paper";
@@ -88,6 +114,7 @@ function colorCss(id: HighlightColorId): string {
  * readable on first open; zoom then multiplies that fitted width.
  */
 export function PdfViewer({
+  documentId,
   fileUrl,
   fileName = "paper",
   onTextSelected,
@@ -95,6 +122,7 @@ export function PdfViewer({
   onRegionCaptured,
   askEnabled = true,
 }: {
+  documentId?: string;
   fileUrl: string;
   fileName?: string;
   onTextSelected: (text: string) => void;
@@ -111,6 +139,7 @@ export function PdfViewer({
   const [highlightRects, setHighlightRects] = useState<Box[]>([]);
   const [savedHighlights, setSavedHighlights] = useState<SavedHighlight[]>([]);
   const [highlightMode, setHighlightMode] = useState(false);
+  const [highlightMenuOpen, setHighlightMenuOpen] = useState(false);
   const [highlightColor, setHighlightColor] = useState<HighlightColorId>("teal");
   const [highlightThickness, setHighlightThickness] = useState(2);
   const [showHighlights, setShowHighlights] = useState(true);
@@ -141,6 +170,8 @@ export function PdfViewer({
   const documentOptions = useRef(PDF_DOCUMENT_OPTIONS).current;
   const searchGenRef = useRef(0);
   const findRangesRef = useRef<Range[]>([]);
+  const highlightsReadyRef = useRef(false);
+  const skipHighlightSaveRef = useRef(true);
   const onTextLayerReady = useCallback(() => {
     setTextReady((n) => n + 1);
   }, []);
@@ -154,6 +185,10 @@ export function PdfViewer({
   }, []);
   const onDocumentLoadError = useCallback(() => {
     setError("Could not load this document in the viewer.");
+  }, []);
+  const closeHighlight = useCallback(() => {
+    setHighlightMode(false);
+    setHighlightMenuOpen(false);
   }, []);
   captureModeRef.current = captureMode;
   highlightModeRef.current = highlightMode;
@@ -172,9 +207,54 @@ export function PdfViewer({
     setScale(DEFAULT_SCALE);
     setSavedHighlights([]);
     setSelectedHighlightId(null);
+    setHighlightMode(false);
+    setHighlightMenuOpen(false);
     setHits([]);
     setReloadNonce(0);
-  }, [fileUrl]);
+    highlightsReadyRef.current = false;
+    skipHighlightSaveRef.current = true;
+
+    if (!documentId) {
+      highlightsReadyRef.current = true;
+      return;
+    }
+
+    let cancelled = false;
+    getDocumentHighlights(documentId)
+      .then((marks) => {
+        if (cancelled) return;
+        skipHighlightSaveRef.current = marks.length > 0;
+        setSavedHighlights((current) => {
+          if (current.length > 0) {
+            skipHighlightSaveRef.current = false;
+            return current;
+          }
+          skipHighlightSaveRef.current = marks.length > 0;
+          return marks.map(toSavedHighlight);
+        });
+        highlightsReadyRef.current = true;
+      })
+      .catch(() => {
+        if (cancelled) return;
+        skipHighlightSaveRef.current = false;
+        highlightsReadyRef.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fileUrl, documentId]);
+
+  useEffect(() => {
+    if (!documentId || !highlightsReadyRef.current) return;
+    if (skipHighlightSaveRef.current) {
+      skipHighlightSaveRef.current = false;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      void putDocumentHighlights(documentId, savedHighlights.map(toStoredHighlight));
+    }, HIGHLIGHT_AUTOSAVE_MS);
+    return () => window.clearTimeout(timer);
+  }, [documentId, savedHighlights]);
 
   useEffect(() => {
     if (reloadNonce === 0) return;
@@ -310,22 +390,36 @@ export function PdfViewer({
 
     function syncPage() {
       if (!pane || editingPageRef.current) return;
-      const paneTop = pane.getBoundingClientRect().top;
-      const pages = [...pane.querySelectorAll("[data-page-number]")] as HTMLElement[];
+      const paneRect = pane.getBoundingClientRect();
+      const pages = [...pane.querySelectorAll(".react-pdf__Page")] as HTMLElement[];
       let next = 1;
+      let best = 0;
       for (const page of pages) {
-        if (page.getBoundingClientRect().top <= paneTop + 64) {
+        const rect = page.getBoundingClientRect();
+        const visible = Math.max(
+          0,
+          Math.min(rect.bottom, paneRect.bottom) - Math.max(rect.top, paneRect.top),
+        );
+        if (visible > best) {
+          best = visible;
           next = Number(page.dataset.pageNumber) || next;
         }
       }
+      if (best <= 0) return;
       setCurrentPage(next);
       setPageDraft(String(next));
     }
 
     syncPage();
     pane.addEventListener("scroll", syncPage, { passive: true });
-    return () => pane.removeEventListener("scroll", syncPage);
-  }, [numPages, scale, paneWidth]);
+    const observer = new ResizeObserver(syncPage);
+    observer.observe(pane);
+    if (contentRef.current) observer.observe(contentRef.current);
+    return () => {
+      pane.removeEventListener("scroll", syncPage);
+      observer.disconnect();
+    };
+  }, [numPages, scale, paneWidth, textReady]);
 
   useEffect(() => {
     setTextReady(0);
@@ -487,6 +581,7 @@ export function PdfViewer({
     });
     setSelectedHighlightId(null);
     dismissSelection();
+    setHighlightMenuOpen(false);
     return true;
   }
 
@@ -632,6 +727,7 @@ export function PdfViewer({
   return (
     <div
       ref={viewerRef}
+      data-viewer-root
       tabIndex={-1}
       className={`flex h-full min-h-0 min-w-0 flex-col outline-none ${fullscreen ? "bg-card p-3" : ""}`}
     >
@@ -654,6 +750,10 @@ export function PdfViewer({
         onReload={() => {
           setScale(DEFAULT_SCALE);
           setReloadNonce((n) => n + 1);
+          setFindOpen(false);
+          closeHighlight();
+          setCaptureMode(false);
+          setMenu(null);
         }}
         findOpen={findOpen}
         findQuery={findQuery}
@@ -663,7 +763,7 @@ export function PdfViewer({
         findCaseSensitive={findCaseSensitive}
         onToggleFind={() => {
           setFindOpen((open) => !open);
-          setHighlightMode(false);
+          closeHighlight();
           setCaptureMode(false);
           setMenu(null);
         }}
@@ -676,15 +776,27 @@ export function PdfViewer({
         onFindCaseSensitive={() => setFindCaseSensitive((value) => !value)}
         onCloseFind={() => setFindOpen(false)}
         highlightMode={highlightMode}
+        highlightMenuOpen={highlightMenuOpen}
         highlightColor={highlightColor}
         highlightThickness={highlightThickness}
         showHighlights={showHighlights}
         onToggleHighlight={() => {
+          if (highlightMode) {
+            if (!highlightMenuOpen) {
+              setHighlightMenuOpen(true);
+              return;
+            }
+            setHighlightMode(false);
+            setHighlightMenuOpen(false);
+            return;
+          }
           setFindOpen(false);
           setCaptureMode(false);
-          setMenu(null);
-          setHighlightMode((on) => !on);
+          dismissSelection();
+          setHighlightMode(true);
+          setHighlightMenuOpen(true);
         }}
+        onCloseHighlight={closeHighlight}
         onHighlightColor={setHighlightColor}
         onHighlightThickness={setHighlightThickness}
         onShowHighlights={setShowHighlights}
@@ -692,7 +804,7 @@ export function PdfViewer({
         askEnabled={askEnabled}
         onToggleCapture={() => {
           setFindOpen(false);
-          setHighlightMode(false);
+          closeHighlight();
           setMenu(null);
           setCaptureMode((on) => !on);
         }}
@@ -706,9 +818,18 @@ export function PdfViewer({
 
       <div
         ref={pagePaneRef}
-        className={`min-h-0 min-w-0 flex-1 overflow-auto ${captureMode ? "cursor-crosshair" : ""}`}
+        data-page-pane
+        className={`min-h-0 min-w-0 flex-1 overflow-auto ${
+          captureMode ? "cursor-crosshair" : highlightMode ? "pdf-highlighter-mode" : ""
+        }`}
+        style={
+          highlightMode && !captureMode
+            ? ({ "--pdf-highlighter-cursor": highlighterCursorValue(highlightColor) } as CSSProperties)
+            : undefined
+        }
         onMouseDown={(event) => {
           pointerDownRef.current = { x: event.clientX, y: event.clientY };
+          if (highlightModeRef.current) setHighlightMenuOpen(false);
         }}
         onMouseUp={handleMouseUp}
       >
@@ -719,18 +840,24 @@ export function PdfViewer({
           onMouseDown={handleCropMouseDown}
         >
           <div className="pointer-events-none absolute inset-0 z-[1]">
-            {highlightRects.map((rect, index) => (
-              <div
-                key={`${rect.left}-${rect.top}-${index}`}
-                className="pdf-highlight-bar absolute"
-                style={{
-                  top: rect.top,
-                  left: rect.left,
-                  width: rect.width,
-                  height: rect.height,
-                }}
-              />
-            ))}
+            {highlightRects.map((rect, index) => {
+              const marker = highlightMode;
+              const grow = marker ? (highlightThickness - 2) * 0.12 * rect.height : 0;
+              return (
+                <div
+                  key={`${rect.left}-${rect.top}-${index}`}
+                  data-selection-preview={marker ? "marker" : "text"}
+                  className={`absolute ${marker ? "pdf-marker-preview" : "pdf-highlight-bar"}`}
+                  style={{
+                    top: rect.top - grow / 2,
+                    left: rect.left,
+                    width: rect.width,
+                    height: rect.height + grow,
+                    ...(marker ? { backgroundColor: colorCss(highlightColor) } : undefined),
+                  }}
+                />
+              );
+            })}
           </div>
           <div className="pointer-events-none absolute inset-0 z-20">
             {cropBox && cropBox.width > 0 && cropBox.height > 0 && (

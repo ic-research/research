@@ -38,6 +38,8 @@ async def test_retrieve_only_returns_chunks_for_the_requested_document():
     ):
         state = {
             "document_id": doc_a,
+            "document_ids": [doc_a],
+            "focused_document_id": None,
             "question": "What does this paper say?",
             "selected_text": None,
         }

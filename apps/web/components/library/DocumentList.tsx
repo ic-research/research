@@ -52,7 +52,7 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
             });
         }
       } catch {
-        if (!cancelled) setError("Could not load your library. Retrying...");
+        if (!cancelled) setError("Could not load your projects. Retrying...");
       }
     }
 

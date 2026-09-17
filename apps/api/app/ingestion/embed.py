@@ -10,7 +10,11 @@ from app.ingestion.chunk import Chunk
 from app.providers.embeddings import get_embeddings
 
 
-async def embed_and_store_chunks(document_id: uuid.UUID, chunks: list[Chunk]) -> list[uuid.UUID]:
+async def embed_and_store_chunks(
+    document_id: uuid.UUID,
+    chunks: list[Chunk],
+    project_id: uuid.UUID | None = None,
+) -> list[uuid.UUID]:
     """Embeds each chunk and upserts it into Qdrant. Returns the chunk ids used
     (which are also the ChunkRef.id values the caller should persist to Postgres)."""
     if not chunks:
@@ -30,13 +34,12 @@ async def embed_and_store_chunks(document_id: uuid.UUID, chunks: list[Chunk]) ->
             vector=vector,
             payload={
                 "document_id": str(document_id),
+                "project_id": str(project_id) if project_id else None,
                 "chunk_index": chunk.index,
                 "source_locator": chunk.source_locator,
                 # Duplicated from ChunkRef.text so the explainer's retrieve node
-                # (app/agents/explainer/graph.py) can ground an answer from a
-                # single Qdrant query, without a second Postgres round-trip on
-                # the hot chat path. ChunkRef stays the source of truth for
-                # listing/debugging (data-model.md).
+                # can ground an answer from a single Qdrant query, without a
+                # second Postgres round-trip on the hot chat path.
                 "text": chunk.text,
             },
         )

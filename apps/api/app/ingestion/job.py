@@ -39,7 +39,7 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
         try:
             markdown, _page_count = parse_document(file_bytes, filename)
             chunks: list[Chunk] = chunk_markdown(markdown)
-            chunk_ids = await embed_and_store_chunks(document.id, chunks)
+            chunk_ids = await embed_and_store_chunks(document.id, chunks, project_id=document.project_id)
 
             for chunk_id, chunk in zip(chunk_ids, chunks):
                 session.add(

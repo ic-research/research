@@ -16,17 +16,20 @@ class ChatTurnStatus(str, enum.Enum):
 
 
 class ChatTurn(Base):
-    """One question/answer exchange scoped to a single Document (FR-009, FR-010).
+    """One question/answer exchange scoped to a Project (FR-006).
 
     A retry after failure creates a NEW row rather than mutating the failed one,
-    so chat history stays an accurate record (see spec.md's state-machine note).
+    so chat history stays an accurate record.
     """
 
     __tablename__ = "chat_turn"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    document_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("document.id"), nullable=False, index=True
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("project.id"), nullable=False, index=True
+    )
+    focused_document_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("document.id", ondelete="SET NULL"), nullable=True
     )
     selected_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     question: Mapped[str] = mapped_column(Text, nullable=False)

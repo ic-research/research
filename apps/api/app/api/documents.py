@@ -4,24 +4,30 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.lookups import get_document_or_404, rows_for
 from app.config import get_settings
 from app.db.qdrant import delete_document_points
 from app.db.redis import get_arq_pool
 from app.db.session import get_session
 from app.ingestion.arxiv import ArxivError, fetch_arxiv_pdf, parse_arxiv_id
-from app.models.article import Article
 from app.models.chat_turn import ChatTurn
 from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
-from app.models.evaluation_report import EvaluationReport
-from app.models.note import Note
-from app.models.note_proposal import NoteProposal
-from app.models.schemas import DocumentDetail, DocumentRename, DocumentStatus, DocumentSummary
+from app.models.pdf_highlight import PdfHighlight
+from app.models.project import Project
+from app.models.schemas import (
+    DocumentDetail,
+    DocumentRename,
+    DocumentStatus,
+    DocumentSummary,
+    HighlightMark,
+    HighlightsPut,
+    HighlightsRead,
+)
 
 router = APIRouter()
 logger = logging.getLogger("efficio_research.documents")
@@ -32,7 +38,7 @@ _ORIGINALS_DIR = Path("data/documents")
 
 def original_file_path(document_id: uuid.UUID, source_filename: str) -> Path:
     """Deterministic storage path for the originally uploaded bytes, so the
-    viewer (Story 2) can be served the real PDF/Docx without a DB column for it."""
+    viewer can be served the real PDF/Docx without a DB column for it."""
     ext = Path(source_filename).suffix
     return _ORIGINALS_DIR / str(document_id) / f"original{ext}"
 
@@ -42,12 +48,92 @@ async def enqueue_ingestion_job(document_id: uuid.UUID, file_bytes: bytes, filen
     await pool.enqueue_job("run_ingestion", str(document_id), file_bytes, filename)
 
 
-@router.post("", status_code=201, response_model=DocumentSummary)
-async def upload_document(
-    file: UploadFile | None = File(default=None),
-    url: str | None = Form(default=None),
-    session: AsyncSession = Depends(get_session),
-):
+def to_summary(document: Document) -> DocumentSummary:
+    return DocumentSummary(
+        id=document.id,
+        project_id=document.project_id,
+        title=document.title,
+        ingestion_status=document.ingestion_status,
+        last_opened_at=document.last_opened_at,
+    )
+
+
+def to_detail(document: Document) -> DocumentDetail:
+    return DocumentDetail(
+        id=document.id,
+        project_id=document.project_id,
+        title=document.title,
+        ingestion_status=document.ingestion_status,
+        page_count=document.page_count,
+        normalized_content_url=f"/api/documents/{document.id}/file",
+        ingestion_error=document.ingestion_error,
+    )
+
+
+async def store_and_enqueue(
+    session: AsyncSession,
+    file_bytes: bytes,
+    filename: str,
+    title: str,
+    project_id: uuid.UUID,
+) -> DocumentSummary | JSONResponse:
+    settings = get_settings()
+    if not filename.lower().endswith(_SUPPORTED_EXTENSIONS):
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "unsupported_file_type",
+                "message": "Only PDF and Docx files are supported.",
+            },
+        )
+
+    if len(file_bytes) > settings.max_document_size_bytes:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "file_too_large",
+                "message": "Document exceeds the 20MB limit.",
+                "limit": "20MB",
+            },
+        )
+
+    page_count = _estimate_page_count(file_bytes, filename)
+    if page_count > settings.max_document_pages:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "too_many_pages",
+                "message": "Document exceeds the 100-page limit.",
+                "limit": settings.max_document_pages,
+            },
+        )
+
+    document = Document(
+        project_id=project_id,
+        title=title,
+        source_filename=filename,
+        file_size_bytes=len(file_bytes),
+        page_count=page_count,
+        ingestion_status=IngestionStatus.PROCESSING,
+    )
+    session.add(document)
+    await session.commit()
+    await session.refresh(document)
+
+    file_path = original_file_path(document.id, filename)
+    file_path.parent.mkdir(parents=True, exist_ok=True)
+    file_path.write_bytes(file_bytes)
+
+    await enqueue_ingestion_job(document.id, file_bytes, filename)
+    return to_summary(document)
+
+
+async def ingest_upload(
+    session: AsyncSession,
+    project: Project,
+    file: UploadFile | None,
+    url: str | None,
+) -> DocumentSummary | JSONResponse:
     has_file = file is not None and bool(file.filename)
     has_url = bool((url or "").strip())
     if has_file and has_url:
@@ -86,75 +172,13 @@ async def upload_document(
                 content["limit"] = "20MB"
             return JSONResponse(status_code=status_code, content=content)
         filename = f"{arxiv_id.replace('/', '_')}.pdf"
-        return await _store_and_enqueue(session, file_bytes, filename, title)
+        return await store_and_enqueue(session, file_bytes, filename, title, project.id)
 
     assert file is not None
     filename = file.filename or "upload"
     file_bytes = await file.read()
     title = filename.rsplit(".", 1)[0]
-    return await _store_and_enqueue(session, file_bytes, filename, title)
-
-
-async def _store_and_enqueue(
-    session: AsyncSession,
-    file_bytes: bytes,
-    filename: str,
-    title: str,
-) -> DocumentSummary | JSONResponse:
-    settings = get_settings()
-    if not filename.lower().endswith(_SUPPORTED_EXTENSIONS):
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": "unsupported_file_type",
-                "message": "Only PDF and Docx files are supported.",
-            },
-        )
-
-    if len(file_bytes) > settings.max_document_size_bytes:
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": "file_too_large",
-                "message": "Document exceeds the 20MB limit.",
-                "limit": "20MB",
-            },
-        )
-
-    page_count = _estimate_page_count(file_bytes, filename)
-    if page_count > settings.max_document_pages:
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": "too_many_pages",
-                "message": "Document exceeds the 100-page limit.",
-                "limit": settings.max_document_pages,
-            },
-        )
-
-    document = Document(
-        title=title,
-        source_filename=filename,
-        file_size_bytes=len(file_bytes),
-        page_count=page_count,
-        ingestion_status=IngestionStatus.PROCESSING,
-    )
-    session.add(document)
-    await session.commit()
-    await session.refresh(document)
-
-    file_path = original_file_path(document.id, filename)
-    file_path.parent.mkdir(parents=True, exist_ok=True)
-    file_path.write_bytes(file_bytes)
-
-    await enqueue_ingestion_job(document.id, file_bytes, filename)
-
-    return DocumentSummary(
-        id=document.id,
-        title=document.title,
-        ingestion_status=document.ingestion_status,
-        last_opened_at=document.last_opened_at,
-    )
+    return await store_and_enqueue(session, file_bytes, filename, title, project.id)
 
 
 def _estimate_page_count(file_bytes: bytes, filename: str) -> int:
@@ -170,23 +194,7 @@ def _estimate_page_count(file_bytes: bytes, filename: str) -> int:
             return count
         except Exception:  # noqa: BLE001 - let the ingestion job report the real parse error
             return 0
-    # Docx has no fixed pagination; the ingestion job estimates it after parsing.
     return 0
-
-
-@router.get("", response_model=list[DocumentSummary])
-async def list_documents(session: AsyncSession = Depends(get_session)):
-    result = await session.execute(select(Document).order_by(Document.created_at.desc()))
-    documents = result.scalars().all()
-    return [
-        DocumentSummary(
-            id=d.id,
-            title=d.title,
-            ingestion_status=d.ingestion_status,
-            last_opened_at=d.last_opened_at,
-        )
-        for d in documents
-    ]
 
 
 @router.get("/{document_id}")
@@ -195,7 +203,7 @@ async def get_document_detail(document_id: uuid.UUID, session: AsyncSession = De
     document.last_opened_at = datetime.now(timezone.utc)
     await session.commit()
     await session.refresh(document)
-    return _to_detail(document)
+    return to_detail(document)
 
 
 @router.get("/{document_id}/file")
@@ -222,24 +230,45 @@ async def get_document_status(document_id: uuid.UUID, session: AsyncSession = De
     )
 
 
-def _to_summary(document: Document) -> DocumentSummary:
-    return DocumentSummary(
-        id=document.id,
-        title=document.title,
-        ingestion_status=document.ingestion_status,
-        last_opened_at=document.last_opened_at,
+def _to_highlight_mark(row: PdfHighlight) -> HighlightMark:
+    return HighlightMark(
+        id=row.id,
+        page_number=row.page_number,
+        boxes=row.boxes,
+        color=row.color,
+        thickness=row.thickness,
     )
 
 
-def _to_detail(document: Document) -> DocumentDetail:
-    return DocumentDetail(
-        id=document.id,
-        title=document.title,
-        ingestion_status=document.ingestion_status,
-        page_count=document.page_count,
-        normalized_content_url=f"/api/documents/{document.id}/file",
-        ingestion_error=document.ingestion_error,
-    )
+@router.get("/{document_id}/highlights", response_model=HighlightsRead)
+async def get_highlights(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    await get_document_or_404(session, document_id)
+    rows = await rows_for(session, PdfHighlight, "document_id", document_id)
+    return HighlightsRead(highlights=[_to_highlight_mark(row) for row in rows])
+
+
+@router.put("/{document_id}/highlights", response_model=HighlightsRead)
+async def put_highlights(
+    document_id: uuid.UUID,
+    body: HighlightsPut,
+    session: AsyncSession = Depends(get_session),
+):
+    await get_document_or_404(session, document_id)
+    for row in await rows_for(session, PdfHighlight, "document_id", document_id):
+        await session.delete(row)
+    for mark in body.highlights:
+        session.add(
+            PdfHighlight(
+                id=mark.id,
+                document_id=document_id,
+                page_number=mark.page_number,
+                boxes=[box.model_dump() for box in mark.boxes],
+                color=mark.color,
+                thickness=mark.thickness,
+            )
+        )
+    await session.commit()
+    return HighlightsRead(highlights=body.highlights)
 
 
 @router.patch("/{document_id}", response_model=DocumentSummary)
@@ -263,66 +292,42 @@ async def rename_document(
     document.title = title
     await session.commit()
     await session.refresh(document)
-    return _to_summary(document)
+    return to_summary(document)
 
 
 @router.delete("/{document_id}", status_code=204)
 async def delete_document(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     document = await get_document_or_404(session, document_id)
-    await _delete_document_tree(session, document)
+    await delete_document_tree(session, document)
     await session.commit()
     logger.info("Deleted document %s", document_id)
     return Response(status_code=204)
 
 
-async def _rows_for_document(session: AsyncSession, model, document_id: uuid.UUID):
-    items = (await session.execute(select(model))).scalars().all()
-    return [item for item in items if getattr(item, "document_id", None) == document_id]
-
-
-def _purge_document_files(document: Document, chat_turns: list[ChatTurn]) -> None:
+def _purge_document_files(document: Document) -> None:
     folder = Path("data/documents") / str(document.id)
     shutil.rmtree(folder, ignore_errors=True)
     if document.normalized_markdown_path:
         Path(document.normalized_markdown_path).unlink(missing_ok=True)
     (Path("data/documents") / f"{document.id}.md").unlink(missing_ok=True)
-    for turn in chat_turns:
-        for image in turn.images or []:
-            if isinstance(image, dict) and image.get("path"):
-                Path(image["path"]).unlink(missing_ok=True)
 
 
-async def _delete_document_tree(session: AsyncSession, document: Document) -> None:
-    """Drop vectors, files, and every row scoped to this paper."""
+async def delete_document_tree(session: AsyncSession, document: Document) -> None:
+    """Drop vectors, files, highlights, and chunks for this paper.
+
+    Notes, chat, and the article stay with the project (FR-014). Chat turns that
+    pointed at this paper keep their text; focused_document_id is cleared.
+    """
     delete_document_points(document.id)
 
-    notes = await _rows_for_document(session, Note, document.id)
-    for note in notes:
-        proposal = await session.get(NoteProposal, note.id)
-        if proposal is not None:
-            await session.delete(proposal)
-        await session.delete(note)
+    for mark in await rows_for(session, PdfHighlight, "document_id", document.id):
+        await session.delete(mark)
 
-    articles = await _rows_for_document(session, Article, document.id)
-    for article in articles:
-        report = await session.get(EvaluationReport, article.id)
-        if report is not None:
-            await session.delete(report)
-        await session.delete(article)
+    for turn in await rows_for(session, ChatTurn, "focused_document_id", document.id):
+        turn.focused_document_id = None
 
-    chat_turns = await _rows_for_document(session, ChatTurn, document.id)
-    _purge_document_files(document, chat_turns)
-    for turn in chat_turns:
-        await session.delete(turn)
-
-    for chunk in await _rows_for_document(session, ChunkRef, document.id):
+    for chunk in await rows_for(session, ChunkRef, "document_id", document.id):
         await session.delete(chunk)
 
+    _purge_document_files(document)
     await session.delete(document)
-
-
-async def get_document_or_404(session: AsyncSession, document_id: uuid.UUID) -> Document:
-    document = await session.get(Document, document_id)
-    if document is None:
-        raise HTTPException(status_code=404, detail="Document not found")
-    return document

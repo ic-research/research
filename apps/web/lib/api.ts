@@ -4,6 +4,7 @@ export type IngestionStatus = "processing" | "ready" | "failed";
 
 export interface DocumentSummary {
   id: string;
+  project_id: string;
   title: string;
   ingestion_status: IngestionStatus;
   last_opened_at: string | null;
@@ -11,6 +12,7 @@ export interface DocumentSummary {
 
 export interface DocumentDetail {
   id: string;
+  project_id: string;
   title: string;
   ingestion_status: IngestionStatus;
   page_count: number;
@@ -40,12 +42,81 @@ export class UploadError extends Error {
   }
 }
 
-export async function uploadDocument(input: { file: File } | { url: string }): Promise<DocumentSummary> {
+export interface ProjectSummary {
+  id: string;
+  title: string;
+  created_at: string;
+  last_opened_at: string | null;
+}
+
+export interface ProjectDetail {
+  id: string;
+  title: string;
+  created_at: string;
+  last_opened_at: string | null;
+  documents: DocumentSummary[];
+}
+
+export async function createProject(title = "Untitled project"): Promise<ProjectSummary> {
+  const response = await fetch(`${API_BASE_URL}/api/projects`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) throw new Error("Could not create a project.");
+  return response.json();
+}
+
+export async function listProjects(): Promise<ProjectSummary[]> {
+  const response = await fetch(`${API_BASE_URL}/api/projects`);
+  if (!response.ok) throw new Error("Failed to load your projects.");
+  return response.json();
+}
+
+export async function getProject(id: string): Promise<ProjectDetail> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${id}`);
+  if (!response.ok) throw new Error("Failed to load this project.");
+  return response.json();
+}
+
+export async function renameProject(id: string, title: string): Promise<ProjectSummary> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? "Could not rename this project.");
+  }
+  return response.json();
+}
+
+export async function deleteProject(id: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${id}`, { method: "DELETE" });
+  if (!response.ok && response.status !== 204) {
+    throw new Error("Could not delete this project.");
+  }
+}
+
+export async function uploadDocument(
+  input: { file: File } | { url: string },
+  projectId?: string,
+): Promise<{ project: ProjectSummary; document: DocumentSummary }> {
+  let project: ProjectSummary;
+  if (projectId) {
+    project = { id: projectId, title: "", created_at: "", last_opened_at: null };
+  } else {
+    const guessed =
+      "file" in input ? input.file.name.replace(/\.[^.]+$/, "") : "Untitled project";
+    project = await createProject(guessed || "Untitled project");
+  }
+
   const formData = new FormData();
   if ("file" in input) formData.append("file", input.file);
   else formData.append("url", input.url);
 
-  const response = await fetch(`${API_BASE_URL}/api/documents`, {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/documents`, {
     method: "POST",
     body: formData,
   });
@@ -57,13 +128,27 @@ export async function uploadDocument(input: { file: File } | { url: string }): P
     );
   }
 
-  return response.json();
+  const document = (await response.json()) as DocumentSummary;
+  if (!projectId && document.title && project.title === "Untitled project") {
+    try {
+      project = await renameProject(project.id, document.title);
+    } catch {
+      /* keep the untitled name if rename fails */
+    }
+  }
+  return { project, document };
 }
 
 export async function listDocuments(): Promise<DocumentSummary[]> {
-  const response = await fetch(`${API_BASE_URL}/api/documents`);
-  if (!response.ok) throw new Error("Failed to load the document library.");
-  return response.json();
+  const projects = await listProjects();
+  const nested = await Promise.all(
+    projects.map(async (project) => {
+      const response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/documents`);
+      if (!response.ok) return [];
+      return response.json() as Promise<DocumentSummary[]>;
+    }),
+  );
+  return nested.flat();
 }
 
 export async function renameDocument(id: string, title: string): Promise<DocumentSummary> {
@@ -86,10 +171,11 @@ export async function deleteDocument(id: string): Promise<void> {
   }
 }
 
-export interface DeskDocument {
+export interface DeskProject {
   id: string;
   title: string;
-  ingestion_status: IngestionStatus;
+  paper_count: number;
+  ready_count: number;
   last_opened_at: string | null;
   created_at: string;
   has_notes: boolean;
@@ -97,11 +183,12 @@ export interface DeskDocument {
 }
 
 export interface DeskRead {
+  projects: number;
   papers: number;
   ready: number;
   notes_started: number;
   articles_drafted: number;
-  documents: DeskDocument[];
+  items: DeskProject[];
 }
 
 export async function getDesk(): Promise<DeskRead> {
@@ -126,6 +213,40 @@ export function getDocumentFileUrl(id: string): string {
   return `${API_BASE_URL}/api/documents/${id}/file`;
 }
 
+export interface StoredHighlightBox {
+  top: number;
+  left: number;
+  width: number;
+  height: number;
+}
+
+export interface StoredHighlight {
+  id: string;
+  page_number: number;
+  boxes: StoredHighlightBox[];
+  color: string;
+  thickness: number;
+}
+
+export async function getDocumentHighlights(documentId: string): Promise<StoredHighlight[]> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/highlights`);
+  if (!response.ok) return [];
+  const body = (await response.json()) as { highlights?: StoredHighlight[] };
+  return body.highlights ?? [];
+}
+
+export async function putDocumentHighlights(
+  documentId: string,
+  highlights: StoredHighlight[],
+): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/highlights`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ highlights }),
+  });
+  if (!response.ok) throw new Error("Could not save highlights.");
+}
+
 export type ChatTurnStatus = "pending" | "complete" | "failed";
 
 export interface ChatTurnRead {
@@ -139,8 +260,8 @@ export interface ChatTurnRead {
   image_urls: string[];
 }
 
-export async function getChatHistory(documentId: string): Promise<ChatTurnRead[]> {
-  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/chat`);
+export async function getChatHistory(projectId: string): Promise<ChatTurnRead[]> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/chat`);
   if (!response.ok) throw new Error("Failed to load chat history.");
   return response.json();
 }
@@ -151,20 +272,21 @@ interface ChatStreamHandlers {
 }
 
 /**
- * Consumes the POST /api/documents/{id}/chat SSE stream (contracts/api.md).
+ * Consumes the POST /api/projects/{id}/chat SSE stream.
  * EventSource can't send a POST body, so this parses `event:`/`data:` frames
  * off a streamed fetch response by hand.
  */
 export async function streamChat(
-  documentId: string,
+  projectId: string,
   body: {
     question: string;
     selected_text: string | null;
+    focused_document_id?: string | null;
     images?: { image_base64: string; image_media_type: string }[];
   },
   handlers: ChatStreamHandlers,
 ): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/chat`, {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/chat`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -230,8 +352,8 @@ export interface NoteRead {
   pending_proposal: NoteProposalRead | null;
 }
 
-export async function getNote(documentId: string): Promise<NoteRead> {
-  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/note`);
+export async function getNote(projectId: string): Promise<NoteRead> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/note`);
   if (!response.ok) throw new Error("Failed to load your notes.");
   return response.json();
 }
@@ -279,11 +401,6 @@ export async function discardProposal(noteId: string): Promise<void> {
   await fetch(`${API_BASE_URL}/api/notes/${noteId}/proposal/discard`, { method: "POST" });
 }
 
-export interface ArticleSection {
-  heading: string;
-  content: string;
-}
-
 export interface EvaluationRead {
   coverage_gaps: string[];
   unsupported_claims: string[];
@@ -294,9 +411,10 @@ export interface EvaluationRead {
 export interface ArticleRead {
   id: string;
   title: string;
-  sections: ArticleSection[];
+  content: string;
   updated_at: string;
   evaluation: EvaluationRead | null;
+  pending_proposal: NoteProposalRead | null;
 }
 
 export class ArticleActionError extends Error {}
@@ -306,15 +424,27 @@ async function parseArticleError(response: Response, fallback: string): Promise<
   throw new ArticleActionError(body?.message ?? fallback);
 }
 
-export async function getArticle(documentId: string): Promise<ArticleRead | null> {
-  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/article`);
-  if (response.status === 404) return null;
+export async function getArticle(projectId: string): Promise<ArticleRead> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/article`);
   if (!response.ok) throw new Error("Failed to load the article.");
   return response.json();
 }
 
-export async function generateArticle(documentId: string): Promise<ArticleRead> {
-  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/article`, { method: "POST" });
+export async function patchArticle(
+  articleId: string,
+  body: { title?: string; content?: string },
+): Promise<ArticleRead> {
+  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error("save_failed");
+  return response.json();
+}
+
+export async function generateArticle(projectId: string): Promise<ArticleRead> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/article`, { method: "POST" });
   if (!response.ok) await parseArticleError(response, "Article generation failed.");
   return response.json();
 }
@@ -325,18 +455,29 @@ export async function evaluateArticle(articleId: string): Promise<EvaluationRead
   return response.json();
 }
 
-export async function reviseSection(
+export async function extendArticle(
   articleId: string,
-  index: number,
-  instruction: string | null,
-): Promise<ArticleRead> {
-  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}/sections/${index}/revise`, {
+  body: { selected_passage: string; selection_start: number; selection_end: number },
+): Promise<NoteProposalRead> {
+  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}/extend`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ instruction }),
+    body: JSON.stringify(body),
   });
-  if (!response.ok) await parseArticleError(response, "Section revision failed.");
+  if (!response.ok) await parseArticleError(response, "The extender failed to respond.");
   return response.json();
+}
+
+export async function acceptArticleProposal(articleId: string): Promise<ArticleRead> {
+  const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}/proposal/accept`, {
+    method: "POST",
+  });
+  if (!response.ok) await parseArticleError(response, "Could not accept the suggestion.");
+  return response.json();
+}
+
+export async function discardArticleProposal(articleId: string): Promise<void> {
+  await fetch(`${API_BASE_URL}/api/articles/${articleId}/proposal/discard`, { method: "POST" });
 }
 
 export type ConfigSource = "user" | "env" | null;

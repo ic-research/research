@@ -9,18 +9,18 @@ from app.models.base import Base
 
 
 class Note(Base):
-    """The researcher's free-form notes for one document (FR-001-FR-005).
+    """The researcher's free-form notes for one project (FR-005).
 
     `content` is written only by PATCH .../{note_id} (the researcher's own
     edits) or POST .../proposal/accept — never by the extend endpoint
-    (constitution Principle II). See specs/003-notes-editor/data-model.md.
+    (constitution Principle II).
     """
 
     __tablename__ = "note"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    document_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("document.id"), nullable=False, unique=True
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("project.id"), nullable=False, unique=True
     )
     content: Mapped[str] = mapped_column(Text, nullable=False, default="")
     updated_at: Mapped[datetime] = mapped_column(

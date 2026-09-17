@@ -2,40 +2,60 @@ import uuid
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.article_evaluator.graph import run_article_evaluator
-from app.agents.article_writer.graph import run_article_writer, run_revise_section
-from app.api.documents import get_document_or_404
+from app.agents.article_writer.graph import run_article_writer
+from app.agents.note_extender.graph import run_note_extender
+from app.api.lookups import first_for, get_project_or_404
+from app.api.notes import get_or_create_note
+from app.articles.markdown import (
+    content_to_sections,
+    html_to_plain_text,
+    insert_after_passage,
+    looks_like_html,
+    sections_to_content,
+)
 from app.db.session import get_session
 from app.models.article import Article
+from app.models.article_proposal import ArticleProposal
 from app.models.evaluation_report import EvaluationReport
-from app.models.note import Note
 from app.models.schemas import (
+    ArticlePatch,
     ArticleRead,
+    EmptySelectionError,
     EvaluationRead,
+    ExtendFailedError,
+    ExtendRequest,
     GenerationFailedError,
     NoNotesError,
-    ReviseSectionRequest,
-    SectionNotFoundError,
+    NoteProposalRead,
 )
 from app.providers.runtime import refresh_provider_runtime
 
 router = APIRouter()
 
 
-async def _get_note_content(session: AsyncSession, document_id: uuid.UUID) -> str:
-    result = await session.execute(select(Note).where(Note.document_id == document_id))
-    note = result.scalars().first()
-    return note.content if note else ""
+async def _get_note_content(session: AsyncSession, project_id: uuid.UUID) -> str:
+    note = await get_or_create_note(session, project_id)
+    return note.content
 
 
 async def _get_article_or_404(session: AsyncSession, article_id: uuid.UUID) -> Article:
     article = await session.get(Article, article_id)
     if article is None:
         raise HTTPException(status_code=404, detail="Article not found")
+    return article
+
+
+async def get_or_create_article(session: AsyncSession, project_id: uuid.UUID) -> Article:
+    article = await first_for(session, Article, "project_id", project_id)
+    if article is None:
+        article = Article(project_id=project_id, title="", content="")
+        session.add(article)
+        await session.commit()
+        await session.refresh(article)
     return article
 
 
@@ -49,19 +69,49 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
             overall_assessment=report.overall_assessment,
             stale=report.evaluated_article_version != article.updated_at,
         )
+    proposal = await session.get(ArticleProposal, article.id)
     return ArticleRead(
         id=article.id,
         title=article.title,
-        sections=article.sections,
+        content=article.content,
         updated_at=article.updated_at,
         evaluation=evaluation,
+        pending_proposal=(
+            NoteProposalRead(selected_passage=proposal.selected_passage, suggestion=proposal.suggestion)
+            if proposal
+            else None
+        ),
     )
 
 
-@router.post("/documents/{document_id}/article", status_code=201, response_model=ArticleRead)
-async def generate_article(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
-    await get_document_or_404(session, document_id)
-    notes_content = await _get_note_content(session, document_id)
+@router.get("/projects/{project_id}/article", response_model=ArticleRead)
+async def get_article(project_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    await get_project_or_404(session, project_id)
+    article = await get_or_create_article(session, project_id)
+    return await _to_article_read(session, article)
+
+
+@router.patch("/articles/{article_id}", response_model=ArticleRead)
+async def patch_article(
+    article_id: uuid.UUID,
+    body: ArticlePatch,
+    session: AsyncSession = Depends(get_session),
+):
+    article = await _get_article_or_404(session, article_id)
+    if body.title is not None:
+        article.title = body.title
+    if body.content is not None:
+        article.content = body.content
+    article.updated_at = datetime.now(timezone.utc)
+    await session.commit()
+    await session.refresh(article)
+    return await _to_article_read(session, article)
+
+
+@router.post("/projects/{project_id}/article", status_code=201, response_model=ArticleRead)
+async def generate_article(project_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    await get_project_or_404(session, project_id)
+    notes_content = await _get_note_content(session, project_id)
 
     if not notes_content.strip():
         return JSONResponse(status_code=409, content=NoNotesError().model_dump())
@@ -76,42 +126,32 @@ async def generate_article(document_id: uuid.UUID, session: AsyncSession = Depen
             ).model_dump(),
         )
 
-    query = await session.execute(select(Article).where(Article.document_id == document_id))
-    article = query.scalars().first()
+    article = await first_for(session, Article, "project_id", project_id)
+    content = sections_to_content(result["sections"])
     if article is not None:
         article.title = result["title"]
-        article.sections = result["sections"]
-        # Set explicitly rather than relying on the column's onupdate=func.now()
-        # default: that only fires against a real DB flush, and the staleness
-        # comparison in _to_article_read needs this to be authoritative and
-        # testable without one (constitution Principle VI).
+        article.content = content
         article.updated_at = datetime.now(timezone.utc)
     else:
-        article = Article(document_id=document_id, title=result["title"], sections=result["sections"])
+        article = Article(project_id=project_id, title=result["title"], content=content)
         session.add(article)
+    proposal = await session.get(ArticleProposal, article.id) if article.id else None
+    if proposal is not None:
+        await session.delete(proposal)
     await session.commit()
     await session.refresh(article)
 
     return await _to_article_read(session, article)
 
 
-@router.get("/documents/{document_id}/article", response_model=ArticleRead)
-async def get_article(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
-    await get_document_or_404(session, document_id)
-    query = await session.execute(select(Article).where(Article.document_id == document_id))
-    article = query.scalars().first()
-    if article is None:
-        raise HTTPException(status_code=404, detail="No article generated yet")
-    return await _to_article_read(session, article)
-
-
 @router.post("/articles/{article_id}/evaluate", response_model=EvaluationRead)
 async def evaluate_article(article_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     article = await _get_article_or_404(session, article_id)
-    notes_content = await _get_note_content(session, article.document_id)
+    notes_content = await _get_note_content(session, article.project_id)
 
+    sections = content_to_sections(article.content)
     await refresh_provider_runtime(session)
-    result = await run_article_evaluator(notes_content, article.title, article.sections)
+    result = await run_article_evaluator(notes_content, article.title, sections)
     if result["status"] != "complete":
         return JSONResponse(
             status_code=502,
@@ -145,43 +185,83 @@ async def evaluate_article(article_id: uuid.UUID, session: AsyncSession = Depend
     )
 
 
-@router.post("/articles/{article_id}/sections/{index}/revise", response_model=ArticleRead)
-async def revise_section(
+@router.post("/articles/{article_id}/extend", status_code=201, response_model=NoteProposalRead)
+async def extend_article(
     article_id: uuid.UUID,
-    index: int,
-    body: ReviseSectionRequest,
+    body: ExtendRequest,
     session: AsyncSession = Depends(get_session),
 ):
     article = await _get_article_or_404(session, article_id)
 
-    if index < 0 or index >= len(article.sections):
-        return JSONResponse(
-            status_code=404,
-            content=SectionNotFoundError(
-                message=f"This article has no section at index {index}."
-            ).model_dump(),
-        )
+    if not body.selected_passage.strip():
+        return JSONResponse(status_code=422, content=EmptySelectionError().model_dump())
 
-    notes_content = await _get_note_content(session, article.document_id)
     await refresh_provider_runtime(session)
-    result = await run_revise_section(
-        notes_content, article.title, article.sections, index, body.instruction
+    surrounding = html_to_plain_text(article.content) if looks_like_html(article.content) else article.content
+    result = await run_note_extender(
+        note_id=article.id,
+        selected_passage=html_to_plain_text(body.selected_passage)
+        if looks_like_html(body.selected_passage)
+        else body.selected_passage,
+        surrounding_context=surrounding,
     )
+
     if result["status"] != "complete":
         return JSONResponse(
             status_code=502,
-            content=GenerationFailedError(
-                error="revision_failed", message=result.get("error") or "Section revision failed."
+            content=ExtendFailedError(
+                message=result.get("error") or "The extender failed to respond."
             ).model_dump(),
         )
 
-    # Only the targeted index is overwritten — every other section is
-    # untouched by construction (FR-013).
-    sections = list(article.sections)
-    sections[index] = result["section"]
-    article.sections = sections
-    article.updated_at = datetime.now(timezone.utc)  # see the generate handler's comment above
+    existing = await session.get(ArticleProposal, article.id)
+    if existing is not None:
+        existing.selected_passage = body.selected_passage
+        existing.selection_start = body.selection_start
+        existing.selection_end = body.selection_end
+        existing.suggestion = result["suggestion"]
+    else:
+        session.add(
+            ArticleProposal(
+                article_id=article.id,
+                selected_passage=body.selected_passage,
+                selection_start=body.selection_start,
+                selection_end=body.selection_end,
+                suggestion=result["suggestion"],
+            )
+        )
+    await session.commit()
+    return NoteProposalRead(selected_passage=body.selected_passage, suggestion=result["suggestion"])
+
+
+@router.post("/articles/{article_id}/proposal/accept", response_model=ArticleRead)
+async def accept_article_proposal(article_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    article = await _get_article_or_404(session, article_id)
+    proposal = await session.get(ArticleProposal, article_id)
+    if proposal is None:
+        raise HTTPException(status_code=404, detail="No pending proposal")
+
+    inserted = insert_after_passage(article.content, proposal.selected_passage, proposal.suggestion)
+    if inserted is None:
+        await session.delete(proposal)
+        await session.commit()
+        raise HTTPException(
+            status_code=409,
+            detail="The article changed since this suggestion was made. Please reselect and try again.",
+        )
+
+    article.content = inserted
+    article.updated_at = datetime.now(timezone.utc)
+    await session.delete(proposal)
     await session.commit()
     await session.refresh(article)
-
     return await _to_article_read(session, article)
+
+
+@router.post("/articles/{article_id}/proposal/discard", status_code=204)
+async def discard_article_proposal(article_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    proposal = await session.get(ArticleProposal, article_id)
+    if proposal is not None:
+        await session.delete(proposal)
+        await session.commit()
+    return Response(status_code=204)

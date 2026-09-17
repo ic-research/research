@@ -7,10 +7,32 @@ from app.models.chat_turn import ChatTurnStatus
 from app.models.document import IngestionStatus
 
 
-class DocumentSummary(BaseModel):
-    """GET /api/documents list item and the POST /api/documents response body."""
+class ProjectCreate(BaseModel):
+    """POST /api/projects request body."""
+
+    title: str = "Untitled project"
+
+
+class ProjectRename(BaseModel):
+    """PATCH /api/projects/{id} request body."""
+
+    title: str
+
+
+class ProjectSummary(BaseModel):
+    """GET /api/projects list item and POST /api/projects response body."""
 
     id: uuid.UUID
+    title: str
+    created_at: datetime
+    last_opened_at: datetime | None = None
+
+
+class DocumentSummary(BaseModel):
+    """GET /api/documents list item and the POST .../documents response body."""
+
+    id: uuid.UUID
+    project_id: uuid.UUID
     title: str
     ingestion_status: IngestionStatus
     last_opened_at: datetime | None = None
@@ -21,11 +43,22 @@ class DocumentDetail(BaseModel):
     including while ingestion is still running (the original file is already on disk)."""
 
     id: uuid.UUID
+    project_id: uuid.UUID
     title: str
     ingestion_status: IngestionStatus
     page_count: int
     normalized_content_url: str | None = None
     ingestion_error: str | None = None
+
+
+class ProjectDetail(BaseModel):
+    """GET /api/projects/{id} response body."""
+
+    id: uuid.UUID
+    title: str
+    created_at: datetime
+    last_opened_at: datetime | None = None
+    documents: list[DocumentSummary]
 
 
 class DocumentStatus(BaseModel):
@@ -64,10 +97,11 @@ class ChatImagePayload(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """POST /api/documents/{id}/chat request body. Text, images, or both."""
+    """POST /api/projects/{id}/chat request body. Text, images, or both."""
 
     question: str = ""
     selected_text: str | None = None
+    focused_document_id: uuid.UUID | None = None
     images: list[ChatImagePayload] = []
     image_base64: str | None = None
     image_media_type: str | None = None
@@ -85,7 +119,7 @@ class ChatRequest(BaseModel):
 
 
 class ChatTurnRead(BaseModel):
-    """One row of GET /api/documents/{id}/chat history."""
+    """One row of GET /api/projects/{id}/chat history."""
 
     id: uuid.UUID
     question: str
@@ -105,7 +139,7 @@ class NoteProposalRead(BaseModel):
 
 
 class NoteRead(BaseModel):
-    """GET /api/documents/{id}/note response body."""
+    """GET /api/projects/{id}/note response body."""
 
     note_id: uuid.UUID
     content: str
@@ -141,12 +175,11 @@ class ExtendFailedError(BaseModel):
     message: str
 
 
-class ArticleSection(BaseModel):
-    """One entry of Article.sections — order is the array position, which also
-    serves as the section's id for revision purposes (data-model.md)."""
+class ArticlePatch(BaseModel):
+    """PATCH /api/articles/{id} — freeform editor autosave."""
 
-    heading: str
-    content: str
+    title: str | None = None
+    content: str | None = None
 
 
 class EvaluationRead(BaseModel):
@@ -159,19 +192,14 @@ class EvaluationRead(BaseModel):
 
 
 class ArticleRead(BaseModel):
-    """Response body for generate/get/revise-section article endpoints."""
+    """Response body for generate/get/patch/extend article endpoints."""
 
     id: uuid.UUID
     title: str
-    sections: list[ArticleSection]
+    content: str
     updated_at: datetime
     evaluation: EvaluationRead | None = None
-
-
-class ReviseSectionRequest(BaseModel):
-    """POST /api/articles/{id}/sections/{index}/revise request body."""
-
-    instruction: str | None = None
+    pending_proposal: NoteProposalRead | None = None
 
 
 class NoNotesError(BaseModel):
@@ -195,12 +223,13 @@ class SectionNotFoundError(BaseModel):
     message: str
 
 
-class DeskDocument(BaseModel):
-    """One paper on GET /api/desk — flags avoid N+1 note/article fetches."""
+class DeskProject(BaseModel):
+    """One project on GET /api/desk — flags avoid N+1 note/article fetches."""
 
     id: uuid.UUID
     title: str
-    ingestion_status: IngestionStatus
+    paper_count: int
+    ready_count: int
     last_opened_at: datetime | None = None
     created_at: datetime
     has_notes: bool
@@ -208,13 +237,14 @@ class DeskDocument(BaseModel):
 
 
 class DeskRead(BaseModel):
-    """GET /api/desk — home-page counts plus the library with note/article flags."""
+    """GET /api/desk — home-page counts plus the project library."""
 
+    projects: int
     papers: int
     ready: int
     notes_started: int
     articles_drafted: int
-    documents: list[DeskDocument]
+    items: list[DeskProject]
 
 
 class CatalogModel(BaseModel):
@@ -290,3 +320,34 @@ class ProviderSettingsUpdate(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+
+
+class HighlightBox(BaseModel):
+    """One highlighter bar, as fractions of the page (0–1)."""
+
+    top: float
+    left: float
+    width: float
+    height: float
+
+
+class HighlightMark(BaseModel):
+    """One saved highlighter mark on a document page."""
+
+    id: uuid.UUID
+    page_number: int
+    boxes: list[HighlightBox]
+    color: str
+    thickness: int
+
+
+class HighlightsRead(BaseModel):
+    """GET /api/documents/{id}/highlights response body."""
+
+    highlights: list[HighlightMark]
+
+
+class HighlightsPut(BaseModel):
+    """PUT /api/documents/{id}/highlights request body — replaces the document's marks."""
+
+    highlights: list[HighlightMark]

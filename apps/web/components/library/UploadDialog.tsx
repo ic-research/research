@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { Modal } from "@/components/ui/Modal";
-import { DocumentSummary, UploadError, uploadDocument } from "@/lib/api";
+import { ProjectSummary, DocumentSummary, UploadError, uploadDocument } from "@/lib/api";
 
 function isPdfFile(file: File) {
   return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
@@ -19,9 +19,11 @@ function formatSize(bytes: number) {
 export function UploadDialog({
   onClose,
   onUploaded,
+  projectId,
 }: {
   onClose: () => void;
-  onUploaded: (document: DocumentSummary) => void;
+  onUploaded: (result: { project: ProjectSummary; document: DocumentSummary }) => void;
+  projectId?: string;
 }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -66,10 +68,10 @@ export function UploadDialog({
     setBusy(true);
     setError(null);
     try {
-      const document = await uploadDocument(file ? { file } : { url: trimmed });
-      onUploaded(document);
+      const result = await uploadDocument(file ? { file } : { url: trimmed }, projectId);
+      onUploaded(result);
       onClose();
-      router.push(`/documents/${document.id}`);
+      router.push(`/projects/${result.project.id}?paper=${result.document.id}`);
     } catch (err) {
       setError(err instanceof UploadError ? err.message : "Could not add this paper. Please try again.");
     } finally {
@@ -78,7 +80,7 @@ export function UploadDialog({
   }
 
   return (
-    <Modal kicker="Library" title="Add a paper" onClose={() => !busy && onClose()} wide>
+    <Modal kicker="Project" title="Add a paper" onClose={() => !busy && onClose()} wide>
       <form onSubmit={submit}>
         <label
           htmlFor={fileInputId}

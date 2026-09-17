@@ -44,6 +44,11 @@ def ensure_collection(embedding_dim: int = DEFAULT_EMBEDDING_DIM) -> None:
             field_name="document_id",
             field_schema=PayloadSchemaType.KEYWORD,
         )
+        client.create_payload_index(
+            collection_name=collection_name,
+            field_name="project_id",
+            field_schema=PayloadSchemaType.KEYWORD,
+        )
 
 
 def delete_document_points(document_id: uuid.UUID) -> None:

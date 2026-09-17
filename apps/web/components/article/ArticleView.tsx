@@ -1,20 +1,26 @@
 "use client";
 
-import { ClipboardCheck, FileText, RefreshCw, Sparkles } from "lucide-react";
-import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+import { useRef } from "react";
+import type { Editor } from "@tiptap/react";
+import { ClipboardCheck, RefreshCw, Sparkles } from "lucide-react";
 
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
-import { SectionReviseControl } from "@/components/article/SectionReviseControl";
-import {
-  ArticleActionError,
-  ArticleRead,
-  evaluateArticle,
-  generateArticle,
-  getArticle,
-  reviseSection,
-} from "@/lib/api";
+import { useArticle } from "@/components/article/useArticle";
+import { ProposalBanner } from "@/components/notes/ProposalBanner";
+import { isBlankEditorContent } from "@/lib/articleHtml";
 
-type BusyAction = "generate" | "evaluate" | "revise";
+const RichEditor = dynamic(
+  () => import("@/components/article/RichEditor").then((mod) => mod.RichEditor),
+  { ssr: false, loading: () => <p className="text-sm text-muted-foreground">Loading editor…</p> },
+);
+
+export type ArticleSession = ReturnType<typeof useArticle>;
+
+function selectedPlainText(editor: Editor): string {
+  const { from, to } = editor.state.selection;
+  return editor.state.doc.textBetween(from, to, "\n");
+}
 
 function ThinkingPanel({
   kicker,
@@ -43,169 +49,137 @@ function ThinkingPanel({
   );
 }
 
-export function ArticleView({ documentId }: { documentId: string }) {
-  const [article, setArticle] = useState<ArticleRead | null>(null);
-  const [loaded, setLoaded] = useState(false);
-  const [busy, setBusy] = useState<BusyAction | null>(null);
-  const [revisingIndex, setRevisingIndex] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export function ArticleCanvas({
+  session,
+  showEvaluation = false,
+}: {
+  session: ArticleSession;
+  showEvaluation?: boolean;
+}) {
+  const {
+    article,
+    title,
+    content,
+    loaded,
+    busy,
+    saveError,
+    error,
+    proposal,
+    updateTitle,
+    updateContent,
+    generate,
+    evaluate,
+    extend,
+    accept,
+    discard,
+  } = session;
+  const editorRef = useRef<Editor | null>(null);
 
-  useEffect(() => {
-    getArticle(documentId).then((result) => {
-      setArticle(result);
-      setLoaded(true);
-    });
-  }, [documentId]);
-
-  async function handleGenerate() {
-    setBusy("generate");
-    setError(null);
-    try {
-      setArticle(await generateArticle(documentId));
-    } catch (err) {
-      setError(err instanceof ArticleActionError ? err.message : "Article generation failed.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleEvaluate() {
-    if (!article) return;
-    setBusy("evaluate");
-    setError(null);
-    try {
-      const evaluation = await evaluateArticle(article.id);
-      setArticle({ ...article, evaluation });
-    } catch (err) {
-      setError(err instanceof ArticleActionError ? err.message : "Evaluation failed.");
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function handleRevise(index: number, instruction: string | null) {
-    if (!article) return;
-    setBusy("revise");
-    setRevisingIndex(index);
-    setError(null);
-    try {
-      setArticle(await reviseSection(article.id, index, instruction));
-    } catch (err) {
-      setError(err instanceof ArticleActionError ? err.message : "Section revision failed.");
-    } finally {
-      setBusy(null);
-      setRevisingIndex(null);
-    }
-  }
-
-  if (!loaded) {
+  if (!loaded || !article) {
     return <p className="text-sm text-muted-foreground">Loading article...</p>;
   }
 
   const locked = busy !== null;
+  const hasDraft = Boolean(title.trim() || !isBlankEditorContent(content));
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="mb-3 flex shrink-0 items-center justify-between gap-2">
         <h2 className="text-sm font-medium text-foreground">Article</h2>
-        {article && (
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleGenerate}
-              disabled={locked}
-              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              {busy === "generate" ? "Regenerating…" : "Regenerate"}
-            </button>
-            <button
-              type="button"
-              onClick={handleEvaluate}
-              disabled={locked}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary/25 disabled:opacity-50"
-            >
-              <ClipboardCheck className="h-3.5 w-3.5 text-primary" />
-              {busy === "evaluate" ? "Evaluating…" : "Evaluate"}
-            </button>
-          </div>
-        )}
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void generate()}
+            disabled={locked}
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+          >
+            {hasDraft ? <RefreshCw className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+            {busy === "generate" ? "Drafting…" : hasDraft ? "Regenerate" : "Generate article"}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const editor = editorRef.current;
+              void extend(editor ? selectedPlainText(editor) : "");
+            }}
+            disabled={locked}
+            className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            {busy === "extend" ? "Extending…" : "Extend"}
+          </button>
+          <button
+            type="button"
+            onClick={() => void evaluate()}
+            disabled={locked || !hasDraft}
+            className="inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary/25 disabled:opacity-50"
+          >
+            <ClipboardCheck className="h-3.5 w-3.5 text-primary" />
+            {busy === "evaluate" ? "Evaluating…" : "Evaluate"}
+          </button>
+        </div>
       </div>
 
       {error && <p className="mb-3 shrink-0 text-xs text-destructive">{error}</p>}
+      {saveError && (
+        <p className="mb-3 shrink-0 text-xs text-destructive">Not saved — will retry on your next edit.</p>
+      )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        {!article && (
-          <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
-            <FileText className="h-8 w-8 text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">
-              No article yet — write some notes, then generate one.
-            </p>
-            <button
-              type="button"
-              onClick={handleGenerate}
-              disabled={locked}
-              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-            >
-              <Sparkles className="h-3.5 w-3.5" />
-              {busy === "generate" ? "Generating…" : "Generate article"}
-            </button>
-            {busy === "generate" && (
-              <div className="w-full max-w-sm text-left">
-                <ThinkingPanel
-                  kicker="Generating"
-                  body="Drafting an article from your notes."
-                  label="Generating article"
-                />
-              </div>
-            )}
-          </div>
-        )}
+      {busy === "generate" && (
+        <div className="mb-3">
+          <ThinkingPanel
+            kicker="Drafting"
+            body="Writing from your project notes. Your current text stays until this finishes."
+            label="Generating article"
+          />
+        </div>
+      )}
+      {busy === "evaluate" && (
+        <div className="mb-3">
+          <ThinkingPanel
+            kicker="Evaluating"
+            body="Checking coverage and unsupported claims against your notes."
+            label="Evaluating article"
+          />
+        </div>
+      )}
+      {busy === "extend" && (
+        <div className="mb-3">
+          <ThinkingPanel
+            kicker="Extending"
+            body="Drafting a continuation of the selected passage."
+            label="Extending article"
+          />
+        </div>
+      )}
 
-        {article && busy === "generate" && (
-          <div className="mb-3">
-            <ThinkingPanel
-              kicker="Regenerating"
-              body="Drafting from your notes. The current article stays until this finishes."
-              label="Regenerating article"
-            />
-          </div>
-        )}
+      <input
+        aria-label="article-title"
+        value={title}
+        onChange={(event) => updateTitle(event.target.value)}
+        placeholder="Title"
+        className="mb-3 w-full border-0 bg-transparent text-base font-semibold text-foreground outline-none placeholder:text-muted-foreground"
+      />
+      <RichEditor
+        content={content}
+        editable={!locked}
+        onChange={updateContent}
+        onReady={(next) => {
+          editorRef.current = next;
+        }}
+      />
 
-        {article && busy === "evaluate" && (
-          <div className="mb-3">
-            <ThinkingPanel
-              kicker="Evaluating"
-              body="Checking coverage and unsupported claims against the paper."
-              label="Evaluating article"
-            />
-          </div>
-        )}
+      {proposal && busy !== "extend" && (
+        <div className="mt-3">
+          <ProposalBanner suggestion={proposal.suggestion} onAccept={accept} onDiscard={discard} busy={locked} />
+        </div>
+      )}
 
-        {article && (
-          <>
-            <h3 className="text-base font-semibold text-foreground">{article.title}</h3>
-            {article.sections.map((section, index) => (
-              <div key={index} className="mt-3 border-t border-border pt-2">
-                <h4 className="text-sm font-medium text-foreground">{section.heading}</h4>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-                  {section.content}
-                </p>
-                <SectionReviseControl
-                  busy={locked}
-                  revising={revisingIndex === index}
-                  onRevise={(instruction) => handleRevise(index, instruction)}
-                />
-              </div>
-            ))}
-            {article.evaluation && (
-              <div className="mt-3">
-                <EvaluationPanel evaluation={article.evaluation} />
-              </div>
-            )}
-          </>
-        )}
-      </div>
+      {showEvaluation && article.evaluation && (
+        <div className="mt-3">
+          <EvaluationPanel evaluation={article.evaluation} />
+        </div>
+      )}
     </div>
   );
 }

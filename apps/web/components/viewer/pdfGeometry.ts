@@ -103,22 +103,12 @@ export function pointInPctBox(x: number, y: number, box: PctBox, pad = 0.006): b
 }
 
 export function deleteButtonAnchor(boxes: PctBox[]): { top: string; left: string; transform: string } {
-  const left = Math.min(...boxes.map((box) => box.left));
-  const right = Math.max(...boxes.map((box) => box.left + box.width));
-  const top = Math.min(...boxes.map((box) => box.top));
-  const bottom = Math.max(...boxes.map((box) => box.top + box.height));
-  const placeRight = right <= 0.92;
-  const placeAbove = top >= 0.05;
-  if (placeRight && placeAbove) {
-    return { top: `${top * 100}%`, left: `${right * 100}%`, transform: "translate(6px, -100%)" };
-  }
-  if (!placeRight && placeAbove) {
-    return { top: `${top * 100}%`, left: `${left * 100}%`, transform: "translate(calc(-100% - 6px), -100%)" };
-  }
-  if (placeRight) {
-    return { top: `${bottom * 100}%`, left: `${right * 100}%`, transform: "translate(6px, 6px)" };
-  }
-  return { top: `${bottom * 100}%`, left: `${left * 100}%`, transform: "translate(calc(-100% - 6px), 6px)" };
+  const topBox = boxes.reduce((best, box) => (box.top < best.top ? box : best));
+  return {
+    top: `${topBox.top * 100}%`,
+    left: `${(topBox.left + topBox.width) * 100}%`,
+    transform: "translate(-55%, -45%)",
+  };
 }
 
 export function boxFromPoints(a: Point, b: Point): Box {

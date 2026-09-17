@@ -1,29 +1,14 @@
 import { expect, test } from "@playwright/test";
 
-// End-to-end verification of Story 3's chat flow (FR-008, FR-010, FR-011):
-// submitting a question streams back an answer that lands in history, and a
-// failed request preserves the typed question instead of clearing it.
-const DOCUMENT_ID = "33333333-3333-3333-3333-333333333333";
+import { DOCUMENT_ID, PROJECT_ID, mockSampleDocument } from "./pdfHelpers";
 
-function mockReadyDocument(page: import("@playwright/test").Page) {
-  return page.route(`**/api/documents/${DOCUMENT_ID}`, async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify({
-        id: DOCUMENT_ID,
-        title: "Sample Paper",
-        ingestion_status: "ready",
-        page_count: 1,
-        normalized_content_url: `/api/documents/${DOCUMENT_ID}/file`,
-      }),
-    });
-  });
+async function openResearch(page: import("@playwright/test").Page) {
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
 }
 
 test("submitting a question shows the answer and clears the input", async ({ page }) => {
-  await mockReadyDocument(page);
-  await page.route(`**/api/documents/${DOCUMENT_ID}/chat`, async (route) => {
+  await mockSampleDocument(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/chat`, async (route) => {
     if (route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
       return;
@@ -33,7 +18,7 @@ test("submitting a question shows the answer and clears the input", async ({ pag
     await route.fulfill({ status: 200, contentType: "text/event-stream", body: sseBody });
   });
 
-  await page.goto(`/documents/${DOCUMENT_ID}`);
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
 
   const chatInput = page.getByLabel("chat-input");
   await chatInput.fill("What is self-attention?");
@@ -44,8 +29,8 @@ test("submitting a question shows the answer and clears the input", async ({ pag
 });
 
 test("a failed request shows an inline error and preserves the question", async ({ page }) => {
-  await mockReadyDocument(page);
-  await page.route(`**/api/documents/${DOCUMENT_ID}/chat`, async (route) => {
+  await mockSampleDocument(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/chat`, async (route) => {
     if (route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
       return;
@@ -55,7 +40,7 @@ test("a failed request shows an inline error and preserves the question", async 
     await route.fulfill({ status: 200, contentType: "text/event-stream", body: sseBody });
   });
 
-  await page.goto(`/documents/${DOCUMENT_ID}`);
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
 
   const chatInput = page.getByLabel("chat-input");
   await chatInput.fill("What is self-attention?");
@@ -71,8 +56,8 @@ const PNG_1X1 = Buffer.from(
 );
 
 test("attaching an image shows it with the question in the chat window", async ({ page }) => {
-  await mockReadyDocument(page);
-  await page.route(`**/api/documents/${DOCUMENT_ID}/chat`, async (route) => {
+  await mockSampleDocument(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/chat`, async (route) => {
     if (route.request().method() === "GET") {
       await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
       return;
@@ -81,7 +66,7 @@ test("attaching an image shows it with the question in the chat window", async (
       'event: complete\ndata: {"chat_turn_id": "cccc", "answer": "That is a residual block.", "cited_chunk_ids": []}\n\n';
     await route.fulfill({ status: 200, contentType: "text/event-stream", body: sseBody });
   });
-  await page.route(`**/api/documents/${DOCUMENT_ID}/chat/**`, async (route) => {
+  await page.route(`**/api/projects/${PROJECT_ID}/chat/**`, async (route) => {
     if (route.request().url().includes("/image")) {
       await route.fulfill({ status: 200, contentType: "image/png", body: PNG_1X1 });
       return;
@@ -89,7 +74,7 @@ test("attaching an image shows it with the question in the chat window", async (
     await route.continue();
   });
 
-  await page.goto(`/documents/${DOCUMENT_ID}`);
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
 
   await page.getByLabel("Attach image").setInputFiles({
     name: "equation.png",
@@ -109,8 +94,8 @@ test("attaching an image shows it with the question in the chat window", async (
 test("selecting text in an answer offers Add to chat and Add to notes", async ({ page }) => {
   const answer = "A Mixture-of-Experts model has several neural networks called experts.";
 
-  await mockReadyDocument(page);
-  await page.route(`**/api/documents/${DOCUMENT_ID}/chat`, async (route) => {
+  await mockSampleDocument(page);
+  await page.route(`**/api/projects/${PROJECT_ID}/chat`, async (route) => {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
@@ -129,7 +114,7 @@ test("selecting text in an answer offers Add to chat and Add to notes", async ({
     });
   });
 
-  await page.goto(`/documents/${DOCUMENT_ID}`);
+  await openResearch(page);
 
   const answerBox = page.locator(".prose-chat");
   await expect(answerBox).toBeVisible();
