@@ -163,3 +163,18 @@ async def test_the_title_is_looked_up_without_the_version_suffix():
         _, title = await fetch_arxiv_pdf("1706.03762v5", client=c, resolve=public)
     assert looked_up == ["1706.03762"]
     assert title == "Attention Is All You Need"
+
+
+async def test_arxiv_errors_say_whether_arxiv_answered():
+    # A DOI import falling back on a preprint relies on this (T009).
+    def down(request):
+        raise httpx.ConnectError("down", request=request)
+
+    async with arxiv_client(down) as c:
+        with pytest.raises(ArxivError) as unreachable:
+            await fetch_arxiv_pdf("1706.03762", client=c, resolve=public)
+    async with arxiv_client(lambda r: httpx.Response(404)) as c:
+        with pytest.raises(ArxivError) as missing:
+            await fetch_arxiv_pdf("1706.03762", client=c, resolve=public)
+    assert unreachable.value.answered is False
+    assert missing.value.answered is True

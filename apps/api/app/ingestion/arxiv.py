@@ -34,10 +34,14 @@ _ARXIV_HOSTS = {
 
 
 class ArxivError(Exception):
-    def __init__(self, error: str, message: str) -> None:
+    def __init__(self, error: str, message: str, answered: bool = True) -> None:
         super().__init__(message)
         self.error = error
         self.message = message
+        # False when arXiv couldn't be reached at all (network / server
+        # error), so a DOI import falling back on a preprint can tell
+        # "couldn't reach" apart from "no copy" (specs/009, T009).
+        self.answered = answered
 
 
 def parse_arxiv_id(raw: str) -> str | None:
@@ -104,7 +108,9 @@ async def _fetch(
             raise ArxivError("file_too_large", "Document exceeds the 20MB limit.") from exc
         if exc.kind == "not_pdf" and exc.status is None:
             raise ArxivError("download_failed", "That arXiv link did not return a PDF.") from exc
-        raise ArxivError("download_failed", "Could not download that paper from arXiv.") from exc
+        raise ArxivError(
+            "download_failed", "Could not download that paper from arXiv.", answered=exc.answered
+        ) from exc
     return data, title or arxiv_id.replace("/", "_")
 
 

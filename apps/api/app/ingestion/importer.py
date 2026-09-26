@@ -1,14 +1,40 @@
 """Turn what the researcher pasted into a paper to import
-(specs/009-arxiv-doi-import). T005: recognizing the reference. Fetching
-(import_paper) arrives with T009.
+(specs/009-arxiv-doi-import).
+
+Two steps, so the caller can check for a duplicate in between — after the
+DOI lookup (which may reveal an arXiv preprint id) but before any PDF is
+downloaded (FR-011):
+
+    reference = parse_import_reference(text)   # no network
+    plan = await resolve_import(reference)     # metadata lookups only
+    paper = await download_import(plan)        # the PDF itself
+
+`import_paper()` runs both network steps. Every failure is an ImportFailed
+carrying the error contract in plan.md.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from dataclasses import dataclass, field
+from typing import Literal
 
-from app.ingestion.arxiv import parse_arxiv_id
-from app.ingestion.doi import ARXIV_DOI_PREFIX, split_doi
+from app.config import get_settings
+from app.ingestion.arxiv import ArxivError, fetch_arxiv_pdf, parse_arxiv_id
+from app.ingestion.doi import (
+    ARXIV_DOI_PREFIX,
+    DoiLookupUnreachable,
+    DoiNotFound,
+    PdfCandidate,
+    resolve_doi,
+    split_doi,
+)
+from app.ingestion.pdf_fetch import PdfFetchError, fetch_pdf
+
+SIZE_LIMIT_LABEL = "20MB"
+PREPRINT_NOTE = (
+    "No downloadable copy of the published version was found, so a preprint was added instead."
+)
 
 
 @dataclass(frozen=True)
@@ -19,6 +45,42 @@ class ImportReference:
 
     arxiv_id: str | None = None
     doi: str | None = None
+
+
+class ImportFailed(Exception):
+    """An import that added nothing. `error`/`message`/`status_code` follow
+    the error contract in specs/009-arxiv-doi-import/plan.md."""
+
+    def __init__(self, error: str, message: str, status_code: int, **extra) -> None:
+        super().__init__(message)
+        self.error = error
+        self.message = message
+        self.status_code = status_code
+        self.extra = extra
+
+
+@dataclass(frozen=True)
+class ImportPlan:
+    """What's known before downloading. `arxiv_id` is the arXiv paper to
+    fetch (pasted), or for a DOI the arXiv preprint to fall back on; both
+    ids identify the paper for the duplicate check."""
+
+    source: Literal["arxiv", "doi"]
+    arxiv_id: str | None
+    doi: str | None
+    title: str | None = None
+    candidates: list[PdfCandidate] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class ImportedPaper:
+    data: bytes
+    title: str
+    filename: str
+    arxiv_id: str | None
+    doi: str | None
+    # Shown to the researcher once, e.g. that a preprint was used (FR-009).
+    note: str | None = None
 
 
 def parse_import_reference(raw: str) -> ImportReference | None:
@@ -40,3 +102,129 @@ def parse_import_reference(raw: str) -> ImportReference | None:
             return ImportReference(arxiv_id=arxiv_id, doi=canonical)
         # Still a well-formed DOI; let the lookup say whether it exists.
     return ImportReference(doi=canonical)
+
+
+async def resolve_import(reference: ImportReference) -> ImportPlan:
+    """Metadata only — no PDF is downloaded here. An arXiv reference needs
+    no lookup; a DOI is resolved to its candidate PDF locations."""
+    if reference.arxiv_id is not None:
+        return ImportPlan("arxiv", arxiv_id=reference.arxiv_id, doi=reference.doi)
+    assert reference.doi is not None
+    try:
+        resolution = await resolve_doi(reference.doi)
+    except DoiNotFound as exc:
+        raise ImportFailed(
+            "doi_not_found", "That DOI doesn't exist. Check it for typos.", 422
+        ) from exc
+    except DoiLookupUnreachable as exc:
+        raise _unreachable() from exc
+    return ImportPlan(
+        "doi",
+        arxiv_id=resolution.preprint_arxiv_id,
+        doi=reference.doi,
+        title=resolution.title,
+        candidates=resolution.candidates,
+    )
+
+
+async def download_import(plan: ImportPlan) -> ImportedPaper:
+    if plan.source == "arxiv":
+        assert plan.arxiv_id is not None
+        return await _download_arxiv(plan.arxiv_id, plan.doi)
+    return await _download_doi(plan)
+
+
+async def import_paper(reference: ImportReference) -> ImportedPaper:
+    return await download_import(await resolve_import(reference))
+
+
+async def _download_arxiv(arxiv_id: str, doi: str | None) -> ImportedPaper:
+    try:
+        data, title = await fetch_arxiv_pdf(arxiv_id)
+    except ArxivError as exc:
+        raise _from_arxiv_error(exc) from exc
+    return ImportedPaper(data, title, _arxiv_filename(arxiv_id), arxiv_id, doi)
+
+
+async def _download_doi(plan: ImportPlan) -> ImportedPaper:
+    """Try each candidate, then the arXiv preprint. Outcome when none gives
+    a PDF: too large if any was, "no copy" if any source answered, and
+    "couldn't reach" only when none did."""
+    assert plan.doi is not None
+    answered = too_large = False
+    for candidate in plan.candidates:
+        try:
+            data = await fetch_pdf(candidate.url)
+        except PdfFetchError as exc:
+            answered = answered or exc.answered
+            too_large = too_large or exc.kind == "too_large"
+            continue
+        return ImportedPaper(
+            data,
+            plan.title or plan.doi,
+            _doi_filename(plan.doi),
+            plan.arxiv_id,
+            plan.doi,
+            note=PREPRINT_NOTE if candidate.preprint else None,
+        )
+
+    if plan.arxiv_id is not None:
+        try:
+            data, title = await fetch_arxiv_pdf(plan.arxiv_id)
+        except ArxivError as exc:
+            answered = answered or exc.answered
+            too_large = too_large or exc.error == "file_too_large"
+        else:
+            # The preprint's own title (FR-007): it may differ from the
+            # published one.
+            return ImportedPaper(
+                data, title, _doi_filename(plan.doi), plan.arxiv_id, plan.doi, note=PREPRINT_NOTE
+            )
+
+    nothing_tried = not plan.candidates and plan.arxiv_id is None
+    if too_large:
+        raise _too_large()
+    if answered or nothing_tried:
+        raise _no_copy()
+    raise _unreachable()
+
+
+def _from_arxiv_error(exc: ArxivError) -> ImportFailed:
+    if exc.error == "file_too_large":
+        return _too_large()
+    return ImportFailed(exc.error, exc.message, 502)
+
+
+def _too_large() -> ImportFailed:
+    return ImportFailed(
+        "file_too_large", "Document exceeds the 20MB limit.", 422, limit=SIZE_LIMIT_LABEL
+    )
+
+
+def _no_copy() -> ImportFailed:
+    message = (
+        "Couldn't find a copy of this paper that can be downloaded automatically. "
+        "Download the PDF from the publisher and add it as a file."
+    )
+    if not get_settings().unpaywall_email:
+        # Single-user, local-first: the researcher is also whoever runs the
+        # app, and without Unpaywall many open papers end up here (plan.md,
+        # "Findings During Implementation").
+        message += " Setting UNPAYWALL_EMAIL in .env lets the app find more free copies."
+    return ImportFailed("no_open_access", message, 422)
+
+
+def _unreachable() -> ImportFailed:
+    return ImportFailed(
+        "source_unreachable",
+        "Couldn't reach the paper's source. Check your connection and try again.",
+        502,
+    )
+
+
+def _arxiv_filename(arxiv_id: str) -> str:
+    return f"{arxiv_id.replace('/', '_')}.pdf"
+
+
+def _doi_filename(doi: str) -> str:
+    return f"{re.sub(r'[^A-Za-z0-9._-]+', '_', doi)[:120]}.pdf"
