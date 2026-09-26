@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     max_chat_image_bytes: int = 4 * 1024 * 1024
     max_chat_images: int = 8
 
+    # DOI import (specs/009-arxiv-doi-import, FR-010): Unpaywall requires a
+    # contact email on every request. Unset means Unpaywall is skipped — no
+    # email is ever sent unless the owner sets this.
+    unpaywall_email: str | None = None
+
 
 @lru_cache
 def get_settings() -> Settings:

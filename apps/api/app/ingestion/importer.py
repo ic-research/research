@@ -8,9 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.ingestion.arxiv import parse_arxiv_id
-from app.ingestion.doi import split_doi
-
-ARXIV_DOI_PREFIX = "10.48550/arxiv."
+from app.ingestion.doi import ARXIV_DOI_PREFIX, split_doi
 
 
 @dataclass(frozen=True)
