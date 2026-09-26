@@ -11,3 +11,4 @@
 - [x] T009 Run full backend + frontend test suites, verify the Export menu live in the browser, then commit
 - [x] T010 Fix toolbar overflow: 4 buttons (Regenerate/Extend/Evaluate/Export) clipped by the panel's `overflow-hidden` at narrower widths — added `flex-wrap` so the row wraps instead of clipping
 - [x] T011 Fix Export dropdown clipping: `right-0` anchor overflowed past the panel's left edge once Export wrapped to its own row — switched to `left-0`
+- [x] T012 Actually fix the clipping (T011 only moved which edge overflowed — `overflow-hidden` on the panel clips an absolutely-positioned descendant regardless of z-index or anchor side): extracted `ExportMenu.tsx`, portaled to `document.body` like `Modal`/`BusyOverlay`, positioned from the trigger's `getBoundingClientRect()` and clamped to the viewport width; added click-outside and Escape to close, which didn't exist before
