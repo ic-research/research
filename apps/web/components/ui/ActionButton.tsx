@@ -18,6 +18,10 @@ const TONE = {
     button: "border-ai/30 bg-ai/10 hover:bg-ai/20 hover:border-ai/45",
     icon: "text-ai",
   },
+  default: {
+    button: "border-border bg-card hover:bg-accent hover:border-border",
+    icon: "text-muted-foreground",
+  },
 } satisfies Record<string, { button: string; icon: string }>;
 
 export function ActionButton({

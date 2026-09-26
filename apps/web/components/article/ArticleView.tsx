@@ -1,9 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { ArrowRightToLine, ClipboardCheck, RefreshCw, Wand2 } from "lucide-react";
+import { ArrowRightToLine, ClipboardCheck, Download, FileText, Printer, RefreshCw, Wand2 } from "lucide-react";
 
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
 import { useArticle } from "@/components/article/useArticle";
@@ -11,6 +11,8 @@ import { ProposalModal } from "@/components/notes/ProposalModal";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { BusyOverlay } from "@/components/ui/BusyOverlay";
 import { isBlankEditorContent } from "@/lib/articleHtml";
+import { ExportFormat, exportArticle } from "@/lib/api";
+import { useToast } from "@/components/toast/ToastProvider";
 
 const RichEditor = dynamic(
   () => import("@/components/article/RichEditor").then((mod) => mod.RichEditor),
@@ -47,6 +49,8 @@ export function ArticleCanvas({
     discard,
   } = session;
   const editorRef = useRef<Editor | null>(null);
+  const { showToast } = useToast();
+  const [exportOpen, setExportOpen] = useState(false);
 
   if (!loaded || !article) {
     return <p className="text-sm text-muted-foreground">Loading article...</p>;
@@ -55,11 +59,24 @@ export function ArticleCanvas({
   const locked = busy !== null;
   const hasDraft = Boolean(title.trim() || !isBlankEditorContent(content));
 
+  async function handleExport(format: ExportFormat | "pdf") {
+    setExportOpen(false);
+    if (format === "pdf") {
+      window.print();
+      return;
+    }
+    try {
+      await exportArticle(article!.id, format);
+    } catch {
+      showToast("Export failed.", "error");
+    }
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-3 flex shrink-0 items-center justify-between gap-2">
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
         <h2 className="text-sm font-medium text-foreground">Article</h2>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           <ActionButton
             icon={hasDraft ? RefreshCw : Wand2}
             label={busy === "generate" ? "Drafting…" : hasDraft ? "Regenerate" : "Generate article"}
@@ -84,6 +101,43 @@ export function ArticleCanvas({
             onClick={() => void evaluate()}
             disabled={locked || !hasDraft}
           />
+          <div className="relative">
+            <ActionButton
+              icon={Download}
+              label="Export"
+              tone="default"
+              onClick={() => setExportOpen((o) => !o)}
+              disabled={!hasDraft}
+            />
+            {exportOpen && (
+              <div className="absolute left-0 top-full z-30 mt-1 min-w-[10rem] rounded-md border border-border bg-card py-1 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => void handleExport("pdf")}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
+                >
+                  <Printer className="h-3.5 w-3.5 text-muted-foreground" />
+                  PDF (Print)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("docx")}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
+                >
+                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                  Word (.docx)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExport("md")}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-foreground hover:bg-accent"
+                >
+                  <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                  Markdown (.md)
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

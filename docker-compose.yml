@@ -2,15 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     environment:
-      POSTGRES_USER: efficio
-      POSTGRES_PASSWORD: efficio
-      POSTGRES_DB: efficio
+      POSTGRES_USER: ic_research
+      POSTGRES_PASSWORD: ic_research
+      POSTGRES_DB: ic_research
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U efficio"]
+      test: ["CMD-SHELL", "pg_isready -U ic_research"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -38,7 +38,7 @@ services:
       # names/credentials — .env's `localhost` refers to this container itself,
       # not the `postgres`/`qdrant`/`redis` services, and this Postgres's real
       # credentials are the ones set above, not whatever `.env` has for local use.
-      DATABASE_URL: postgresql+asyncpg://efficio:efficio@postgres:5432/efficio
+      DATABASE_URL: postgresql+asyncpg://ic_research:ic_research@postgres:5432/ic_research
       QDRANT_URL: http://qdrant:6333
       REDIS_URL: redis://redis:6379/0
     depends_on:
@@ -61,7 +61,7 @@ services:
       # Same override rationale as the api service above — this worker is what
       # actually consumes the ingestion jobs the api service enqueues onto
       # Redis; without it, uploaded documents sit at "processing" forever.
-      DATABASE_URL: postgresql+asyncpg://efficio:efficio@postgres:5432/efficio
+      DATABASE_URL: postgresql+asyncpg://ic_research:ic_research@postgres:5432/ic_research
       QDRANT_URL: http://qdrant:6333
       REDIS_URL: redis://redis:6379/0
     depends_on:

@@ -480,6 +480,27 @@ export async function discardArticleProposal(articleId: string): Promise<void> {
   await fetch(`${API_BASE_URL}/api/articles/${articleId}/proposal/discard`, { method: "POST" });
 }
 
+export type ExportFormat = "md" | "docx";
+
+export async function exportArticle(articleId: string, format: ExportFormat): Promise<void> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/articles/${articleId}/export?format=${format}`,
+  );
+  if (!response.ok) throw new Error("Export failed.");
+  const blob = await response.blob();
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const match = disposition.match(/filename="(.+?)"/);
+  const filename = match?.[1] ?? `article.${format}`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
 export type ConfigSource = "user" | "env" | null;
 
 export interface CatalogModel {

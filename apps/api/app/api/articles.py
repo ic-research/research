@@ -265,3 +265,48 @@ async def discard_article_proposal(article_id: uuid.UUID, session: AsyncSession 
         await session.delete(proposal)
         await session.commit()
     return Response(status_code=204)
+
+
+@router.get("/articles/{article_id}/export")
+async def export_article(
+    article_id: uuid.UUID,
+    format: str = "md",
+    session: AsyncSession = Depends(get_session),
+):
+    """Export the article as a downloadable file.
+
+    Query params:
+        format: "md" (Markdown) or "docx" (Word). PDF is handled
+                client-side via window.print().
+    """
+    from app.articles.export import html_to_docx, html_to_markdown
+
+    article = await _get_article_or_404(session, article_id)
+
+    if format == "docx":
+        content_bytes = html_to_docx(article.content, title=article.title)
+        filename = _safe_filename(article.title or "article") + ".docx"
+        return Response(
+            content=content_bytes,
+            media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        )
+
+    # Default to markdown
+    md_text = html_to_markdown(article.content, title=article.title)
+    filename = _safe_filename(article.title or "article") + ".md"
+    return Response(
+        content=md_text.encode("utf-8"),
+        media_type="text/markdown; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+def _safe_filename(title: str) -> str:
+    """Sanitize a title into a safe filename."""
+    import re
+
+    name = re.sub(r'[<>:"/\\|?*]', "", title).strip()
+    name = re.sub(r"\s+", "_", name)
+    return name[:80] or "article"
+
