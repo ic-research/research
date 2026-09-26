@@ -20,3 +20,4 @@ apps/web/public/wasm/
 .pytest_cache/
 .ruff_cache/
 *.tsbuildinfo
+*.egg-info/

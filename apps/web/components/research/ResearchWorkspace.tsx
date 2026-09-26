@@ -77,7 +77,7 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
 
     async function loadDetail() {
       try {
-        const next = await getDocument(paperId);
+        const next = await getDocument(paperId!);
         if (cancelled) return;
         setDocument(next);
         if (next.ingestion_status !== "processing" && interval) {
@@ -91,7 +91,7 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
 
     async function pollStatus() {
       try {
-        const status = await getDocumentStatus(paperId);
+        const status = await getDocumentStatus(paperId!);
         if (cancelled) return;
         if (status.ingestion_status === "processing") {
           setDocument((prev) =>

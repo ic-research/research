@@ -24,8 +24,10 @@ Three things it does:
 | Document ingestion, PDF viewer, concept-explainer chat | [specs/002-document-ingestion-explainer](specs/002-document-ingestion-explainer/) | ✅ Done |
 | Notes editor with AI-extend | [specs/003-notes-editor](specs/003-notes-editor/) | ✅ Done |
 | Notes-to-article generation + evaluation | [specs/004-article-generation](specs/004-article-generation/) | ✅ Done |
+| Research projects (multi-paper workspaces) | [specs/005-research-projects](specs/005-research-projects/) | ✅ Done |
+| Article rich editor (Tiptap) | [specs/006-article-rich-editor](specs/006-article-rich-editor/) | ✅ Done |
 
-All three of the platform's baseline objectives (read & learn, take notes, write an article) are now implemented end-to-end.
+All six feature specs are implemented end-to-end: project-based multi-paper workspaces, document ingestion with concept-explainer chat, notes with AI-extend, article generation/evaluation, and a full Tiptap rich editor in Write.
 
 ## Tech stack
 
