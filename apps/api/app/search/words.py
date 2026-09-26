@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Literal
 
 from sqlalchemy import select
@@ -58,7 +58,7 @@ async def _all(session: AsyncSession, model) -> list:
 
 
 def _newest_first(document: Document) -> datetime:
-    return document.created_at or datetime.min.replace(tzinfo=timezone.utc)
+    return document.created_at or datetime.min.replace(tzinfo=UTC)
 
 
 async def search_words(session: AsyncSession, query: str) -> WordResults:

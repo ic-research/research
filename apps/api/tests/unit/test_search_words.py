@@ -2,7 +2,7 @@
 T003): word search over project titles, paper titles, notes, and drafts
 across all projects."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -67,7 +67,7 @@ async def test_a_two_character_query_is_searched(fake_session):
 
 async def test_paper_matches_are_capped_per_project_newest_first(fake_session):
     project = make_project(fake_session, title="Library")
-    start = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    start = datetime(2026, 1, 1, tzinfo=UTC)
     papers = [
         make_document(
             fake_session,
