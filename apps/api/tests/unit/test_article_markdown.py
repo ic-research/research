@@ -6,6 +6,18 @@ from app.articles.markdown import (
 )
 
 
+def test_insert_after_passage_tolerates_whitespace_drift_between_blocks():
+    # Formatting whitespace between tags in stored HTML (e.g. a newline from
+    # pretty-printing) flattens to a double newline, while the frontend
+    # captures the same selection across two blocks as a single "\n" via
+    # ProseMirror's textBetween — this used to make an otherwise-valid
+    # passage fail to match and surface as "the article changed" (see the
+    # accept-proposal 409 this regression-tests against).
+    html = "<p>Line one.</p>\n<p>Line two.</p>"
+    next_content = insert_after_passage(html, "Line one.\nLine two.", " Extra.")
+    assert next_content == "<p>Line one.</p>\n<p>Line two. Extra.</p>"
+
+
 def test_sections_round_trip_through_markdown():
     sections = [
         {"heading": "Overview", "content": "Attention focuses on tokens."},

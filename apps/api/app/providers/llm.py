@@ -41,8 +41,8 @@ def get_chat_model() -> BaseChatModel:
             api_key=settings.openrouter_api_key,
             base_url=OPENROUTER_BASE_URL,
             default_headers={
-                "HTTP-Referer": "https://efficio.ai",
-                "X-Title": "Efficio Research",
+                "HTTP-Referer": "https://ic-research.local",
+                "X-Title": "IC Research",
             },
         )
 

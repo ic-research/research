@@ -166,7 +166,7 @@ export function ProjectMenu({
       )}
 
       {dialog === "rename" && (
-        <Modal kicker="Project" title="Rename" onClose={() => !busy && setDialog(null)} wide>
+        <Modal kicker="Project" title="Rename" onClose={() => !busy && setDialog(null)} size="lg">
           <form onSubmit={saveRename}>
             <label className="block">
               <span className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">

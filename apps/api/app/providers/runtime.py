@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings, get_settings
 from app.models.provider_settings import SINGLETON_ID, ProviderSettings
 
-logger = logging.getLogger("efficio_research.providers")
+logger = logging.getLogger("ic_research.providers")
 
 CHAT_PROVIDERS = ("openai", "anthropic", "openrouter", "gemini")
 EMBEDDING_PROVIDERS = ("openai", "voyage")

@@ -1,5 +1,5 @@
 [project]
-name = "efficio-research-api"
+name = "ic-research-api"
 version = "0.1.0"
 description = "Backend for the Agentic AI Research platform"
 requires-python = ">=3.12"

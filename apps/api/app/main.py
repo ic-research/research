@@ -5,9 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
-logger = logging.getLogger("efficio_research")
+logger = logging.getLogger("ic_research")
 
-app = FastAPI(title="Efficio Research API")
+app = FastAPI(title="IC Research API")
 
 # The frontend (localhost:3000, or a container's published port) is always a
 # different origin from this API (localhost:8000), so every browser request

@@ -1,4 +1,4 @@
-# Efficio Research Constitution
+# IC Research Constitution
 
 ## Core Principles
 

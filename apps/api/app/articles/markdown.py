@@ -142,6 +142,33 @@ def _iter_decoded_pieces(html_content: str) -> list[tuple[int, int, str]]:
     return pieces
 
 
+def _normalize_ws(s: str) -> tuple[str, list[int]]:
+    """Collapse runs of whitespace to a single space and trim the ends.
+
+    Returns the normalized string alongside a list mapping each of its
+    indices back to the matching offset in `s`, so a match found in the
+    normalized text can be translated back to the original.
+    """
+    out_chars: list[str] = []
+    index_map: list[int] = []
+    in_ws = True  # drop leading whitespace like a trailing one
+    for i, ch in enumerate(s):
+        if ch.isspace():
+            if in_ws:
+                continue
+            out_chars.append(" ")
+            index_map.append(i)
+            in_ws = True
+        else:
+            out_chars.append(ch)
+            index_map.append(i)
+            in_ws = False
+    while out_chars and out_chars[-1] == " ":
+        out_chars.pop()
+        index_map.pop()
+    return "".join(out_chars), index_map
+
+
 def find_plain_text_span(html_content: str, needle: str) -> tuple[int, int] | None:
     if not needle:
         return None
@@ -153,8 +180,20 @@ def find_plain_text_span(html_content: str, needle: str) -> tuple[int, int] | No
         stripped = needle.strip()
         pos = text.find(stripped)
         match_len = len(stripped)
-        if pos < 0:
-            return None
+    if pos < 0:
+        # A blank line collapsing, a trailing space, or similar incidental
+        # whitespace drift between when the passage was selected and now
+        # shouldn't sink an otherwise-valid match — fall back to comparing
+        # with runs of whitespace collapsed before giving up entirely.
+        norm_text, index_map = _normalize_ws(text)
+        norm_needle, _ = _normalize_ws(needle)
+        if norm_needle:
+            norm_pos = norm_text.find(norm_needle)
+            if norm_pos >= 0:
+                pos = index_map[norm_pos]
+                match_len = index_map[norm_pos + len(norm_needle) - 1] + 1 - pos
+    if pos < 0:
+        return None
 
     target_end = pos + match_len
     seen = 0

@@ -421,7 +421,7 @@ export class ArticleActionError extends Error {}
 
 async function parseArticleError(response: Response, fallback: string): Promise<never> {
   const body = await response.json().catch(() => null);
-  throw new ArticleActionError(body?.message ?? fallback);
+  throw new ArticleActionError(body?.detail ?? body?.message ?? fallback);
 }
 
 export async function getArticle(projectId: string): Promise<ArticleRead> {

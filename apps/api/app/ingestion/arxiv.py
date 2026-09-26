@@ -15,9 +15,9 @@ import httpx
 
 from app.config import get_settings
 
-logger = logging.getLogger("efficio_research.arxiv")
+logger = logging.getLogger("ic_research.arxiv")
 
-USER_AGENT = "EfficioResearch/0.1 (local research desk)"
+USER_AGENT = "ICResearch/0.1 (local research desk)"
 PDF_URL = "https://arxiv.org/pdf/{arxiv_id}"
 ATOM_URL = "https://export.arxiv.org/api/query"
 

@@ -18,7 +18,7 @@ from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
 from app.providers.runtime import refresh_provider_runtime
 
-logger = logging.getLogger("efficio_research.ingestion")
+logger = logging.getLogger("ic_research.ingestion")
 
 _DOCUMENTS_DIR = Path("data/documents")
 

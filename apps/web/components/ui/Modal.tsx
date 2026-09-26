@@ -3,17 +3,23 @@
 import { useEffect, useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
+const MAX_WIDTH: Record<"md" | "lg" | "xl", string> = {
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-2xl",
+};
+
 export function Modal({
   kicker,
   title,
   onClose,
-  wide = false,
+  size = "md",
   children,
 }: {
   kicker: string;
   title: string;
   onClose: () => void;
-  wide?: boolean;
+  size?: "md" | "lg" | "xl";
   children: ReactNode;
 }) {
   const titleId = useId();
@@ -38,9 +44,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={`relative w-full rounded-md border border-border bg-card px-7 py-6 ${
-          wide ? "max-w-lg" : "max-w-md"
-        }`}
+        className={`animate-overlay-in relative w-full rounded-md border border-border bg-card px-7 py-6 shadow-2xl ${MAX_WIDTH[size]}`}
       >
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{kicker}</p>
         <h2 id={titleId} className="mt-1.5 mb-5 text-lg font-semibold tracking-tight text-foreground">

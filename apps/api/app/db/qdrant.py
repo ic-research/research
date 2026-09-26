@@ -14,7 +14,7 @@ from qdrant_client.models import (
 
 from app.config import get_settings
 
-logger = logging.getLogger("efficio_research.qdrant")
+logger = logging.getLogger("ic_research.qdrant")
 
 # Chosen to match Voyage AI's voyage-3 embedding dimension (platform default embedder,
 # see app/providers/embeddings.py); update if EMBEDDING_MODEL_NAME changes to a model

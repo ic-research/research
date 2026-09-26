@@ -5,13 +5,14 @@ import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { ToastProvider } from "@/components/toast/ToastProvider";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const sourceSerif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif" });
 const jetbrains = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains" });
 
 export const metadata: Metadata = {
-  title: "Efficio Research",
+  title: "IC Research",
   description: "Read, chat, and take notes on research papers with AI assistance.",
 };
 
@@ -47,13 +48,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="bg-background font-sans text-foreground antialiased">
         <ThemeProvider>
-          <div className="flex h-screen flex-col">
-            <Navbar />
-            <div className="flex flex-1 overflow-hidden">
-              <Sidebar />
-              <div className="flex-1 overflow-hidden">{children}</div>
+          <ToastProvider>
+            <div className="flex h-screen flex-col">
+              <Navbar />
+              <div className="flex flex-1 overflow-hidden">
+                <Sidebar />
+                <div className="flex-1 overflow-hidden">{children}</div>
+              </div>
             </div>
-          </div>
+          </ToastProvider>
         </ThemeProvider>
       </body>
     </html>

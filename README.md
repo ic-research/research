@@ -1,4 +1,4 @@
-# Efficio Research
+# IC Research
 
 An AI-assisted platform for reading research papers, taking notes, and turning
 those notes into an article — built to help you read and learn, not to read

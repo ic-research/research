@@ -1,4 +1,4 @@
-# Efficio Research — API
+# IC Research — API
 
 FastAPI backend: document ingestion, the concept-explainer agent, the notes
 editor with AI-extend, article generation/evaluation, and their

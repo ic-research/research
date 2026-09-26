@@ -80,7 +80,7 @@ export function UploadDialog({
   }
 
   return (
-    <Modal kicker="Project" title="Add a paper" onClose={() => !busy && onClose()} wide>
+    <Modal kicker="Project" title="Add a paper" onClose={() => !busy && onClose()} size="lg">
       <form onSubmit={submit}>
         <label
           htmlFor={fileInputId}

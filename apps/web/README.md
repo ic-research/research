@@ -1,4 +1,4 @@
-# Efficio Research — Web
+# IC Research — Web
 
 Next.js frontend: the document library, PDF viewer with text-selection-to-chat,
 the concept-explainer chat panel, the notes editor with AI-extend, and

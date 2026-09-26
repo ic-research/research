@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleHelp, Sparkles } from "lucide-react";
+import { ArrowRightToLine, CircleHelp } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import {
@@ -12,7 +12,10 @@ import {
   getNote,
   patchNote,
 } from "@/lib/api";
-import { ProposalBanner } from "@/components/notes/ProposalBanner";
+import { ProposalModal } from "@/components/notes/ProposalModal";
+import { useToast } from "@/components/toast/ToastProvider";
+import { ActionButton } from "@/components/ui/ActionButton";
+import { BusyOverlay } from "@/components/ui/BusyOverlay";
 
 const AUTOSAVE_DEBOUNCE_MS = 750;
 
@@ -40,14 +43,13 @@ export function NotesEditor({
   quoteToAppend?: string | null;
   onQuoteConsumed?: () => void;
 }) {
+  const { showToast } = useToast();
   const [noteId, setNoteId] = useState<string | null>(null);
   // The editor's own state is the source of truth for what's displayed — a
   // failed save must never revert or lose the researcher's in-progress text
   // (FR-005, research.md §3).
   const [content, setContent] = useState("");
-  const [saveError, setSaveError] = useState(false);
   const [proposal, setProposal] = useState<NoteProposalRead | null>(null);
-  const [extendError, setExtendError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [extending, setExtending] = useState(false);
 
@@ -78,9 +80,9 @@ export function NotesEditor({
       const next = prev.trim() ? `${prev.replace(/\s+$/, "")}\n\n${block}\n` : `${block}\n`;
       if (debounceRef.current) clearTimeout(debounceRef.current);
       debounceRef.current = setTimeout(() => {
-        patchNote(noteId, next)
-          .then(() => setSaveError(false))
-          .catch(() => setSaveError(true));
+        patchNote(noteId, next).catch(() =>
+          showToast("Not saved — will retry on your next edit.", "error"),
+        );
       }, AUTOSAVE_DEBOUNCE_MS);
       requestAnimationFrame(() => {
         const el = textareaRef.current;
@@ -91,7 +93,7 @@ export function NotesEditor({
       return next;
     });
     onQuoteConsumed?.();
-  }, [quoteToAppend, noteId, onQuoteConsumed]);
+  }, [quoteToAppend, noteId, onQuoteConsumed, showToast]);
 
   function handleChange(value: string) {
     setContent(value);
@@ -99,9 +101,10 @@ export function NotesEditor({
     if (!loadedRef.current || !noteId) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      patchNote(noteId, value)
-        .then(() => setSaveError(false))
-        .catch(() => setSaveError(true)); // text stays in the editor either way
+      // text stays in the editor either way
+      patchNote(noteId, value).catch(() =>
+        showToast("Not saved — will retry on your next edit.", "error"),
+      );
     }, AUTOSAVE_DEBOUNCE_MS);
   }
 
@@ -114,13 +117,12 @@ export function NotesEditor({
     const end = el?.selectionEnd ?? 0;
 
     if (!noteId || start === end) {
-      setExtendError("Select a passage in your note first.");
+      showToast("Select a passage in your note first.", "error");
       return;
     }
 
     setBusy(true);
     setExtending(true);
-    setExtendError(null);
     try {
       const result = await extendNote(noteId, {
         selected_passage: content.slice(start, end),
@@ -129,7 +131,7 @@ export function NotesEditor({
       });
       setProposal(result);
     } catch (err) {
-      setExtendError(err instanceof ExtendError ? err.message : "The extender failed to respond.");
+      showToast(err instanceof ExtendError ? err.message : "The extender failed to respond.", "error");
     } finally {
       setBusy(false);
       setExtending(false);
@@ -143,9 +145,12 @@ export function NotesEditor({
       const note = await acceptProposal(noteId);
       setContent(note.content);
       setProposal(null);
-      setExtendError(null);
     } catch (err) {
-      setExtendError(err instanceof ExtendError ? err.message : "Could not accept the suggestion.");
+      // The backend deletes the proposal on both the 404 (already gone) and
+      // 409 (note changed since) paths, so it can't be retried — clear it
+      // here too rather than leaving a dead suggestion on screen.
+      setProposal(null);
+      showToast(err instanceof ExtendError ? err.message : "Could not accept the suggestion.", "error");
     } finally {
       setBusy(false);
     }
@@ -164,16 +169,14 @@ export function NotesEditor({
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-medium text-foreground">Your notes</h2>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            aria-label="Extend selection"
+          <ActionButton
+            ariaLabel="Extend selection"
+            icon={ArrowRightToLine}
+            label={extending ? "Extending…" : "Extend"}
+            tone="ai"
             onClick={handleExtend}
             disabled={busy || !noteId}
-            className="inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary/25 disabled:opacity-50"
-          >
-            <Sparkles className="h-3.5 w-3.5 text-primary" />
-            {extending ? "Extending…" : "Extend"}
-          </button>
+          />
           <span className="group relative">
             <button
               type="button"
@@ -202,28 +205,18 @@ export function NotesEditor({
         className="flex-1 resize-none rounded-md border border-input bg-muted/40 p-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring"
       />
 
-      {saveError && <p className="text-xs text-destructive">Not saved — will retry on your next edit.</p>}
-      {extendError && <p className="text-xs text-destructive">{extendError}</p>}
-
       {extending && (
-        <div
-          role="status"
-          aria-live="polite"
-          aria-label="Extending selection"
-          className="rounded-md border border-ai/40 bg-ai-muted px-4 py-3"
-        >
-          <p className="text-xs font-medium uppercase tracking-wider text-ai">Extending</p>
-          <p className="mt-0.5 text-xs text-muted-foreground">Drafting a continuation of the selected passage.</p>
-          <div className="mt-3 inline-flex items-center gap-1">
-            <span className="thinking-dot" />
-            <span className="thinking-dot" />
-            <span className="thinking-dot" />
-          </div>
-        </div>
+        <BusyOverlay
+          kicker="Extending"
+          body="Drafting a continuation of the selected passage."
+          label="Extending selection"
+          icon={ArrowRightToLine}
+        />
       )}
 
       {proposal && !extending && (
-        <ProposalBanner
+        <ProposalModal
+          selectedPassage={proposal.selected_passage}
           suggestion={proposal.suggestion}
           onAccept={handleAccept}
           onDiscard={handleDiscard}

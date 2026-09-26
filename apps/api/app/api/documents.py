@@ -30,7 +30,7 @@ from app.models.schemas import (
 )
 
 router = APIRouter()
-logger = logging.getLogger("efficio_research.documents")
+logger = logging.getLogger("ic_research.documents")
 
 _SUPPORTED_EXTENSIONS = (".pdf", ".docx")
 _ORIGINALS_DIR = Path("data/documents")

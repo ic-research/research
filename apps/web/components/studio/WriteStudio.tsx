@@ -9,6 +9,7 @@ import { ArticleCanvas } from "@/components/article/ArticleView";
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
 import { useArticle } from "@/components/article/useArticle";
 import { NotesEditor } from "@/components/notes/NotesEditor";
+import { ActionButton } from "@/components/ui/ActionButton";
 import {
   DocumentDetail,
   ProjectDetail,
@@ -202,15 +203,13 @@ function ReviewPane({
         <p className="text-sm text-muted-foreground">
           Evaluate the draft to see coverage gaps and unsupported claims.
         </p>
-        <button
-          type="button"
+        <ActionButton
+          icon={ClipboardCheck}
+          label={busy === "evaluate" ? "Evaluating…" : "Evaluate"}
+          tone="primary"
           onClick={onEvaluate}
           disabled={busy !== null}
-          className="inline-flex items-center gap-1.5 rounded-md bg-primary/15 px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-primary/25 disabled:opacity-50"
-        >
-          <ClipboardCheck className="h-3.5 w-3.5 text-primary" />
-          {busy === "evaluate" ? "Evaluating…" : "Evaluate"}
-        </button>
+        />
       </div>
     );
   }
