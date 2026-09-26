@@ -8,6 +8,9 @@ export interface DocumentSummary {
   title: string;
   ingestion_status: IngestionStatus;
   last_opened_at: string | null;
+  /** Only on an arXiv/DOI import's response, e.g. that a preprint was added
+   * instead of the published version (specs/009-arxiv-doi-import). */
+  import_note?: string | null;
 }
 
 export interface DocumentDetail {
@@ -34,10 +37,17 @@ export interface UploadRejected {
   error: string;
   message: string;
   limit?: string | number;
+  /** `already_in_project`: the paper that's already there. */
+  document_id?: string;
+  title?: string;
 }
 
 export class UploadError extends Error {
-  constructor(public body: UploadRejected) {
+  constructor(
+    public body: UploadRejected,
+    /** The project the upload was sent to. */
+    public projectId?: string,
+  ) {
     super(body.message);
   }
 }
@@ -125,6 +135,7 @@ export async function uploadDocument(
     const body = (await response.json().catch(() => null)) as UploadRejected | null;
     throw new UploadError(
       body ?? { error: "upload_failed", message: "Could not add this paper. Please try again." },
+      project.id,
     );
   }
 

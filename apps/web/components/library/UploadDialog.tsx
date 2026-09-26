@@ -4,6 +4,7 @@ import { FileText, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 
+import { useToast } from "@/components/toast/ToastProvider";
 import { Modal } from "@/components/ui/Modal";
 import { ProjectSummary, DocumentSummary, UploadError, uploadDocument } from "@/lib/api";
 
@@ -26,6 +27,7 @@ export function UploadDialog({
   projectId?: string;
 }) {
   const router = useRouter();
+  const { showToast } = useToast();
   const inputRef = useRef<HTMLInputElement>(null);
   const fileInputId = useId();
   const urlInputId = useId();
@@ -34,9 +36,17 @@ export function UploadDialog({
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set when the paper is already in the project: the message then offers
+  // a way to open it instead of reading as a failure (specs/009, FR-011).
+  const [existing, setExisting] = useState<{ projectId: string; documentId: string } | null>(null);
+
+  function clearMessages() {
+    setError(null);
+    setExisting(null);
+  }
 
   function chooseFile(next: File | null) {
-    setError(null);
+    clearMessages();
     if (!next) {
       setFile(null);
       return;
@@ -61,19 +71,29 @@ export function UploadDialog({
     event.preventDefault();
     const trimmed = url.trim();
     if (!file && !trimmed) {
-      setError("Choose a PDF file or paste an arXiv link.");
+      setError("Choose a PDF file, or paste an arXiv link or a DOI.");
       return;
     }
 
     setBusy(true);
-    setError(null);
+    clearMessages();
     try {
       const result = await uploadDocument(file ? { file } : { url: trimmed }, projectId);
       onUploaded(result);
       onClose();
+      // The toast lives in the root layout, so it survives the redirect.
+      if (result.document.import_note) showToast(result.document.import_note, "info");
       router.push(`/projects/${result.project.id}?paper=${result.document.id}`);
     } catch (err) {
-      setError(err instanceof UploadError ? err.message : "Could not add this paper. Please try again.");
+      if (!(err instanceof UploadError)) {
+        setError("Could not add this paper. Please try again.");
+        return;
+      }
+      setError(err.message);
+      const targetProject = err.projectId ?? projectId;
+      if (err.body.error === "already_in_project" && err.body.document_id && targetProject) {
+        setExisting({ projectId: targetProject, documentId: err.body.document_id });
+      }
     } finally {
       setBusy(false);
     }
@@ -139,23 +159,42 @@ export function UploadDialog({
 
         <label htmlFor={urlInputId} className="block">
           <span className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            arXiv link
+            arXiv link or DOI
           </span>
           <input
             id={urlInputId}
             value={url}
             disabled={busy}
-            placeholder="https://arxiv.org/abs/1706.03762"
+            placeholder="https://arxiv.org/abs/1706.03762 or 10.1038/nature14539"
             onChange={(event) => {
               setUrl(event.target.value);
               if (event.target.value) setFile(null);
-              setError(null);
+              clearMessages();
             }}
             className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none disabled:opacity-50"
           />
         </label>
 
-        {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
+        {error && existing ? (
+          <div
+            role="status"
+            className="mt-3 flex items-center justify-between gap-3 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-foreground"
+          >
+            <span className="min-w-0">{error}</span>
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                router.push(`/projects/${existing.projectId}?paper=${existing.documentId}`);
+              }}
+              className="shrink-0 rounded-md bg-primary/15 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-primary/25"
+            >
+              Open paper
+            </button>
+          </div>
+        ) : (
+          error && <p className="mt-3 text-sm text-destructive">{error}</p>
+        )}
 
         <div className="mt-8 flex items-center justify-end gap-2">
           <button
