@@ -35,24 +35,35 @@ def client_for(handler, requested: list[str]):
 async def fetch(url, handler, table=None, requested=None):
     requested = [] if requested is None else requested
     async with client_for(handler, requested) as client:
-        return await fetch_pdf(url, client=client, resolve=fake_resolver(table or {"papers.example": [PUBLIC]}))
+        return await fetch_pdf(
+            url, client=client, resolve=fake_resolver(table or {"papers.example": [PUBLIC]})
+        )
 
 
 async def test_returns_the_pdf_from_a_public_https_host():
-    assert await fetch("https://papers.example/a.pdf", lambda r: httpx.Response(200, content=PDF)) == PDF
+    assert (
+        await fetch("https://papers.example/a.pdf", lambda r: httpx.Response(200, content=PDF))
+        == PDF
+    )
 
 
 async def test_plain_http_is_refused_without_a_request():
     requested: list[str] = []
     with pytest.raises(PdfFetchError) as err:
-        await fetch("http://papers.example/a.pdf", lambda r: httpx.Response(200, content=PDF), requested=requested)
+        await fetch(
+            "http://papers.example/a.pdf",
+            lambda r: httpx.Response(200, content=PDF),
+            requested=requested,
+        )
     assert err.value.kind == "refused"
     assert requested == []
 
 
 async def test_credentials_in_the_url_are_refused():
     with pytest.raises(PdfFetchError) as err:
-        await fetch("https://user:secret@papers.example/a.pdf", lambda r: httpx.Response(200, content=PDF))
+        await fetch(
+            "https://user:secret@papers.example/a.pdf", lambda r: httpx.Response(200, content=PDF)
+        )
     assert err.value.kind == "refused"
 
 
@@ -153,7 +164,9 @@ async def test_cookies_set_on_one_hop_are_not_sent_on_the_next():
     def handler(request):
         seen_cookies.append(request.headers.get("cookie"))
         if request.url.path == "/a":
-            return httpx.Response(302, headers={"location": "/b.pdf", "set-cookie": "session=abc; Path=/"})
+            return httpx.Response(
+                302, headers={"location": "/b.pdf", "set-cookie": "session=abc; Path=/"}
+            )
         return httpx.Response(200, content=PDF)
 
     assert await fetch("https://papers.example/a", handler) == PDF
@@ -179,14 +192,18 @@ async def test_a_large_web_page_is_abandoned_after_its_first_chunk():
             yield b"<html>" + b" " * 1000
 
     with pytest.raises(PdfFetchError) as err:
-        await fetch("https://papers.example/a.pdf", lambda r: httpx.Response(200, content=html_stream()))
+        await fetch(
+            "https://papers.example/a.pdf", lambda r: httpx.Response(200, content=html_stream())
+        )
     assert err.value.kind == "not_pdf"
     assert pulled["chunks"] < 5
 
 
 async def test_a_paywall_status_is_answered_not_a_pdf():
     with pytest.raises(PdfFetchError) as err:
-        await fetch("https://papers.example/a.pdf", lambda r: httpx.Response(403, content=b"Forbidden"))
+        await fetch(
+            "https://papers.example/a.pdf", lambda r: httpx.Response(403, content=b"Forbidden")
+        )
     assert err.value.kind == "not_pdf"
     assert err.value.answered is True
 
@@ -215,12 +232,16 @@ async def test_a_host_that_does_not_resolve_counts_as_unreachable():
 
 @pytest.fixture
 def small_size_cap(monkeypatch):
-    monkeypatch.setattr(pdf_fetch, "get_settings", lambda: SimpleNamespace(max_document_size_bytes=1000))
+    monkeypatch.setattr(
+        pdf_fetch, "get_settings", lambda: SimpleNamespace(max_document_size_bytes=1000)
+    )
 
 
 async def test_a_declared_oversize_body_is_refused_before_reading(small_size_cap):
     with pytest.raises(PdfFetchError) as err:
-        await fetch("https://papers.example/a.pdf", lambda r: httpx.Response(200, content=PDF + b"x" * 2000))
+        await fetch(
+            "https://papers.example/a.pdf", lambda r: httpx.Response(200, content=PDF + b"x" * 2000)
+        )
     assert err.value.kind == "too_large"
 
 
@@ -234,7 +255,9 @@ async def test_an_undeclared_oversize_stream_is_stopped_mid_download(small_size_
             yield b"x" * 500
 
     with pytest.raises(PdfFetchError) as err:
-        await fetch("https://papers.example/a.pdf", lambda r: httpx.Response(200, content=pdf_stream()))
+        await fetch(
+            "https://papers.example/a.pdf", lambda r: httpx.Response(200, content=pdf_stream())
+        )
     assert err.value.kind == "too_large"
     assert pulled["chunks"] < 5
 
@@ -245,8 +268,15 @@ async def test_the_default_client_ignores_proxy_and_netrc_settings(monkeypatch):
 
     def capture(**kwargs):
         created.update(kwargs)
-        return real_client(transport=httpx.MockTransport(lambda r: httpx.Response(200, content=PDF)), **kwargs)
+        return real_client(
+            transport=httpx.MockTransport(lambda r: httpx.Response(200, content=PDF)), **kwargs
+        )
 
     monkeypatch.setattr(pdf_fetch.httpx, "AsyncClient", capture)
-    assert await fetch_pdf("https://papers.example/a.pdf", resolve=fake_resolver({"papers.example": [PUBLIC]})) == PDF
+    assert (
+        await fetch_pdf(
+            "https://papers.example/a.pdf", resolve=fake_resolver({"papers.example": [PUBLIC]})
+        )
+        == PDF
+    )
     assert created["trust_env"] is False

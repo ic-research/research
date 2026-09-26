@@ -121,7 +121,9 @@ async def _fetch(url: str, client: httpx.AsyncClient, resolve: Resolver) -> byte
                 if response.status_code in _REDIRECT_STATUSES:
                     location = response.headers.get("location")
                     if not location:
-                        raise PdfFetchError("not_pdf", f"redirect without a location ({response.status_code})")
+                        raise PdfFetchError(
+                            "not_pdf", f"redirect without a location ({response.status_code})"
+                        )
                     current = urljoin(current, location)
                     continue
                 if response.status_code >= 500:
