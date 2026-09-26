@@ -14,6 +14,7 @@ from app.models.note_proposal import NoteProposal
 from app.models.pdf_highlight import PdfHighlight
 from app.models.project import Project
 from app.models.provider_settings import ProviderSettings
+from app.models.source_excerpt import SourceExcerpt
 
 __all__ = [
     "Article",
@@ -28,4 +29,5 @@ __all__ = [
     "PdfHighlight",
     "Project",
     "ProviderSettings",
+    "SourceExcerpt",
 ]
