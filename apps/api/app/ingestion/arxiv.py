@@ -44,6 +44,13 @@ class ArxivError(Exception):
         self.answered = answered
 
 
+def unversioned(arxiv_id: str) -> str:
+    """The paper's id without its version: 1706.03762v5 -> 1706.03762. Every
+    version is the same paper — this is the form stored on Document for the
+    duplicate check (specs/009-arxiv-doi-import, FR-011)."""
+    return _VERSION_SUFFIX.sub("", arxiv_id)
+
+
 def parse_arxiv_id(raw: str) -> str | None:
     """Return a canonical arXiv id, or None if the input is not an arXiv paper."""
     text = (raw or "").strip()
@@ -99,7 +106,7 @@ async def _fetch(
 ) -> tuple[bytes, str]:
     # arXiv's query API answers 406 for a versioned id ("1706.03762v5"), so
     # ask for the paper's title without the version — same paper, same title.
-    title = await _fetch_title(client, _VERSION_SUFFIX.sub("", arxiv_id))
+    title = await _fetch_title(client, unversioned(arxiv_id))
     try:
         data = await fetch_pdf(PDF_URL.format(arxiv_id=arxiv_id), client=client, resolve=resolve)
     except PdfFetchError as exc:

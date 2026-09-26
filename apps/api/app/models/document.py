@@ -48,3 +48,9 @@ class Document(Base):
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     last_opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Where an imported paper came from, for the duplicate check
+    # (specs/009-arxiv-doi-import, FR-011): the arXiv id without its version,
+    # and the DOI lower-cased. Either, both (a DOI whose arXiv preprint is
+    # known) or neither (an uploaded file) may be set.
+    arxiv_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    doi: Mapped[str | None] = mapped_column(String, nullable=True)

@@ -18,7 +18,7 @@
 
 ## Duplicates (FR-011)
 
-- [ ] T010 `document.arxiv_id` / `document.doi` + Alembic `0013`, backfilling `arxiv_id` from `source_filename` for existing arXiv imports (new- and old-style ids)
+- [x] T010 `document.arxiv_id` / `document.doi` + Alembic `0013`, backfilling `arxiv_id` from `source_filename` for existing arXiv imports (new- and old-style ids). Stored forms: the arXiv id without its version (new `unversioned()` helper in `arxiv.py`, shared with the title lookup) and the DOI lower-cased. No indexes (per-project scans of a handful of papers). The migration keeps its own copy of the filename rules rather than importing app code. 20 tests in `test_document_source_ids.py`, including a round trip: for each pasted form, the id the backfill reads back from the saved filename equals the id a new import of the same paper stores, so old imports are caught as duplicates. Ordinary upload names are left alone (a browser's `1706.03762 (1).pdf` too). Run against real Postgres in a throwaway database first: versioned, old-style and subject-class rows backfilled, an uploaded file left NULL, downgrade removes both columns, re-upgrade clean; the scratch database was then dropped. Applied to the real database: at 0013, and its one paper (an uploaded file) untouched. The app still serves the project after an api restart.
 - [ ] T011 `ingest_upload`: duplicate check right after parsing and again after DOI resolution (before any PDF download) → 409 `already_in_project` with `document_id`; store both ids on the new document. Contract tests: same arXiv id twice (and with a different version suffix); DOI whose preprint is already in the project; same paper in another project is allowed; uploaded files never flagged
 
 ## API + UI (FR-001, FR-008, FR-009)
