@@ -50,3 +50,8 @@ apps/web/lib/api.ts                           # quoteToNotes(), citation types
 ## Complexity Tracking
 
 The "Add to notes" append path changes from purely client-side (format text → `patchNote`) to a dedicated endpoint that does the append and the provenance record together. This is the one real structural change outside pure addition — called out here because it touches an existing, already-shipped flow (spec 002/003) rather than only adding new surface area.
+
+## Scope corrections found during implementation
+
+- **No "revise-section" route exists.** `article_writer/graph.py` has a `revise_section` graph, but spec 006's rich-editor rewrite never wired an API route to it — Write only ever calls `generate_article`. T008 wires `attach_citations` into `generate_article` only; there is no second call site today.
+- **`generate_article` had to stop storing markdown.** It previously saved `sections_to_content()`'s markdown-ish output (`## Heading\n\nBody`), relying on the frontend's `toEditorHtml()` to upconvert to real HTML on first load. A raw `<sup>` citation marker embedded in that markdown-ish text would get HTML-escaped by that same upconversion and render as literal text. Added `sections_to_html()` (mirrors `toEditorHtml()`'s conversion, server-side) so generated content is real HTML from the moment it's saved — visually identical to before, but now safe for `attach_citations` to write into.

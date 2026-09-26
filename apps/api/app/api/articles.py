@@ -8,14 +8,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.agents.article_evaluator.graph import run_article_evaluator
 from app.agents.article_writer.graph import run_article_writer
 from app.agents.note_extender.graph import run_note_extender
-from app.api.lookups import first_for, get_project_or_404
+from app.api.lookups import excerpts_for_project, first_for, get_project_or_404
 from app.api.notes import get_or_create_note
+from app.articles.citations import attach_citations
 from app.articles.markdown import (
     content_to_sections,
     html_to_plain_text,
     insert_after_passage,
     looks_like_html,
-    sections_to_content,
+    sections_to_html,
 )
 from app.db.session import get_session
 from app.models.article import Article
@@ -130,13 +131,32 @@ async def generate_article(project_id: uuid.UUID, session: AsyncSession = Depend
         )
 
     article = await first_for(session, Article, "project_id", project_id)
-    content = sections_to_content(result["sections"])
+    # Real HTML from the start, not markdown-ish text the client
+    # upconverts on first load — attach_citations needs an actual <sup>
+    # tag to survive, which markdown-ish content would HTML-escape.
+    content = sections_to_html(result["sections"])
+
+    excerpts = await excerpts_for_project(session, project_id)
+    content, references = attach_citations(
+        content,
+        [
+            {
+                "id": str(excerpt.id),
+                "document_id": str(excerpt.document_id),
+                "page": excerpt.page,
+                "quoted_text": excerpt.quoted_text,
+            }
+            for excerpt in excerpts
+        ],
+    )
+
     if article is not None:
         article.title = result["title"]
         article.content = content
+        article.references = references
         article.updated_at = datetime.now(timezone.utc)
     else:
-        article = Article(project_id=project_id, title=result["title"], content=content)
+        article = Article(project_id=project_id, title=result["title"], content=content, references=references)
         session.add(article)
     proposal = await session.get(ArticleProposal, article.id) if article.id else None
     if proposal is not None:

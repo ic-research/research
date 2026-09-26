@@ -3,6 +3,7 @@ from app.articles.markdown import (
     html_to_plain_text,
     insert_after_passage,
     sections_to_content,
+    sections_to_html,
 )
 
 
@@ -49,3 +50,31 @@ def test_insert_after_passage_in_html_keeps_surrounding_markup():
     html = "<p>Original intro.</p>"
     next_content = insert_after_passage(html, "Original intro.", " Extra.")
     assert next_content == "<p>Original intro. Extra.</p>"
+
+
+def test_sections_to_html_produces_real_html_not_markdown():
+    # generate_article stores this directly (specs/007-citations-references
+    # needs a real <sup> tag to survive, which markdown-ish text would
+    # HTML-escape on the client's next load) — must round-trip through
+    # content_to_sections like any other HTML content.
+    sections = [
+        {"heading": "Overview", "content": "Attention focuses on tokens.\n\nA second paragraph."},
+        {"heading": "Body", "content": "More detail."},
+    ]
+    html = sections_to_html(sections)
+    assert html == (
+        "<h2>Overview</h2><p>Attention focuses on tokens.</p><p>A second paragraph.</p>"
+        "<h2>Body</h2><p>More detail.</p>"
+    )
+    parsed = content_to_sections(html)
+    assert parsed[0]["heading"] == "Overview"
+    assert "Attention focuses on tokens." in parsed[0]["content"]
+    assert parsed[1]["heading"] == "Body"
+
+
+def test_sections_to_html_escapes_special_characters():
+    sections = [{"heading": "A < B", "content": "Uses the <script> tag & such."}]
+    html = sections_to_html(sections)
+    assert "<script>" not in html
+    assert "&lt;script&gt;" in html
+    assert "A &lt; B" in html

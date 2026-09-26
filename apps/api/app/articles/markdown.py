@@ -35,6 +35,31 @@ def sections_to_content(sections: list[dict] | None) -> str:
     return "\n\n".join(blocks)
 
 
+def _paragraphs_html(body: str) -> str:
+    blocks = [b.strip() for b in re.split(r"\n{2,}", body) if b.strip()]
+    return "".join(f"<p>{html.escape(block).replace(chr(10), '<br>')}</p>" for block in blocks)
+
+
+def sections_to_html(sections: list[dict] | None) -> str:
+    """Sections -> real editor HTML directly, mirroring the frontend's
+    toEditorHtml() markdown-fallback conversion (apps/web/lib/articleHtml.ts)
+    so generated content is HTML from the moment it's saved, not markdown-ish
+    text the client upconverts on first load. That upconversion looks
+    identical to the researcher either way, but a raw <sup> citation marker
+    embedded in markdown-ish text would get HTML-escaped by it and show up
+    as literal text instead of rendering — attach_citations needs this to
+    run on real HTML (specs/007-citations-references)."""
+    blocks: list[str] = []
+    for section in sections or []:
+        heading = (section.get("heading") or "").strip()
+        body = (section.get("content") or "").strip()
+        if heading:
+            blocks.append(f"<h2>{html.escape(heading)}</h2>")
+        if body:
+            blocks.append(_paragraphs_html(body))
+    return "".join(blocks)
+
+
 class _PlainTextExtractor(HTMLParser):
     def __init__(self) -> None:
         super().__init__()

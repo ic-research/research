@@ -3,7 +3,11 @@ import uuid
 
 from app.models.article import Article
 from app.models.note import Note
-from tests.factories import make_project
+from app.models.source_excerpt import SourceExcerpt
+from tests.factories import make_document, make_project
+
+LONG_EXCERPT_A = "Mixture-of-Experts models route tokens to a sparse subset of expert subnetworks."
+LONG_EXCERPT_B = "Ternary quantization represents weights using only three discrete levels."
 
 
 def _make_project_with_notes(fake_session, content="Attention lets the model focus on relevant tokens."):
@@ -42,12 +46,115 @@ async def test_generate_creates_a_persisted_article(client, fake_session, monkey
     assert response.status_code == 201
     body = response.json()
     assert body["title"] == "Understanding Attention"
-    assert "## Overview" in body["content"]
+    assert "<h2>Overview</h2>" in body["content"]
     assert "Attention focuses on relevant tokens." in body["content"]
+    assert body["references"] == []
 
     get_response = await client.get(f"/api/projects/{project.id}/article")
     assert get_response.status_code == 200
     assert get_response.json()["title"] == "Understanding Attention"
+
+
+async def test_generate_attaches_a_citation_when_the_draft_echoes_a_source_excerpt(
+    client, fake_session, monkeypatch
+):
+    from app.api import articles as articles_module
+
+    project = _make_project_with_notes(fake_session)
+    document = make_document(fake_session, project=project)
+    excerpt = SourceExcerpt(
+        project_id=project.id, document_id=document.id, page=4, quoted_text=LONG_EXCERPT_A
+    )
+    fake_session.add(excerpt)
+
+    async def fake_run_article_writer(notes_content):
+        return {
+            "status": "complete",
+            "title": "On Sparse Models",
+            "sections": [{"heading": "Overview", "content": LONG_EXCERPT_A}],
+            "error": None,
+        }
+
+    monkeypatch.setattr(articles_module, "run_article_writer", fake_run_article_writer)
+
+    response = await client.post(f"/api/projects/{project.id}/article")
+
+    assert response.status_code == 201
+    body = response.json()
+    assert len(body["references"]) == 1
+    reference = body["references"][0]
+    assert reference["number"] == 1
+    assert reference["document_id"] == str(document.id)
+    assert reference["page"] == 4
+    assert reference["source_excerpt_id"] == str(excerpt.id)
+    assert 'data-citation="1"' in body["content"]
+
+
+async def test_generate_does_not_cite_an_excerpt_the_draft_never_echoes(client, fake_session, monkeypatch):
+    from app.api import articles as articles_module
+
+    project = _make_project_with_notes(fake_session)
+    document = make_document(fake_session, project=project)
+    fake_session.add(
+        SourceExcerpt(project_id=project.id, document_id=document.id, page=1, quoted_text=LONG_EXCERPT_A)
+    )
+
+    async def fake_run_article_writer(notes_content):
+        return {
+            "status": "complete",
+            "title": "Unrelated Draft",
+            "sections": [{"heading": "Overview", "content": "Something completely unrelated."}],
+            "error": None,
+        }
+
+    monkeypatch.setattr(articles_module, "run_article_writer", fake_run_article_writer)
+
+    response = await client.post(f"/api/projects/{project.id}/article")
+
+    assert response.status_code == 201
+    assert response.json()["references"] == []
+
+
+async def test_regenerate_reassigns_citation_numbers_by_new_appearance_order(
+    client, fake_session, monkeypatch
+):
+    from app.api import articles as articles_module
+
+    project = _make_project_with_notes(fake_session)
+    document = make_document(fake_session, project=project)
+    excerpt_a = SourceExcerpt(
+        project_id=project.id, document_id=document.id, page=1, quoted_text=LONG_EXCERPT_A
+    )
+    excerpt_b = SourceExcerpt(
+        project_id=project.id, document_id=document.id, page=2, quoted_text=LONG_EXCERPT_B
+    )
+    fake_session.add(excerpt_a)
+    fake_session.add(excerpt_b)
+
+    drafts = [
+        f"{LONG_EXCERPT_B} {LONG_EXCERPT_A}",  # B appears first
+        f"{LONG_EXCERPT_A} {LONG_EXCERPT_B}",  # A appears first on regenerate
+    ]
+
+    async def fake_run_article_writer(notes_content):
+        return {
+            "status": "complete",
+            "title": "Draft",
+            "sections": [{"heading": "Overview", "content": drafts.pop(0)}],
+            "error": None,
+        }
+
+    monkeypatch.setattr(articles_module, "run_article_writer", fake_run_article_writer)
+
+    first = await client.post(f"/api/projects/{project.id}/article")
+    first_refs = {r["source_excerpt_id"]: r["number"] for r in first.json()["references"]}
+    assert first_refs[str(excerpt_b.id)] == 1
+    assert first_refs[str(excerpt_a.id)] == 2
+
+    second = await client.post(f"/api/projects/{project.id}/article")
+    second_refs = {r["source_excerpt_id"]: r["number"] for r in second.json()["references"]}
+    assert second_refs[str(excerpt_a.id)] == 1
+    assert second_refs[str(excerpt_b.id)] == 2
 
 
 async def test_generate_failure_leaves_no_article_created(client, fake_session, monkeypatch):

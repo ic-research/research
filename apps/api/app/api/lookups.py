@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.document import Document, IngestionStatus
 from app.models.project import Project
+from app.models.source_excerpt import SourceExcerpt
 
 
 async def rows_for(session: AsyncSession, model, attr: str, value) -> list:
@@ -43,3 +44,7 @@ async def ready_documents_for_project(session: AsyncSession, project_id: uuid.UU
         for document in await documents_for_project(session, project_id)
         if document.ingestion_status == IngestionStatus.READY
     ]
+
+
+async def excerpts_for_project(session: AsyncSession, project_id: uuid.UUID) -> list[SourceExcerpt]:
+    return await rows_for(session, SourceExcerpt, "project_id", project_id)

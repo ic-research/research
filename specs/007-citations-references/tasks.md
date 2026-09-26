@@ -13,8 +13,8 @@
 
 - [x] T006 `article.references` JSONB column + Alembic migration
 - [x] T007 `app/articles/citations.py`: `attach_citations(html, excerpts) -> (html, references)`, reusing `find_plain_text_span`'s whitespace-tolerant matching; assigns citation numbers in first-appearance order, reuses a number for a repeated excerpt (FR-005), skips excerpts below a minimum length (spec's Edge Cases)
-- [ ] T008 Wire `attach_citations` into the generate and revise-section route handlers (`articles.py`) after the writer graph returns, before saving
-- [ ] T009 Unit tests: single citation, repeated-excerpt reuse, no spurious match on unrelated text, minimum-length cutoff, full regeneration reassigns numbers (FR-010)
+- [x] T008 Wire `attach_citations` into the generate route handler (`articles.py`), after the writer graph returns, before saving. Scope note: a "revise-section" route doesn't actually exist in this codebase (`article_writer/graph.py` has a `revise_section` graph, but spec 006's rich-editor rewrite never wired a route to it) — only `generate_article` produces new writer output today, so that's the only wiring point. Also had to add `sections_to_html()` (real HTML, not `sections_to_content()`'s markdown-ish text) since a raw `<sup>` citation marker embedded in markdown-ish content gets HTML-escaped by the frontend's client-side upconversion and shows as literal text instead of rendering.
+- [x] T009 Unit + contract tests: single citation, no spurious match on unrelated text, minimum-length cutoff (all in test_citations.py, T007); plus integration-level: citation attached when a real excerpt is echoed, no citation when it isn't, and full regeneration reassigns numbers by the new draft's appearance order (FR-010) — all in test_articles_api.py. Verified live against the real API/LLM: quoted two PDF passages into notes, regenerated, got a real citation with the correct document/page, and confirmed `[1]` renders as an actual superscript in the browser (not escaped literal text).
 
 ## Editor rendering & references list (FR-006)
 
