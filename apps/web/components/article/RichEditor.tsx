@@ -45,16 +45,23 @@ function acceptImage(file: File): string | null {
   return null;
 }
 
+export interface CitationClickPayload {
+  documentId: string;
+  page: number;
+}
+
 export function RichEditor({
   content,
   editable,
   onChange,
   onReady,
+  onCitationClick,
 }: {
   content: string;
   editable: boolean;
   onChange: (html: string) => void;
   onReady?: (editor: Editor | null) => void;
+  onCitationClick?: (payload: CitationClickPayload) => void;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -64,6 +71,8 @@ export function RichEditor({
   onChangeRef.current = onChange;
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
+  const onCitationClickRef = useRef(onCitationClick);
+  onCitationClickRef.current = onCitationClick;
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -120,6 +129,15 @@ export function RichEditor({
         if (!file) return false;
         event.preventDefault();
         void insertImageRef.current(file);
+        return true;
+      },
+      handleClick(_view, _pos, event) {
+        const citationEl = (event.target as HTMLElement | null)?.closest("span.citation");
+        if (!citationEl) return false;
+        const documentId = citationEl.getAttribute("data-doc");
+        const page = Number(citationEl.getAttribute("data-page"));
+        if (!documentId || !page) return false;
+        onCitationClickRef.current?.({ documentId, page });
         return true;
       },
     },

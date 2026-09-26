@@ -9,6 +9,7 @@ import { ArticleCanvas } from "@/components/article/ArticleView";
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
 import { useArticle } from "@/components/article/useArticle";
 import { NotesEditor } from "@/components/notes/NotesEditor";
+import { useToast } from "@/components/toast/ToastProvider";
 import { ActionButton } from "@/components/ui/ActionButton";
 import {
   DocumentDetail,
@@ -29,10 +30,12 @@ type RailTab = "notes" | "review";
 export function WriteStudio({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [peekDocument, setPeekDocument] = useState<DocumentDetail | null>(null);
+  const [peekPage, setPeekPage] = useState<number | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [paperPeek, setPaperPeek] = useState(false);
   const [rail, setRail] = useState<RailTab>("notes");
   const session = useArticle(projectId, () => setRail("review"));
+  const { showToast } = useToast();
 
   useEffect(() => {
     getProject(projectId)
@@ -55,6 +58,18 @@ export function WriteStudio({ projectId }: { projectId: string }) {
   }, [project]);
 
   const ignoreCapture = useCallback(() => undefined, []);
+
+  // ArticleCanvas already checked the citation's document is still in the
+  // project (T013) before calling this — just open/switch Paper peek and
+  // jump to the page (T012).
+  function handleCitationClick({ documentId, page }: { documentId: string; page: number }) {
+    setPaperPeek(true);
+    setPeekPage(page);
+    if (peekDocument?.id === documentId) return;
+    getDocument(documentId)
+      .then(setPeekDocument)
+      .catch(() => showToast("Could not open the source paper.", "error"));
+  }
 
   if (error) {
     return <p className="p-8 text-sm text-destructive">{error}</p>;
@@ -111,6 +126,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
               documentId={peekDocument.id}
               fileUrl={getDocumentFileUrl(peekDocument.id)}
               fileName={peekDocument.title}
+              initialPage={peekPage}
               askEnabled={false}
               onTextSelected={ignoreCapture}
               onAddToNotes={ignoreCapture}
@@ -120,7 +136,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
         )}
 
         <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-4">
-          <ArticleCanvas session={session} documents={project.documents} />
+          <ArticleCanvas session={session} documents={project.documents} onCitationClick={handleCitationClick} />
         </section>
 
         <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">

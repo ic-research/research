@@ -443,17 +443,24 @@ body {
 
 /* AI-attached citation marker (specs/007-citations-references) — ai token,
    matching the app-wide convention that this accent is reserved for
-   AI-authored content, never a plain interactive control. A <span>, not a
-   real <sup>: the editor's Superscript mark unconditionally claims every
-   <sup> tag on parse with no way to prioritize past it, silently stripping
-   the source document/page — see citationNode.ts. vertical-align + font-size
-   reproduce the superscript look without the tag collision. */
+   AI-authored content. Clickable (RichEditor's handleClick opens Paper peek
+   to the source page — T012), hence the pointer + hover underline despite
+   the ai-content styling otherwise implying "not a plain interactive
+   control" elsewhere in this file. A <span>, not a real <sup>: the editor's
+   Superscript mark unconditionally claims every <sup> tag on parse with no
+   way to prioritize past it, silently stripping the source document/page —
+   see citationNode.ts. vertical-align + font-size reproduce the superscript
+   look without the tag collision. */
 .article-prose span.citation {
   vertical-align: super;
   font-size: 0.75em;
   color: rgb(var(--ai));
   font-weight: 600;
-  cursor: default;
+  cursor: pointer;
+}
+
+.article-prose span.citation:hover {
+  text-decoration: underline;
 }
 
 .article-prose ul[data-type="taskList"] {

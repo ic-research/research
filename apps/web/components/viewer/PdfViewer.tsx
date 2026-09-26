@@ -117,6 +117,7 @@ export function PdfViewer({
   documentId,
   fileUrl,
   fileName = "paper",
+  initialPage,
   onTextSelected,
   onAddToNotes,
   onRegionCaptured,
@@ -125,6 +126,13 @@ export function PdfViewer({
   documentId?: string;
   fileUrl: string;
   fileName?: string;
+  /** Jump here once the document has loaded — e.g. a citation click asking
+   * for a specific page (specs/007-citations-references, T012). Re-applies
+   * whenever this changes, even without the document itself changing (two
+   * citations into the same paper), but only once per (documentId, page)
+   * pair — it's an initial jump, not a lock the researcher's own scrolling
+   * would fight. */
+  initialPage?: number;
   onTextSelected: (text: string) => void;
   onAddToNotes: (text: string, page: number) => void;
   onRegionCaptured: (file: File) => void;
@@ -172,6 +180,7 @@ export function PdfViewer({
   const findRangesRef = useRef<Range[]>([]);
   const highlightsReadyRef = useRef(false);
   const skipHighlightSaveRef = useRef(true);
+  const appliedInitialPageKeyRef = useRef<string | null>(null);
   const onTextLayerReady = useCallback(() => {
     setTextReady((n) => n + 1);
   }, []);
@@ -213,6 +222,7 @@ export function PdfViewer({
     setReloadNonce(0);
     highlightsReadyRef.current = false;
     skipHighlightSaveRef.current = true;
+    appliedInitialPageKeyRef.current = null;
 
     if (!documentId) {
       highlightsReadyRef.current = true;
@@ -243,6 +253,14 @@ export function PdfViewer({
       cancelled = true;
     };
   }, [fileUrl, documentId]);
+
+  useEffect(() => {
+    if (!initialPage || !documentId || numPages === 0) return;
+    const key = `${documentId}:${initialPage}`;
+    if (appliedInitialPageKeyRef.current === key) return;
+    appliedInitialPageKeyRef.current = key;
+    goToPage(initialPage);
+  }, [initialPage, documentId, numPages]);
 
   useEffect(() => {
     if (!documentId || !highlightsReadyRef.current) return;

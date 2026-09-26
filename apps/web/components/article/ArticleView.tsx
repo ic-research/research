@@ -32,10 +32,16 @@ export function ArticleCanvas({
   session,
   documents = [],
   showEvaluation = false,
+  onCitationClick,
 }: {
   session: ArticleSession;
   documents?: DocumentSummary[];
   showEvaluation?: boolean;
+  /** Navigate to a citation's source (T012) — only called for a document
+   * still in the project; a citation pointing to one that's been removed
+   * is reported here instead (T013), since `documents` is already in
+   * scope at this level. */
+  onCitationClick?: (payload: { documentId: string; page: number }) => void;
 }) {
   const {
     article,
@@ -64,6 +70,14 @@ export function ArticleCanvas({
 
   function documentTitle(documentId: string): string {
     return documents.find((doc) => doc.id === documentId)?.title ?? "Unknown source";
+  }
+
+  function handleCitationClick(payload: { documentId: string; page: number }) {
+    if (!documents.some((doc) => doc.id === payload.documentId)) {
+      showToast("This citation's source is no longer in this project.", "error");
+      return;
+    }
+    onCitationClick?.(payload);
   }
 
   async function handleExport(format: ExportFormat | "pdf") {
@@ -150,6 +164,7 @@ export function ArticleCanvas({
         onReady={(next) => {
           editorRef.current = next;
         }}
+        onCitationClick={handleCitationClick}
       />
 
       {(article.references ?? []).length > 0 && (
