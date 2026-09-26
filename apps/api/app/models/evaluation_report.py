@@ -26,6 +26,10 @@ class EvaluationReport(Base):
     )
     coverage_gaps: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     unsupported_claims: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
+    # Factual claims whose sentence carries no citation (specs/007, FR-008) —
+    # the model picks the claims, app.articles.citations.uncited_claims
+    # decides which lack a citation.
+    uncited_claims: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     overall_assessment: Mapped[str] = mapped_column(Text, nullable=False)
     evaluated_article_version: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

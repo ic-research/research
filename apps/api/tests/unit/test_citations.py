@@ -2,7 +2,7 @@
 substring-matching step that attaches numbered citations after generate/
 revise, never by asking the writer (specs/007-citations-references)."""
 
-from app.articles.citations import attach_citations
+from app.articles.citations import attach_citations, uncited_claims
 
 LONG_TEXT_A = "Mixture-of-Experts models route tokens to a sparse subset of experts."
 LONG_TEXT_B = "Ternary quantization represents weights using only three levels."
@@ -101,3 +101,47 @@ def test_multiple_distinct_excerpts_each_get_their_own_citation():
     assert len(references) == 2
     assert {r["number"] for r in references} == {1, 2}
     assert new_content.count("data-citation") == 2
+
+
+# uncited_claims: the model picks which sentences are factual claims; these
+# tests pin down the deterministic part — whether each one is cited.
+
+CITE = '<span class="citation" data-citation="1" data-doc="doc1" data-page="3">[1]</span>'
+CITED = "Ternary quantization represents weights using only three levels."
+UNCITED = "Dropless routing increases memory use."
+
+
+def test_mixed_draft_reports_exactly_the_uncited_claim():
+    content = f"<p>{CITED}{CITE} {UNCITED}</p>"
+    assert uncited_claims(content, [CITED, UNCITED]) == [UNCITED]
+
+
+def test_citation_in_the_middle_of_a_sentence_counts():
+    content = f"<p>Experts are sparse{CITE} and routed by a learned gate.</p>"
+    assert uncited_claims(content, ["Experts are sparse and routed by a learned gate."]) == []
+
+
+def test_claim_quoting_part_of_a_cited_sentence_counts_as_cited():
+    content = f"<p>Experts are sparse, as the router selects only a few of them.{CITE}</p>"
+    assert uncited_claims(content, ["Experts are sparse"]) == []
+
+
+def test_claim_quoted_with_its_citation_number_still_matches():
+    content = f"<p>{CITED}{CITE}</p><p>{UNCITED}</p>"
+    assert uncited_claims(content, [f"{CITED}[1]", UNCITED]) == [UNCITED]
+
+
+def test_a_citation_on_the_previous_sentence_does_not_cover_the_next():
+    content = f"<p>{CITED}{CITE}</p><p>{UNCITED}</p>"
+    assert uncited_claims(content, [UNCITED]) == [UNCITED]
+
+
+def test_claim_not_found_in_the_draft_is_not_reported():
+    # A paraphrase can't be checked against the draft, so it isn't flagged.
+    content = f"<p>{UNCITED}</p>"
+    assert uncited_claims(content, ["Routing without drops uses more memory."]) == []
+
+
+def test_draft_without_citations_reports_every_quoted_claim():
+    content = f"<p>{CITED} {UNCITED}</p>"
+    assert uncited_claims(content, [CITED, UNCITED]) == [CITED, UNCITED]

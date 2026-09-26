@@ -61,3 +61,37 @@ test("a citation whose paper was removed explains why instead of opening nothing
   await expect(page.getByText("This citation's source is no longer in this project.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Paper peek" })).toHaveAttribute("aria-pressed", "false");
 });
+
+test("the evaluation lists factual claims that have no citation", async ({ page }) => {
+  await mockSampleDocument(page);
+  const updatedAt = new Date().toISOString();
+  await page.route(`**/api/projects/${PROJECT_ID}/article`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: ARTICLE_ID,
+        title: "Draft",
+        content: "<p>Dropless routing increases memory use.</p>",
+        updated_at: updatedAt,
+        references: [],
+        evaluation: {
+          coverage_gaps: [],
+          unsupported_claims: [],
+          uncited_claims: ["Dropless routing increases memory use."],
+          overall_assessment: "One claim is not cited.",
+          stale: false,
+        },
+        pending_proposal: null,
+      }),
+    });
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await page.getByRole("tab", { name: "Review" }).click();
+
+  const review = page.getByRole("tabpanel", { name: "Review" });
+  await expect(review.getByText("Claims without a citation")).toBeVisible();
+  await expect(review.getByText("Dropless routing increases memory use.")).toBeVisible();
+  await expect(review.getByText(/No coverage gaps/)).toHaveCount(0);
+});

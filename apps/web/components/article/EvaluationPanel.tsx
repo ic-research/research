@@ -9,7 +9,10 @@ import { EvaluationRead } from "@/lib/api";
  * changed (FR-011) — the report itself is never deleted or hidden, just
  * flagged (research.md §2). */
 export function EvaluationPanel({ evaluation }: { evaluation: EvaluationRead }) {
-  const hasIssues = evaluation.coverage_gaps.length > 0 || evaluation.unsupported_claims.length > 0;
+  // Absent on reports (and test fixtures) written before citations existed.
+  const uncited = evaluation.uncited_claims ?? [];
+  const hasIssues =
+    evaluation.coverage_gaps.length > 0 || evaluation.unsupported_claims.length > 0 || uncited.length > 0;
 
   return (
     <div
@@ -30,7 +33,7 @@ export function EvaluationPanel({ evaluation }: { evaluation: EvaluationRead }) 
       {!hasIssues && (
         <p className="flex items-center gap-1.5 text-xs text-success">
           <CheckCircle2 className="h-3.5 w-3.5" />
-          No coverage gaps or unsupported claims found.
+          No coverage gaps, unsupported claims, or uncited claims found.
         </p>
       )}
 
@@ -48,12 +51,25 @@ export function EvaluationPanel({ evaluation }: { evaluation: EvaluationRead }) 
       )}
 
       {evaluation.unsupported_claims.length > 0 && (
-        <div>
+        <div className="mb-2">
           <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             Unsupported claims
           </p>
           <ul className="list-inside list-disc text-sm text-foreground">
             {evaluation.unsupported_claims.map((claim, i) => (
+              <li key={i}>{claim}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {uncited.length > 0 && (
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            Claims without a citation
+          </p>
+          <ul className="list-inside list-disc text-sm text-foreground">
+            {uncited.map((claim, i) => (
               <li key={i}>{claim}</li>
             ))}
           </ul>

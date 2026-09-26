@@ -15,6 +15,9 @@ class _EvaluateResponse(BaseModel):
     coverage_gaps: list[str]
     unsupported_claims: list[str]
     overall_assessment: str
+    # Quoted verbatim so app.articles.citations.uncited_claims can find each
+    # one in the draft and check it for a citation deterministically.
+    factual_claims: list[str] = []
 
 
 class EvaluateState(TypedDict):
@@ -24,6 +27,7 @@ class EvaluateState(TypedDict):
     coverage_gaps: list[str] | None
     unsupported_claims: list[str] | None
     overall_assessment: str | None
+    factual_claims: list[str] | None
     status: str  # "pending" | "complete" | "failed"
     error: str | None
 
@@ -36,7 +40,13 @@ def _build_prompt(state: EvaluateState) -> str:
         "the draft (coverage_gaps) and any statements in the draft that are NOT "
         "supported by the notes (unsupported_claims). If you find none of either, "
         "return empty lists and say so plainly in overall_assessment — never "
-        "leave overall_assessment ambiguous about whether issues were found.\n\n"
+        "leave overall_assessment ambiguous about whether issues were found. "
+        "Separately, list every sentence in the draft that states a factual "
+        "claim (factual_claims), quoted exactly as it appears in the draft — "
+        "not paraphrased. Leave out transitions, headings, and statements of "
+        "what the article will cover. Bracketed numbers like [1] are citations; "
+        "you may omit them from the quote. Do not mention this list in "
+        "overall_assessment, which is written for the author.\n\n"
         f"Notes:\n{state['notes_content']}\n\n"
         f"Draft title: {state['article_title']}\n\n"
         f"Draft sections:\n{sections_text}"
@@ -52,6 +62,7 @@ async def evaluate_node(state: EvaluateState) -> EvaluateState:
         "coverage_gaps": result.coverage_gaps,
         "unsupported_claims": result.unsupported_claims,
         "overall_assessment": result.overall_assessment,
+        "factual_claims": result.factual_claims,
         "status": "complete",
         "error": None,
     }
@@ -84,6 +95,7 @@ async def run_article_evaluator(
         "coverage_gaps": None,
         "unsupported_claims": None,
         "overall_assessment": None,
+        "factual_claims": None,
         "status": "pending",
         "error": None,
     }

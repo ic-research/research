@@ -199,6 +199,37 @@ async def test_patch_article_saves_content(client, fake_session):
     assert article.content == "Hello from the editor."
 
 
+async def test_patch_with_unchanged_content_keeps_the_evaluation_fresh(client, fake_session, monkeypatch):
+    # The editor autosaves on load with byte-identical content; that must not
+    # mark an evaluation of this exact draft as stale.
+    from app.api import articles as articles_module
+
+    project = make_project(fake_session)
+    article = Article(project_id=project.id, title="Draft", content="<p>Same.</p>")
+    fake_session.add(article)
+    await fake_session.refresh(article)
+
+    async def fake_run_article_evaluator(notes_content, article_title, article_sections):
+        return {
+            "status": "complete",
+            "coverage_gaps": [],
+            "unsupported_claims": [],
+            "overall_assessment": "Fine.",
+            "error": None,
+        }
+
+    monkeypatch.setattr(articles_module, "run_article_evaluator", fake_run_article_evaluator)
+    await client.post(f"/api/articles/{article.id}/evaluate")
+
+    await client.patch(f"/api/articles/{article.id}", json={"title": "Draft", "content": "<p>Same.</p>"})
+    unchanged = await client.get(f"/api/projects/{project.id}/article")
+    assert unchanged.json()["evaluation"]["stale"] is False
+
+    await client.patch(f"/api/articles/{article.id}", json={"content": "<p>Edited.</p>"})
+    edited = await client.get(f"/api/projects/{project.id}/article")
+    assert edited.json()["evaluation"]["stale"] is True
+
+
 async def test_regenerate_replaces_the_same_article_row(client, fake_session, monkeypatch):
     from app.api import articles as articles_module
 
@@ -253,6 +284,46 @@ async def test_evaluate_returns_report_and_updates_get_response(client, fake_ses
 
     get_response = await client.get(f"/api/projects/{project.id}/article")
     assert get_response.json()["evaluation"]["overall_assessment"] == "No issues found."
+
+
+async def test_evaluate_flags_only_the_factual_claim_without_a_citation(client, fake_session, monkeypatch):
+    from app.api import articles as articles_module
+
+    project = make_project(fake_session)
+    cited = "Ternary quantization represents weights using only three levels."
+    uncited = "Dropless routing increases memory use."
+    article = Article(
+        project_id=project.id,
+        title="Draft",
+        content=(
+            f"<h2>Overview</h2><p>{cited}"
+            '<span class="citation" data-citation="1" data-doc="doc1" data-page="3">[1]</span>'
+            f" {uncited}</p>"
+        ),
+    )
+    fake_session.add(article)
+    await fake_session.refresh(article)
+
+    async def fake_run_article_evaluator(notes_content, article_title, article_sections):
+        # The model says both are factual claims; only the endpoint's own
+        # check decides which one lacks a citation.
+        return {
+            "status": "complete",
+            "coverage_gaps": [],
+            "unsupported_claims": [],
+            "overall_assessment": "Mostly supported.",
+            "factual_claims": [cited, uncited],
+            "error": None,
+        }
+
+    monkeypatch.setattr(articles_module, "run_article_evaluator", fake_run_article_evaluator)
+
+    response = await client.post(f"/api/articles/{article.id}/evaluate")
+
+    assert response.status_code == 200
+    assert response.json()["uncited_claims"] == [uncited]
+    get_response = await client.get(f"/api/projects/{project.id}/article")
+    assert get_response.json()["evaluation"]["uncited_claims"] == [uncited]
 
 
 async def test_extend_article_does_not_mutate_content(client, fake_session, monkeypatch):

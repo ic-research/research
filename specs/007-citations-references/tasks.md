@@ -28,8 +28,8 @@
 
 ## Evaluator (FR-008)
 
-- [ ] T014 `article_evaluator`: new finding category for sentences that read as factual claims but carry no citation marker, distinct from existing coverage-gap findings
-- [ ] T015 Unit test: mixed cited/uncited draft produces exactly the uncited sentence as a finding
+- [x] T014 `article_evaluator`: new finding category for sentences that read as factual claims but carry no citation marker, distinct from existing coverage-gap findings. Per Principle VI the model only *quotes* the draft's factual-claim sentences (`factual_claims`); whether each is cited is decided deterministically by `uncited_claims()` in `app/articles/citations.py` (locates the quote in the citation-stripped text, extends to sentence end, checks for a marker in that span). Paraphrased quotes that can't be located are dropped rather than guessed at. Stored as `evaluation_report.uncited_claims` (migration 0012) and shown in the Review tab as "Claims without a citation". Found while verifying live: the editor autosaves identical content on every page load, and each save bumped `updated_at`, so every evaluation showed as stale on the next visit — `PATCH /api/articles/{id}` now only bumps `updated_at` when title or content actually changed.
+- [x] T015 Unit test: mixed cited/uncited draft produces exactly the uncited sentence as a finding. Plus edge cases in `test_citations.py` (mid-sentence marker, fragment of a cited sentence, quote including `[1]`, citation on the previous sentence not covering the next, paraphrase dropped), a contract test through `POST .../evaluate`, a graph test for the pass-through, a contract test for the no-op autosave, and a Playwright test for the Review-tab section.
 
 ## Manual citation insert (FR-009) — P3, can ship after the above
 

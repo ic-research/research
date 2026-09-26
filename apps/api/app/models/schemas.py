@@ -198,6 +198,7 @@ class EvaluationRead(BaseModel):
 
     coverage_gaps: list[str]
     unsupported_claims: list[str]
+    uncited_claims: list[str] = []
     overall_assessment: str
     stale: bool
 

@@ -417,6 +417,7 @@ export async function discardProposal(noteId: string): Promise<void> {
 export interface EvaluationRead {
   coverage_gaps: string[];
   unsupported_claims: string[];
+  uncited_claims: string[];
   overall_assessment: string;
   stale: boolean;
 }

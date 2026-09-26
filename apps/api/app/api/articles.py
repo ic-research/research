@@ -10,7 +10,7 @@ from app.agents.article_writer.graph import run_article_writer
 from app.agents.note_extender.graph import run_note_extender
 from app.api.lookups import excerpts_for_project, first_for, get_project_or_404
 from app.api.notes import get_or_create_note
-from app.articles.citations import attach_citations
+from app.articles.citations import attach_citations, uncited_claims
 from app.articles.markdown import (
     content_to_sections,
     html_to_plain_text,
@@ -67,6 +67,9 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
         evaluation = EvaluationRead(
             coverage_gaps=report.coverage_gaps,
             unsupported_claims=report.unsupported_claims,
+            # Reports written before this field existed (or not yet flushed)
+            # have no value here yet.
+            uncited_claims=report.uncited_claims or [],
             overall_assessment=report.overall_assessment,
             stale=report.evaluated_article_version != article.updated_at,
         )
@@ -102,11 +105,16 @@ async def patch_article(
     session: AsyncSession = Depends(get_session),
 ):
     article = await _get_article_or_404(session, article_id)
-    if body.title is not None:
+    changed = False
+    if body.title is not None and body.title != article.title:
         article.title = body.title
-    if body.content is not None:
+        changed = True
+    if body.content is not None and body.content != article.content:
         article.content = body.content
-    article.updated_at = datetime.now(timezone.utc)
+        changed = True
+    # An autosave that changes nothing must not mark the evaluation stale.
+    if changed:
+        article.updated_at = datetime.now(timezone.utc)
     await session.commit()
     await session.refresh(article)
     return await _to_article_read(session, article)
@@ -183,10 +191,13 @@ async def evaluate_article(article_id: uuid.UUID, session: AsyncSession = Depend
             ).model_dump(),
         )
 
+    uncited = uncited_claims(article.content, result.get("factual_claims") or [])
+
     report = await session.get(EvaluationReport, article.id)
     if report is not None:
         report.coverage_gaps = result["coverage_gaps"]
         report.unsupported_claims = result["unsupported_claims"]
+        report.uncited_claims = uncited
         report.overall_assessment = result["overall_assessment"]
         report.evaluated_article_version = article.updated_at
     else:
@@ -194,6 +205,7 @@ async def evaluate_article(article_id: uuid.UUID, session: AsyncSession = Depend
             article_id=article.id,
             coverage_gaps=result["coverage_gaps"],
             unsupported_claims=result["unsupported_claims"],
+            uncited_claims=uncited,
             overall_assessment=result["overall_assessment"],
             evaluated_article_version=article.updated_at,
         )
@@ -203,6 +215,7 @@ async def evaluate_article(article_id: uuid.UUID, session: AsyncSession = Depend
     return EvaluationRead(
         coverage_gaps=report.coverage_gaps,
         unsupported_claims=report.unsupported_claims,
+        uncited_claims=report.uncited_claims,
         overall_assessment=report.overall_assessment,
         stale=False,
     )

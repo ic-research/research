@@ -60,6 +60,35 @@ async def test_evaluate_node_reports_gaps_and_claims_when_found():
     assert len(result["unsupported_claims"]) == 1
 
 
+async def test_evaluate_node_passes_quoted_factual_claims_through():
+    from app.agents.article_evaluator.graph import _EvaluateResponse, evaluate_node
+
+    fake_response = _EvaluateResponse(
+        coverage_gaps=[],
+        unsupported_claims=[],
+        overall_assessment="No issues found.",
+        factual_claims=["Experts are sparse."],
+    )
+    fake_model = MagicMock()
+    fake_model.with_structured_output.return_value.ainvoke = AsyncMock(return_value=fake_response)
+
+    with patch("app.agents.article_evaluator.graph.get_chat_model", return_value=fake_model):
+        state = {
+            "notes_content": "notes",
+            "article_title": "Draft",
+            "article_sections": [{"heading": "H", "content": "Experts are sparse."}],
+            "coverage_gaps": None,
+            "unsupported_claims": None,
+            "overall_assessment": None,
+            "factual_claims": None,
+            "status": "pending",
+            "error": None,
+        }
+        result = await evaluate_node(state)
+
+    assert result["factual_claims"] == ["Experts are sparse."]
+
+
 async def test_run_article_evaluator_marks_failed_on_model_error(monkeypatch):
     from app.agents.article_evaluator import graph as graph_module
 
