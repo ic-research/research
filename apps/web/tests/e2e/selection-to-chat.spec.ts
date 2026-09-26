@@ -21,8 +21,10 @@ test("selecting text offers Add to chat and fills the input after choosing it", 
   await expect(page.getByLabel("chat-input")).toHaveValue(EXPECTED_TEXT);
 });
 
-test("selecting text can append the passage to notes", async ({ page }) => {
+test("selecting text can append the passage to notes and records its source", async ({ page }) => {
   const noteId = "44444444-4444-4444-4444-444444444444";
+  let noteContent = "";
+  let quoteRequestBody: { quoted_text?: string; document_id?: string; page?: number } | null = null;
 
   await mockSampleDocument(page);
   await page.route(`**/api/projects/${PROJECT_ID}/note`, async (route) => {
@@ -31,20 +33,21 @@ test("selecting text can append the passage to notes", async ({ page }) => {
       contentType: "application/json",
       body: JSON.stringify({
         note_id: noteId,
-        content: "",
+        content: noteContent,
         updated_at: new Date().toISOString(),
         pending_proposal: null,
       }),
     });
   });
-  await page.route(`**/api/notes/${noteId}`, async (route) => {
-    const posted = route.request().postDataJSON() as { content?: string };
+  await page.route(`**/api/projects/${PROJECT_ID}/notes/quote`, async (route) => {
+    quoteRequestBody = route.request().postDataJSON();
+    noteContent = `${quoteRequestBody?.quoted_text ?? ""}\n`;
     await route.fulfill({
       status: 200,
       contentType: "application/json",
       body: JSON.stringify({
         note_id: noteId,
-        content: posted.content ?? "",
+        content: noteContent,
         updated_at: new Date().toISOString(),
         pending_proposal: null,
       }),
@@ -57,6 +60,8 @@ test("selecting text can append the passage to notes", async ({ page }) => {
 
   await expect(page.getByRole("tab", { name: "Notes" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("notes-editor")).toHaveValue(`${EXPECTED_TEXT}\n`);
+  expect(quoteRequestBody).toMatchObject({ quoted_text: EXPECTED_TEXT, document_id: DOCUMENT_ID });
+  expect(typeof quoteRequestBody?.page).toBe("number");
 });
 
 test("a still-processing document opens the viewer with chat locked", async ({ page }) => {

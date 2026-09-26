@@ -126,7 +126,7 @@ export function PdfViewer({
   fileUrl: string;
   fileName?: string;
   onTextSelected: (text: string) => void;
-  onAddToNotes: (text: string) => void;
+  onAddToNotes: (text: string, page: number) => void;
   onRegionCaptured: (file: File) => void;
   askEnabled?: boolean;
 }) {
@@ -156,7 +156,7 @@ export function PdfViewer({
   const [captureMode, setCaptureMode] = useState(false);
   const [cropStart, setCropStart] = useState<{ x: number; y: number } | null>(null);
   const [cropCurrent, setCropCurrent] = useState<{ x: number; y: number } | null>(null);
-  const [menu, setMenu] = useState<{ text: string; top: number; left: number } | null>(null);
+  const [menu, setMenu] = useState<{ text: string; top: number; left: number; page: number } | null>(null);
   const viewerRef = useRef<HTMLDivElement>(null);
   const pagePaneRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -647,8 +647,10 @@ export function PdfViewer({
       setMenu(null);
       return;
     }
+    const pageEl = pageElementForRange(range);
+    const page = pageEl ? Number(pageEl.dataset.pageNumber) || currentPage : currentPage;
     setSelectedHighlightId(null);
-    setMenu({ text, ...position });
+    setMenu({ text, page, ...position });
   }
 
   function handleCropMouseDown(event: React.MouseEvent<HTMLDivElement>) {
@@ -957,7 +959,7 @@ export function PdfViewer({
             dismissSelection();
           }}
           onAddToNotes={() => {
-            onAddToNotes(menu.text);
+            onAddToNotes(menu.text, menu.page);
             dismissSelection();
           }}
         />

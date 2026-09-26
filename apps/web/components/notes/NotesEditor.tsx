@@ -38,10 +38,19 @@ export function NotesEditor({
   projectId,
   quoteToAppend,
   onQuoteConsumed,
+  externalContent,
+  onExternalContentConsumed,
 }: {
   projectId: string;
   quoteToAppend?: string | null;
   onQuoteConsumed?: () => void;
+  /** A note content value already saved server-side (e.g. by quoting a PDF
+   * passage into notes, which records its source atomically — see
+   * quoteIntoNotes()) that this editor should just adopt, with no further
+   * formatting or save of its own. Distinct from `quoteToAppend`, which is
+   * raw text this editor formats and saves itself (no source to record). */
+  externalContent?: string | null;
+  onExternalContentConsumed?: () => void;
 }) {
   const { showToast } = useToast();
   const [noteId, setNoteId] = useState<string | null>(null);
@@ -57,6 +66,7 @@ export function NotesEditor({
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedRef = useRef(false);
   const appendedQuoteRef = useRef<string | null>(null);
+  const syncedContentRef = useRef<string | null>(null);
 
   useEffect(() => {
     getNote(projectId).then((note) => {
@@ -94,6 +104,23 @@ export function NotesEditor({
     });
     onQuoteConsumed?.();
   }, [quoteToAppend, noteId, onQuoteConsumed, showToast]);
+
+  useEffect(() => {
+    if (externalContent == null) {
+      syncedContentRef.current = null;
+      return;
+    }
+    if (!loadedRef.current) return;
+    if (syncedContentRef.current === externalContent) return;
+    syncedContentRef.current = externalContent;
+    setContent(externalContent);
+    requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (!el) return;
+      el.scrollTop = el.scrollHeight;
+    });
+    onExternalContentConsumed?.();
+  }, [externalContent, onExternalContentConsumed]);
 
   function handleChange(value: string) {
     setContent(value);

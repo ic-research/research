@@ -368,6 +368,19 @@ export async function patchNote(noteId: string, content: string): Promise<NoteRe
   return response.json();
 }
 
+export async function quoteIntoNotes(
+  projectId: string,
+  body: { quoted_text: string; document_id: string; page: number },
+): Promise<NoteRead> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/notes/quote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) throw new Error("Could not add this passage to your notes.");
+  return response.json();
+}
+
 export class ExtendError extends Error {}
 
 export async function extendNote(

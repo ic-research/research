@@ -6,7 +6,7 @@
 
 - [x] T002 `SourceExcerpt` model (`project_id`, `document_id`, `page`, `quoted_text`, `created_at`) + Alembic migration
 - [x] T003 Backend: `POST /api/projects/{id}/notes/quote` — appends the formatted quote block to `Note.content` and inserts a `SourceExcerpt` row in one transaction; returns the updated `NoteRead`
-- [ ] T004 Frontend: thread `{document_id, page}` through `PdfViewer` → `SelectionMenu`'s `onAddToNotes` → `ResearchWorkspace` → a new `quoteToNotes()` API call, replacing the current plain-text `quoteToAppend` + client-side `patchNote` path
+- [x] T004 Frontend: thread `{document_id, page}` through `PdfViewer` → `SelectionMenu`'s `onAddToNotes` → `ResearchWorkspace` → a new `quoteIntoNotes()` API call, replacing the current plain-text `quoteToAppend` + client-side `patchNote` path for PDF-sourced quotes only (chat-answer quotes keep the old path — no page to record)
 - [x] T005 Unit tests: quoting records an excerpt; typing a note by hand does not (FR-002)
 
 ## Citation attachment (FR-003, FR-004, FR-005, FR-010)

@@ -9,6 +9,7 @@ import { ChatPanel } from "@/components/chat/ChatPanel";
 import { DocumentMenu } from "@/components/library/DocumentMenu";
 import { UploadDialog } from "@/components/library/UploadDialog";
 import { NotesEditor } from "@/components/notes/NotesEditor";
+import { useToast } from "@/components/toast/ToastProvider";
 import {
   CompanionPanel,
   CompanionTab,
@@ -22,6 +23,7 @@ import {
   getDocumentFileUrl,
   getDocumentStatus,
   getProject,
+  quoteIntoNotes,
 } from "@/lib/api";
 
 const PdfViewer = dynamic(
@@ -44,7 +46,9 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
   const [companionTab, setCompanionTab] = useState<CompanionTab>("chat");
   const [companionOpen, setCompanionOpen] = useState(true);
   const [noteQuote, setNoteQuote] = useState<string | null>(null);
+  const [noteSyncContent, setNoteSyncContent] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const { showToast } = useToast();
 
   const paperId = useMemo(() => {
     if (!project) return requestedPaper;
@@ -145,6 +149,27 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
   }
 
   const clearNoteQuote = useCallback(() => setNoteQuote(null), []);
+
+  // A PDF selection has a real source (this document, this page) to record,
+  // unlike a chat-answer selection above — routed through quoteIntoNotes()
+  // instead of the plain client-side append handleAddToNotes() does.
+  async function handlePdfAddToNotes(text: string, page: number) {
+    setCompanionOpen(true);
+    setCompanionTab("notes");
+    if (!document) return;
+    try {
+      const note = await quoteIntoNotes(projectId, {
+        quoted_text: text,
+        document_id: document.id,
+        page,
+      });
+      setNoteSyncContent(note.content);
+    } catch {
+      showToast("Could not add this passage to your notes.", "error");
+    }
+  }
+
+  const clearNoteSyncContent = useCallback(() => setNoteSyncContent(null), []);
 
   function handleRegionCaptured(file: File) {
     if (!anyReady) return;
@@ -247,7 +272,7 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
             fileName={document.title}
             askEnabled={paperReady}
             onTextSelected={handleTextSelected}
-            onAddToNotes={handleAddToNotes}
+            onAddToNotes={handlePdfAddToNotes}
             onRegionCaptured={handleRegionCaptured}
           />
         )}
@@ -298,6 +323,8 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
               projectId={projectId}
               quoteToAppend={noteQuote}
               onQuoteConsumed={clearNoteQuote}
+              externalContent={noteSyncContent}
+              onExternalContentConsumed={clearNoteSyncContent}
             />
           }
         />
