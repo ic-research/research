@@ -181,6 +181,7 @@ export function PdfViewer({
   const highlightsReadyRef = useRef(false);
   const skipHighlightSaveRef = useRef(true);
   const appliedInitialPageKeyRef = useRef<string | null>(null);
+  const pendingJumpRef = useRef<number | null>(null);
   const onTextLayerReady = useCallback(() => {
     setTextReady((n) => n + 1);
   }, []);
@@ -223,6 +224,7 @@ export function PdfViewer({
     highlightsReadyRef.current = false;
     skipHighlightSaveRef.current = true;
     appliedInitialPageKeyRef.current = null;
+    pendingJumpRef.current = null;
 
     if (!documentId) {
       highlightsReadyRef.current = true;
@@ -259,8 +261,46 @@ export function PdfViewer({
     const key = `${documentId}:${initialPage}`;
     if (appliedInitialPageKeyRef.current === key) return;
     appliedInitialPageKeyRef.current = key;
-    goToPage(initialPage);
+    const target = Math.min(numPages, Math.max(1, initialPage));
+    pendingJumpRef.current = target;
+    // The scroll-synced page indicator picks the new page up on its own.
+    contentRef.current?.querySelector(`[data-page-number="${target}"]`)?.scrollIntoView({ block: "start" });
   }, [initialPage, documentId, numPages]);
+
+  // Page heights are only known once each page's canvas renders, so a jump
+  // made at load time lands short as the pages above the target grow.
+  // Re-scroll to the target after each page render until every page up to
+  // it has laid out, then let go.
+  useEffect(() => {
+    const target = pendingJumpRef.current;
+    const content = contentRef.current;
+    if (target == null || !content) return;
+    content.querySelector(`[data-page-number="${target}"]`)?.scrollIntoView({ block: "start" });
+    const settled = Array.from({ length: target }, (_, i) =>
+      content.querySelector(`[data-page-number="${i + 1}"] canvas`),
+    ).every(Boolean);
+    if (settled) pendingJumpRef.current = null;
+  }, [textReady]);
+
+  // The researcher scrolling or clicking the paper themselves always wins
+  // over a still-settling jump.
+  useEffect(() => {
+    const pane = pagePaneRef.current;
+    if (!pane) return;
+    const cancel = () => {
+      pendingJumpRef.current = null;
+    };
+    pane.addEventListener("wheel", cancel, { passive: true });
+    pane.addEventListener("touchstart", cancel, { passive: true });
+    pane.addEventListener("pointerdown", cancel);
+    pane.addEventListener("keydown", cancel);
+    return () => {
+      pane.removeEventListener("wheel", cancel);
+      pane.removeEventListener("touchstart", cancel);
+      pane.removeEventListener("pointerdown", cancel);
+      pane.removeEventListener("keydown", cancel);
+    };
+  }, [numPages]);
 
   useEffect(() => {
     if (!documentId || !highlightsReadyRef.current) return;

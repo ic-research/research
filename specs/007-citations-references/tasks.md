@@ -23,8 +23,8 @@
 
 ## Click-to-source (FR-007)
 
-- [ ] T012 Clicking a citation switches Paper peek to the cited document (if different from the one currently peeked) and navigates to the cited page; Playwright test: click → correct document + page shown
-- [ ] T013 Orphaned citation (source document removed): clicking shows a clear "source no longer available" message instead of a silent no-op
+- [x] T012 Clicking a citation switches Paper peek to the cited document (if different from the one currently peeked) and navigates to the cited page. `RichEditor`'s `handleClick` reads `data-doc`/`data-page` off the clicked `span.citation`; `WriteStudio` opens/switches Paper peek; `PdfViewer` gained an `initialPage` prop. Real bug found while verifying live: a one-shot jump at document load landed a page short (page 2 for a page-3 citation), because each page's height is only known once its canvas renders and the pages above the target keep growing after the jump. Fixed with a pending jump that re-scrolls after each page render until every page up to the target has laid out, cancelled the moment the researcher scrolls or clicks the paper themselves. Playwright test uses a new 5-page fixture (`tests/fixtures/multipage.pdf`) and asserts landing on page 4 — mutation-checked: with the re-scroll disabled it fails, landing on page 1.
+- [x] T013 Orphaned citation (source document removed): `ArticleCanvas` checks the citation's document against the project's current `documents` before navigating, and shows "This citation's source is no longer in this project." instead of a silent no-op; Paper peek stays closed. Playwright test covers it.
 
 ## Evaluator (FR-008)
 
