@@ -45,10 +45,12 @@ Resolver = Callable[[str, int], Awaitable[list[str]]]
 
 
 class PdfFetchError(Exception):
-    def __init__(self, kind: FetchErrorKind, detail: str) -> None:
+    def __init__(self, kind: FetchErrorKind, detail: str, status: int | None = None) -> None:
         super().__init__(detail)
         self.kind = kind
         self.detail = detail
+        # The HTTP status that caused this, when one did (4xx/5xx).
+        self.status = status
 
     @property
     def answered(self) -> bool:
@@ -127,9 +129,13 @@ async def _fetch(url: str, client: httpx.AsyncClient, resolve: Resolver) -> byte
                     current = urljoin(current, location)
                     continue
                 if response.status_code >= 500:
-                    raise PdfFetchError("unreachable", f"server error {response.status_code}")
+                    raise PdfFetchError(
+                        "unreachable", f"server error {response.status_code}", response.status_code
+                    )
                 if response.status_code >= 400:
-                    raise PdfFetchError("not_pdf", f"status {response.status_code}")
+                    raise PdfFetchError(
+                        "not_pdf", f"status {response.status_code}", response.status_code
+                    )
                 return await _read_pdf(response, max_bytes)
         except httpx.HTTPError as exc:
             logger.warning("PDF fetch failed for %s: %s", current, exc)

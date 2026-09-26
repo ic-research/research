@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from app.config import get_settings
+from app.ingestion.pdf_fetch import PdfFetchError, Resolver, fetch_pdf
 
 logger = logging.getLogger("ic_research.arxiv")
 
@@ -23,6 +23,7 @@ ATOM_URL = "https://export.arxiv.org/api/query"
 
 _NEW_ID = re.compile(r"^\d{4}\.\d{4,5}(?:v\d+)?$")
 _OLD_ID = re.compile(r"^[a-z\-]+(?:\.[A-Za-z]{2})?/\d{7}(?:v\d+)?$", re.IGNORECASE)
+_VERSION_SUFFIX = re.compile(r"v\d+$")
 _ARXIV_HOSTS = {
     "arxiv.org",
     "www.arxiv.org",
@@ -70,40 +71,40 @@ def parse_arxiv_id(raw: str) -> str | None:
     return None
 
 
-async def fetch_arxiv_pdf(arxiv_id: str) -> tuple[bytes, str]:
-    """Download the PDF for a validated arXiv id. Returns (bytes, title)."""
-    settings = get_settings()
+async def fetch_arxiv_pdf(
+    arxiv_id: str,
+    *,
+    client: httpx.AsyncClient | None = None,
+    resolve: Resolver | None = None,
+) -> tuple[bytes, str]:
+    """Download the PDF for a validated arXiv id. Returns (bytes, title).
+
+    The download goes through the same guarded fetcher as DOI imports
+    (specs/009-arxiv-doi-import, T004); `client` and `resolve` are
+    injectable for tests."""
     timeout = httpx.Timeout(30.0, connect=10.0)
     headers = {"User-Agent": USER_AGENT, "Accept": "application/pdf"}
-    async with httpx.AsyncClient(follow_redirects=True, timeout=timeout, headers=headers) as client:
-        title = await _fetch_title(client, arxiv_id)
-        try:
-            async with client.stream("GET", PDF_URL.format(arxiv_id=arxiv_id)) as response:
-                if response.status_code >= 400:
-                    raise ArxivError(
-                        "download_failed",
-                        "Could not download that paper from arXiv.",
-                    )
-                chunks: list[bytes] = []
-                size = 0
-                async for chunk in response.aiter_bytes():
-                    size += len(chunk)
-                    if size > settings.max_document_size_bytes:
-                        raise ArxivError(
-                            "file_too_large",
-                            "Document exceeds the 20MB limit.",
-                        )
-                    chunks.append(chunk)
-        except httpx.HTTPError as exc:
-            logger.warning("arXiv download failed for %s: %s", arxiv_id, exc)
-            raise ArxivError(
-                "download_failed",
-                "Could not download that paper from arXiv.",
-            ) from exc
+    if client is None:
+        async with httpx.AsyncClient(timeout=timeout, headers=headers, trust_env=False) as own:
+            return await _fetch(own, arxiv_id, resolve)
+    return await _fetch(client, arxiv_id, resolve)
 
-    data = b"".join(chunks)
-    if not data.startswith(b"%PDF"):
-        raise ArxivError("download_failed", "That arXiv link did not return a PDF.")
+
+async def _fetch(
+    client: httpx.AsyncClient, arxiv_id: str, resolve: Resolver | None
+) -> tuple[bytes, str]:
+    # arXiv's query API answers 406 for a versioned id ("1706.03762v5"), so
+    # ask for the paper's title without the version — same paper, same title.
+    title = await _fetch_title(client, _VERSION_SUFFIX.sub("", arxiv_id))
+    try:
+        data = await fetch_pdf(PDF_URL.format(arxiv_id=arxiv_id), client=client, resolve=resolve)
+    except PdfFetchError as exc:
+        logger.warning("arXiv download failed for %s: %s", arxiv_id, exc.detail)
+        if exc.kind == "too_large":
+            raise ArxivError("file_too_large", "Document exceeds the 20MB limit.") from exc
+        if exc.kind == "not_pdf" and exc.status is None:
+            raise ArxivError("download_failed", "That arXiv link did not return a PDF.") from exc
+        raise ArxivError("download_failed", "Could not download that paper from arXiv.") from exc
     return data, title or arxiv_id.replace("/", "_")
 
 
