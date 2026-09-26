@@ -75,6 +75,9 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
         title=article.title,
         content=article.content,
         updated_at=article.updated_at,
+        # A freshly constructed (not-yet-flushed) Article has no value here
+        # yet — the column default only applies at INSERT — so coalesce.
+        references=article.references or [],
         evaluation=evaluation,
         pending_proposal=(
             NoteProposalRead(selected_passage=proposal.selected_passage, suggestion=proposal.suggestion)

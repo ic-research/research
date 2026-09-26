@@ -202,6 +202,19 @@ class EvaluationRead(BaseModel):
     stale: bool
 
 
+class CitationReference(BaseModel):
+    """One entry in Article.references (specs/007-citations-references) —
+    either attached automatically by attach_citations() (source_excerpt_id
+    set) or inserted manually from the editor toolbar (source_excerpt_id
+    None)."""
+
+    number: int
+    document_id: uuid.UUID
+    page: int
+    snippet: str
+    source_excerpt_id: uuid.UUID | None = None
+
+
 class ArticleRead(BaseModel):
     """Response body for generate/get/patch/extend article endpoints."""
 
@@ -209,6 +222,7 @@ class ArticleRead(BaseModel):
     title: str
     content: str
     updated_at: datetime
+    references: list[CitationReference] = []
     evaluation: EvaluationRead | None = None
     pending_proposal: NoteProposalRead | None = None
 

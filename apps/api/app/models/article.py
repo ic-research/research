@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -23,6 +23,10 @@ class Article(Base):
     )
     title: Mapped[str] = mapped_column(String, nullable=False, default="")
     content: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # Citations attached by app.articles.citations.attach_citations() after
+    # generate/revise (specs/007-citations-references) — [{number,
+    # document_id, page, snippet, source_excerpt_id}, ...].
+    references: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

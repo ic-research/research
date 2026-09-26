@@ -11,8 +11,8 @@
 
 ## Citation attachment (FR-003, FR-004, FR-005, FR-010)
 
-- [ ] T006 `article.references` JSONB column + Alembic migration
-- [ ] T007 `app/articles/citations.py`: `attach_citations(html, excerpts) -> (html, references)`, reusing `find_plain_text_span`'s whitespace-tolerant matching; assigns citation numbers in first-appearance order, reuses a number for a repeated excerpt (FR-005), skips excerpts below a minimum length (spec's Edge Cases)
+- [x] T006 `article.references` JSONB column + Alembic migration
+- [x] T007 `app/articles/citations.py`: `attach_citations(html, excerpts) -> (html, references)`, reusing `find_plain_text_span`'s whitespace-tolerant matching; assigns citation numbers in first-appearance order, reuses a number for a repeated excerpt (FR-005), skips excerpts below a minimum length (spec's Edge Cases)
 - [ ] T008 Wire `attach_citations` into the generate and revise-section route handlers (`articles.py`) after the writer graph returns, before saving
 - [ ] T009 Unit tests: single citation, repeated-excerpt reuse, no spurious match on unrelated text, minimum-length cutoff, full regeneration reassigns numbers (FR-010)
 
