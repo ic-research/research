@@ -136,3 +136,87 @@ test("a preprint import says so once the paper opens", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`paper=${IMPORTED_ID}`));
   await expect(page.getByText(note)).toBeVisible();
 });
+
+// T014: from Home, a project is created before the import runs. When the
+// import fails, that project is deleted again, so no empty "Untitled
+// project" is left behind; a failure inside an existing project must never
+// delete it.
+const NEW_PROJECT_ID = "77777777-0000-0000-0000-000000000001";
+
+async function mockHome(page: Page, failUpload: (route: import("@playwright/test").Route) => Promise<void>) {
+  const state = {
+    projects: [] as { id: string; title: string; created_at: string; last_opened_at: null }[],
+    deleted: [] as string[],
+  };
+  await page.route("**/api/desk", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ projects: 0, papers: 0, ready: 0, notes_started: 0, articles_drafted: 0, items: [] }),
+    });
+  });
+  await page.route("**/api/projects", async (route) => {
+    if (route.request().method() === "POST") {
+      const created = { id: NEW_PROJECT_ID, title: "Untitled project", created_at: new Date().toISOString(), last_opened_at: null };
+      state.projects.push(created);
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(created) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state.projects) });
+  });
+  await page.route(`**/api/projects/${NEW_PROJECT_ID}`, async (route) => {
+    if (route.request().method() === "DELETE") {
+      state.deleted.push(NEW_PROJECT_ID);
+      state.projects = state.projects.filter((p) => p.id !== NEW_PROJECT_ID);
+      await route.fulfill({ status: 204 });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.route(`**/api/projects/${NEW_PROJECT_ID}/documents`, failUpload);
+  return state;
+}
+
+for (const [label, failUpload] of [
+  [
+    "the source has no downloadable copy",
+    (route: import("@playwright/test").Route) =>
+      route.fulfill({
+        status: 422,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "no_open_access", message: "Couldn't find a copy of this paper." }),
+      }),
+  ],
+  ["the network drops", (route: import("@playwright/test").Route) => route.abort("connectionfailed")],
+] as const) {
+  test(`a failed import from Home leaves no empty project when ${label}`, async ({ page }) => {
+    const state = await mockHome(page, failUpload);
+
+    await page.goto("/");
+    await page.getByRole("button", { name: "Upload" }).first().click();
+    await page.getByLabel("arXiv link or DOI").fill("10.1038/s41586-021-03819-2");
+    await page.getByRole("button", { name: "Add", exact: true }).click();
+
+    await expect(page.getByRole("heading", { name: "Add a paper" })).toBeVisible();
+    await expect(page.locator("form p.text-destructive")).toBeVisible();
+    await expect.poll(() => state.deleted).toEqual([NEW_PROJECT_ID]);
+
+    await page.reload();
+    await expect(page.getByRole("link", { name: "Untitled project" })).toHaveCount(0);
+  });
+}
+
+test("a failed import inside a project never deletes that project", async ({ page }) => {
+  await mockSampleDocument(page);
+  const deletes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "DELETE") deletes.push(request.url());
+  });
+  await mockImport(page, { status: 422, body: { error: "no_open_access", message: "No copy." } });
+
+  await openDialog(page);
+  await addByLink(page, "10.1038/s41586-021-03819-2");
+
+  await expect(page.getByText("No copy.")).toBeVisible();
+  expect(deletes).toEqual([]);
+});

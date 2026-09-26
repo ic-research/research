@@ -114,6 +114,10 @@ export async function uploadDocument(
   projectId?: string,
 ): Promise<{ project: ProjectSummary; document: DocumentSummary }> {
   let project: ProjectSummary;
+  // From Home there's no project yet: one is created first and, if the
+  // upload then fails, deleted again so no empty "Untitled project" is left
+  // behind (specs/009-arxiv-doi-import, T014).
+  const createdHere = !projectId;
   if (projectId) {
     project = { id: projectId, title: "", created_at: "", last_opened_at: null };
   } else {
@@ -126,16 +130,23 @@ export async function uploadDocument(
   if ("file" in input) formData.append("file", input.file);
   else formData.append("url", input.url);
 
-  const response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/documents`, {
-    method: "POST",
-    body: formData,
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/api/projects/${project.id}/documents`, {
+      method: "POST",
+      body: formData,
+    });
+  } catch (err) {
+    if (createdHere) await discardProject(project.id);
+    throw err;
+  }
 
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as UploadRejected | null;
+    if (createdHere) await discardProject(project.id);
     throw new UploadError(
       body ?? { error: "upload_failed", message: "Could not add this paper. Please try again." },
-      project.id,
+      createdHere ? undefined : project.id,
     );
   }
 
@@ -148,6 +159,17 @@ export async function uploadDocument(
     }
   }
   return { project, document };
+}
+
+/** Best-effort removal of a project this client just created for an upload
+ * that then failed. A failure here leaves the empty project, which the
+ * researcher can still delete by hand. */
+async function discardProject(id: string): Promise<void> {
+  try {
+    await deleteProject(id);
+  } catch {
+    /* keep going: the upload's own error is what the researcher needs */
+  }
 }
 
 export async function listDocuments(): Promise<DocumentSummary[]> {
