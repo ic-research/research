@@ -33,8 +33,8 @@
 
 ## Manual citation insert (FR-009) — P3, can ship after the above
 
-- [ ] T016 Toolbar control: pick a project document + page, insert a citation node at the cursor, append to `references`
-- [ ] T017 Playwright test: manual citation renders and links identically to a generated one
+- [x] T016 Toolbar control: pick a project document + page, insert a citation node at the cursor, append to `references`. "Insert citation" in `ArticleToolbar` opens a paper + page picker (page capped at the paper's real page count). A citation to a paper + page already cited reuses that number; otherwise it takes the next one. References follow the editor: on save, `sync_references()` rebuilds `Article.references` from the markers in the content, so a manual marker becomes a manual reference (`source_excerpt_id: null`, empty snippet), an unchanged generated reference keeps its excerpt link, and deleting a marker drops its reference — previously a deleted citation lingered in the list.
+- [x] T017 Playwright test: manual citation renders and links identically to a generated one. Three tests in `citations.spec.ts`: a hand-inserted citation renders as the same `span.citation`, is listed in References and opens Paper peek at its page; numbering reuses the same source's number and takes the next otherwise (mutation-checked: fails if reuse is removed); a page past the paper's end can't be inserted. Backend: 6 `sync_references` unit tests and a contract test through `PATCH /api/articles/{id}`.
 
 ## End-to-end coverage
 

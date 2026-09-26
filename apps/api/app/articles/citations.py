@@ -8,6 +8,7 @@ see specs/007-citations-references/plan.md's "Grounding mechanism").
 from __future__ import annotations
 
 import re
+import uuid
 from html.parser import HTMLParser
 from typing import TypedDict
 
@@ -167,3 +168,59 @@ def uncited_claims(content: str, claims: list[str]) -> list[str]:
         if not cited:
             result.append(claim)
     return result
+
+
+class _CitationMarkers(HTMLParser):
+    """Collects (number, document_id, page) from each citation marker, in
+    document order, skipping any marker whose attributes don't parse."""
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.markers: list[tuple[int, str, int]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag != "span":
+            return
+        values = dict(attrs)
+        if "citation" not in (values.get("class") or "").split():
+            return
+        try:
+            number = int(values.get("data-citation") or "")
+            document_id = str(uuid.UUID(values.get("data-doc") or ""))
+            page = int(values.get("data-page") or "")
+        except ValueError:
+            return
+        self.markers.append((number, document_id, page))
+
+
+def sync_references(content: str, references: list[dict]) -> list[dict]:
+    """Rebuild Article.references from the citation markers actually in
+    `content`, so the list follows what the researcher does in the editor:
+    a manually inserted marker (FR-009) becomes a manual reference, and a
+    deleted marker takes its reference with it. A reference whose marker is
+    unchanged — same number, document and page — is kept as-is, including
+    its excerpt link and snippet."""
+    parser = _CitationMarkers()
+    parser.feed(content)
+    parser.close()
+
+    existing = {(r["number"], str(r["document_id"]), r["page"]): r for r in references}
+    synced: list[dict] = []
+    seen: set[int] = set()
+    for number, document_id, page in parser.markers:
+        if number in seen:
+            continue
+        seen.add(number)
+        synced.append(
+            existing.get(
+                (number, document_id, page),
+                {
+                    "number": number,
+                    "document_id": document_id,
+                    "page": page,
+                    "snippet": "",
+                    "source_excerpt_id": None,
+                },
+            )
+        )
+    return synced

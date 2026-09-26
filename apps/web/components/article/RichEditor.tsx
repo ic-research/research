@@ -21,7 +21,7 @@ import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
-import { ArticleToolbar } from "@/components/article/ArticleToolbar";
+import { ArticleToolbar, type CitableDocument } from "@/components/article/ArticleToolbar";
 import { Citation } from "@/components/article/citationNode";
 import { FontSize } from "@/components/article/fontSize";
 import { looksLikeHtml, normalizeEditorHtml, toEditorHtml } from "@/lib/articleHtml";
@@ -56,12 +56,14 @@ export function RichEditor({
   onChange,
   onReady,
   onCitationClick,
+  citableDocuments,
 }: {
   content: string;
   editable: boolean;
   onChange: (html: string) => void;
   onReady?: (editor: Editor | null) => void;
   onCitationClick?: (payload: CitationClickPayload) => void;
+  citableDocuments?: CitableDocument[];
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -185,7 +187,11 @@ export function RichEditor({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <ArticleToolbar editor={editor} onInsertImage={() => fileRef.current?.click()} />
+      <ArticleToolbar
+        editor={editor}
+        onInsertImage={() => fileRef.current?.click()}
+        documents={citableDocuments}
+      />
       <input
         ref={fileRef}
         type="file"

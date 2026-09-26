@@ -7,6 +7,7 @@ import {
   AlignLeft,
   AlignRight,
   Bold,
+  BookMarked,
   Code,
   Highlighter,
   ImagePlus,
@@ -27,6 +28,8 @@ import {
   Undo2,
 } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+
+import { getDocument } from "@/lib/api";
 
 const FONTS = [
   { id: "sans", label: "Sans", css: "var(--font-inter), ui-sans-serif, system-ui, sans-serif" },
@@ -118,12 +121,35 @@ function findRange(editor: Editor, query: string, after: number): { from: number
   return match;
 }
 
+export interface CitableDocument {
+  id: string;
+  title: string;
+}
+
+/** The number a new citation to this paper + page should carry: the same
+ * number as an existing citation to that exact source (one number per
+ * source, FR-005), otherwise the next unused one. */
+function citationNumberFor(editor: Editor, documentId: string, page: number): number {
+  let highest = 0;
+  let existing: number | null = null;
+  editor.state.doc.descendants((node) => {
+    if (node.type.name !== "citation") return;
+    const number = Number(node.attrs.number);
+    if (number > highest) highest = number;
+    if (node.attrs.documentId === documentId && Number(node.attrs.page) === page) existing = number;
+  });
+  return existing ?? highest + 1;
+}
+
 export function ArticleToolbar({
   editor,
   onInsertImage,
+  documents = [],
 }: {
   editor: Editor;
   onInsertImage: () => void;
+  /** Project papers the researcher can cite by hand (specs/007, FR-009). */
+  documents?: CitableDocument[];
 }) {
   const [, setTick] = useState(0);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -131,6 +157,7 @@ export function ArticleToolbar({
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
   const [replaceQuery, setReplaceQuery] = useState("");
+  const [citeOpen, setCiteOpen] = useState(false);
 
   useEffect(() => {
     const refresh = () => setTick((value) => value + 1);
@@ -440,11 +467,23 @@ export function ArticleToolbar({
           active={editor.isActive("link") || linkOpen}
           onClick={() => {
             setFindOpen(false);
+            setCiteOpen(false);
             setLinkHref((editor.getAttributes("link").href as string | undefined) ?? "");
             setLinkOpen((open) => !open);
           }}
         >
           <LinkIcon className="h-3.5 w-3.5" />
+        </ToolbarIconButton>
+        <ToolbarIconButton
+          label="Insert citation"
+          active={citeOpen}
+          onClick={() => {
+            setLinkOpen(false);
+            setFindOpen(false);
+            setCiteOpen((open) => !open);
+          }}
+        >
+          <BookMarked className="h-3.5 w-3.5" />
         </ToolbarIconButton>
         <ToolbarIconButton label="Insert image" onClick={onInsertImage}>
           <ImagePlus className="h-3.5 w-3.5" />
@@ -464,6 +503,7 @@ export function ArticleToolbar({
           active={findOpen}
           onClick={() => {
             setLinkOpen(false);
+            setCiteOpen(false);
             setFindOpen((open) => !open);
           }}
         >
@@ -519,6 +559,17 @@ export function ArticleToolbar({
           </button>
         </form>
       )}
+      {citeOpen && (
+        <CitationForm
+          documents={documents}
+          onInsert={(documentId, page) => {
+            const number = citationNumberFor(editor, documentId, page);
+            editor.chain().focus().insertCitation({ number, documentId, page }).run();
+            setCiteOpen(false);
+          }}
+          onCancel={() => setCiteOpen(false)}
+        />
+      )}
       {findOpen && (
         <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
           <label className="sr-only" htmlFor="article-find">
@@ -546,6 +597,102 @@ export function ArticleToolbar({
         </div>
       )}
     </div>
+  );
+}
+
+function CitationForm({
+  documents,
+  onInsert,
+  onCancel,
+}: {
+  documents: CitableDocument[];
+  onInsert: (documentId: string, page: number) => void;
+  onCancel: () => void;
+}) {
+  const [documentId, setDocumentId] = useState(documents[0]?.id ?? "");
+  const [page, setPage] = useState("1");
+  const [pageCount, setPageCount] = useState<{ documentId: string; count: number } | null>(null);
+
+  useEffect(() => {
+    if (!documentId) return;
+    let cancelled = false;
+    getDocument(documentId)
+      .then((detail) => {
+        if (!cancelled && detail.page_count > 0) setPageCount({ documentId, count: detail.page_count });
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [documentId]);
+
+  if (documents.length === 0) {
+    return (
+      <div className="mt-1 flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-muted-foreground">
+        Add a paper to this project to cite it.
+        <ToolbarTextButton label="Close" onClick={onCancel} />
+      </div>
+    );
+  }
+
+  const maxPage = pageCount?.documentId === documentId ? pageCount.count : undefined;
+  const pageNumber = Number(page);
+  const pageValid = Number.isInteger(pageNumber) && pageNumber >= 1 && (maxPage === undefined || pageNumber <= maxPage);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!documentId || !pageValid) return;
+    onInsert(documentId, pageNumber);
+  }
+
+  return (
+    <form
+      onSubmit={submit}
+      aria-label="Insert citation"
+      className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5"
+    >
+      <label className="sr-only" htmlFor="article-cite-paper">
+        Paper
+      </label>
+      <select
+        id="article-cite-paper"
+        value={documentId}
+        onChange={(event) => {
+          setDocumentId(event.target.value);
+          setPage("1");
+        }}
+        className="h-7 min-w-[10rem] flex-1 truncate rounded-md border border-input bg-muted/40 px-1.5 text-xs text-foreground outline-none focus:ring-1 focus:ring-ring"
+      >
+        {documents.map((doc) => (
+          <option key={doc.id} value={doc.id}>
+            {doc.title}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="article-cite-page" className="text-xs text-muted-foreground">
+        Page
+      </label>
+      <input
+        id="article-cite-page"
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={maxPage}
+        value={page}
+        onChange={(event) => setPage(event.target.value)}
+        aria-invalid={!pageValid}
+        className="h-7 w-16 rounded-md border border-input bg-muted/40 px-2 text-xs tabular-nums text-foreground outline-none focus:ring-1 focus:ring-ring aria-[invalid=true]:border-destructive"
+      />
+      {maxPage !== undefined && <span className="text-xs text-muted-foreground">of {maxPage}</span>}
+      <button
+        type="submit"
+        disabled={!pageValid}
+        className="h-7 rounded-md bg-primary/15 px-2 text-xs font-medium text-foreground hover:bg-primary/25 disabled:opacity-40"
+      >
+        Insert
+      </button>
+      <ToolbarTextButton label="Cancel" onClick={onCancel} />
+    </form>
   );
 }
 

@@ -199,6 +199,28 @@ async def test_patch_article_saves_content(client, fake_session):
     assert article.content == "Hello from the editor."
 
 
+async def test_patch_with_a_manually_inserted_citation_adds_it_to_references(client, fake_session):
+    project = make_project(fake_session)
+    document = make_document(fake_session, project=project)
+    article = Article(project_id=project.id, title="Draft", content="<p>My own sentence.</p>")
+    fake_session.add(article)
+    await fake_session.refresh(article)
+
+    content = (
+        "<p>My own sentence."
+        f'<span class="citation" data-citation="1" data-doc="{document.id}" data-page="5">[1]</span></p>'
+    )
+    response = await client.patch(f"/api/articles/{article.id}", json={"content": content})
+
+    assert response.status_code == 200
+    assert response.json()["references"] == [
+        {"number": 1, "document_id": str(document.id), "page": 5, "snippet": "", "source_excerpt_id": None}
+    ]
+
+    removed = await client.patch(f"/api/articles/{article.id}", json={"content": "<p>My own sentence.</p>"})
+    assert removed.json()["references"] == []
+
+
 async def test_patch_with_unchanged_content_keeps_the_evaluation_fresh(client, fake_session, monkeypatch):
     # The editor autosaves on load with byte-identical content; that must not
     # mark an evaluation of this exact draft as stale.

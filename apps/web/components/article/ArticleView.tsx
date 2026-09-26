@@ -165,6 +165,7 @@ export function ArticleCanvas({
           editorRef.current = next;
         }}
         onCitationClick={handleCitationClick}
+        citableDocuments={documents}
       />
 
       {(article.references ?? []).length > 0 && (

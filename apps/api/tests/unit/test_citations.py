@@ -2,7 +2,7 @@
 substring-matching step that attaches numbered citations after generate/
 revise, never by asking the writer (specs/007-citations-references)."""
 
-from app.articles.citations import attach_citations, uncited_claims
+from app.articles.citations import attach_citations, sync_references, uncited_claims
 
 LONG_TEXT_A = "Mixture-of-Experts models route tokens to a sparse subset of experts."
 LONG_TEXT_B = "Ternary quantization represents weights using only three levels."
@@ -145,3 +145,66 @@ def test_claim_not_found_in_the_draft_is_not_reported():
 def test_draft_without_citations_reports_every_quoted_claim():
     content = f"<p>{CITED} {UNCITED}</p>"
     assert uncited_claims(content, [CITED, UNCITED]) == [CITED, UNCITED]
+
+
+# sync_references: the editor's citation markers are the source of truth for
+# which references exist, so a manual insert (T016) or a deleted marker
+# shows up in the references list on the next save.
+
+DOC_A = "11111111-1111-1111-1111-111111111111"
+DOC_B = "22222222-2222-2222-2222-222222222222"
+
+
+def marker(number, document_id, page):
+    return (
+        f'<span class="citation" data-citation="{number}" data-doc="{document_id}" '
+        f'data-page="{page}">[{number}]</span>'
+    )
+
+
+def generated_ref(number, document_id, page):
+    return {
+        "number": number,
+        "document_id": document_id,
+        "page": page,
+        "snippet": "quoted",
+        "source_excerpt_id": "e1",
+    }
+
+
+def test_existing_generated_reference_is_kept_as_is():
+    refs = [generated_ref(1, DOC_A, 3)]
+    assert sync_references(f"<p>Claim.{marker(1, DOC_A, 3)}</p>", refs) == refs
+
+
+def test_manually_inserted_marker_is_appended_as_a_manual_reference():
+    refs = [generated_ref(1, DOC_A, 3)]
+    content = f"<p>Claim.{marker(1, DOC_A, 3)} Mine.{marker(2, DOC_B, 7)}</p>"
+    assert sync_references(content, refs) == [
+        generated_ref(1, DOC_A, 3),
+        {"number": 2, "document_id": DOC_B, "page": 7, "snippet": "", "source_excerpt_id": None},
+    ]
+
+
+def test_deleted_marker_drops_its_reference():
+    refs = [generated_ref(1, DOC_A, 3), generated_ref(2, DOC_B, 1)]
+    assert sync_references(f"<p>Claim.{marker(2, DOC_B, 1)}</p>", refs) == [generated_ref(2, DOC_B, 1)]
+
+
+def test_marker_reusing_a_number_appears_once():
+    content = f"<p>One.{marker(1, DOC_A, 3)} Two.{marker(1, DOC_A, 3)}</p>"
+    assert [r["number"] for r in sync_references(content, [])] == [1]
+
+
+def test_marker_whose_source_changed_is_no_longer_the_generated_reference():
+    refs = [generated_ref(1, DOC_A, 3)]
+    result = sync_references(f"<p>Claim.{marker(1, DOC_B, 9)}</p>", refs)
+    assert result == [{"number": 1, "document_id": DOC_B, "page": 9, "snippet": "", "source_excerpt_id": None}]
+
+
+def test_malformed_markers_are_ignored():
+    content = (
+        '<p><span class="citation" data-citation="1" data-doc="not-a-uuid" data-page="2">[1]</span>'
+        f'<span class="citation" data-citation="2" data-doc="{DOC_A}" data-page="x">[2]</span></p>'
+    )
+    assert sync_references(content, []) == []

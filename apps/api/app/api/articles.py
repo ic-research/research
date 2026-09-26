@@ -10,7 +10,7 @@ from app.agents.article_writer.graph import run_article_writer
 from app.agents.note_extender.graph import run_note_extender
 from app.api.lookups import excerpts_for_project, first_for, get_project_or_404
 from app.api.notes import get_or_create_note
-from app.articles.citations import attach_citations, uncited_claims
+from app.articles.citations import attach_citations, sync_references, uncited_claims
 from app.articles.markdown import (
     content_to_sections,
     html_to_plain_text,
@@ -111,6 +111,9 @@ async def patch_article(
         changed = True
     if body.content is not None and body.content != article.content:
         article.content = body.content
+        # The editor's markers decide the references: a manual insert adds
+        # one, deleting a marker removes it (FR-009).
+        article.references = sync_references(body.content, article.references or [])
         changed = True
     # An autosave that changes nothing must not mark the evaluation stale.
     if changed:
