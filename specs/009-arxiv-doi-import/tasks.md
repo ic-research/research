@@ -30,4 +30,21 @@
 
 ## Verification
 
-- [ ] T016 Live check against the real services in a scratch project: an open-access DOI, an arXiv DOI, a paywalled DOI, a nonexistent DOI, and a repeat import. Then the full backend, e2e and `tsc` suites
+- [x] T016 Live check against the real services in a scratch project: an open-access DOI, an arXiv DOI, a paywalled DOI, a nonexistent DOI, and a repeat import. Then the full backend, e2e and `tsc` suites. Scratch project "009 import check" (created and deleted with the owner's approval; CAT-Q untouched throughout), `UNPAYWALL_EMAIL` unset:
+  - Open-access journal DOI (`https://doi.org/10.46298/lmcs-20(1:8)2024`) → 201 in 5s, published title, both ids stored (DOI + preprint `2302.04668`), ingested to **ready**, and renders in the viewer (22 pages) with chat enabled.
+  - arXiv DOI (`10.48550/arXiv.1706.03762`) → 201, fetched from arXiv, "Attention Is All You Need", ready.
+  - **Preprint fallback** — an APS DOI (`10.1103/PhysRevD.110.112003`) with no downloadable publisher PDF but an arXiv preprint recorded → 201 with the preprint notice.
+  - Duplicates, each 409 in ~10ms (no network): the versioned arXiv link of an imported paper; the arXiv link of a DOI-imported paper's preprint; the same DOI as `doi:…` with different case and a trailing period. Through the real dialog: the neutral notice with "Open paper", which opened the existing paper.
+  - Failures, nothing added: AlphaFold (publisher bot check) and a Zenodo DOI → `no_open_access`; a made-up DOI → `doi_not_found`; a publisher URL → `unsupported_url`.
+  - Deleting the scratch project removed its papers' stored files too.
+  - **Bug found and fixed:** the APS import was first named "2407.05117", because arXiv's title lookup was throttled (406) about a minute after the previous arXiv request. `fetch_arxiv_pdf` now returns no title rather than inventing one, and the importer picks the fallback: for a DOI's preprint, the arXiv title, then the published title from CrossRef, then the DOI; for an arXiv import, the id as before. Re-imported live, the paper got its real title. 4 tests (mutation-checked).
+  - Not covered live: Unpaywall (no email configured), which is tested only against its documented format.
+  - Suites: backend 336, `tsc` clean, Playwright 45.
+
+## Follow-ups (not in this spec)
+
+- arXiv titles can contain LaTeX (`$τ^-\to Λπ^-$`), shown raw. arXiv imports have always behaved this way.
+- Publisher links that contain a DOI (`onlinelibrary.wiley.com/doi/10.…`) are rejected per FR-002. Accepting them would be safe (only the path is read).
+- Old-style arXiv ids (`hep-th/9901001`) still get no title: arXiv's query API rejects them.
+- A slow DOI import can take a while in the worst case (several candidates, each with a 30s timeout), and the dialog only says "Adding…".
+- Existing contract tests write fixture PDFs into the real `apps/api/data/documents/` on every run: 78 leftover folders found. Unrelated to this spec.

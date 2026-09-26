@@ -86,12 +86,15 @@ async def test_fetch_follows_arxiv_redirect_to_the_versioned_pdf():
     assert data == PDF
 
 
-async def test_fetch_falls_back_to_the_id_when_the_title_lookup_fails():
+@pytest.mark.parametrize("status", [503, 406])  # 406: arXiv throttling
+async def test_fetch_reports_no_title_when_the_title_lookup_fails(status):
+    # The importer chooses the fallback name (T016).
     async with arxiv_client(
-        lambda r: httpx.Response(200, content=PDF), atom_response=httpx.Response(503)
+        lambda r: httpx.Response(200, content=PDF), atom_response=httpx.Response(status)
     ) as c:
-        _, title = await fetch_arxiv_pdf("hep-th/9901001", client=c, resolve=public)
-    assert title == "hep-th_9901001"
+        data, title = await fetch_arxiv_pdf("hep-th/9901001", client=c, resolve=public)
+    assert data == PDF
+    assert title is None
 
 
 async def test_fetch_reports_a_failed_download():

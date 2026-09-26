@@ -87,8 +87,9 @@ async def fetch_arxiv_pdf(
     *,
     client: httpx.AsyncClient | None = None,
     resolve: Resolver | None = None,
-) -> tuple[bytes, str]:
-    """Download the PDF for a validated arXiv id. Returns (bytes, title).
+) -> tuple[bytes, str | None]:
+    """Download the PDF for a validated arXiv id. Returns (bytes, title),
+    the title being None when arXiv's query API didn't give one.
 
     The download goes through the same guarded fetcher as DOI imports
     (specs/009-arxiv-doi-import, T004); `client` and `resolve` are
@@ -103,7 +104,7 @@ async def fetch_arxiv_pdf(
 
 async def _fetch(
     client: httpx.AsyncClient, arxiv_id: str, resolve: Resolver | None
-) -> tuple[bytes, str]:
+) -> tuple[bytes, str | None]:
     # arXiv's query API answers 406 for a versioned id ("1706.03762v5"), so
     # ask for the paper's title without the version — same paper, same title.
     title = await _fetch_title(client, unversioned(arxiv_id))
@@ -118,7 +119,9 @@ async def _fetch(
         raise ArxivError(
             "download_failed", "Could not download that paper from arXiv.", answered=exc.answered
         ) from exc
-    return data, title or arxiv_id.replace("/", "_")
+    # None when arXiv wouldn't say (it answers 406 while throttling); the
+    # caller picks the fallback name, since a DOI import knows a better one.
+    return data, title
 
 
 async def _fetch_title(client: httpx.AsyncClient, arxiv_id: str) -> str | None:

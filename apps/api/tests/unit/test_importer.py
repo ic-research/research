@@ -282,3 +282,31 @@ def test_unsafe_characters_never_reach_the_filename():
         "10.1002_sici_1097_521_aid_3.0.co_2-f.pdf"
     )
     assert len(importer._doi_filename("10.1234/" + "x" * 500)) <= 124
+
+
+# Found live in T016: arXiv's title lookup fails while it throttles.
+
+
+async def test_an_arxiv_import_without_a_title_is_named_after_its_id(monkeypatch):
+    Sources(monkeypatch, arxiv=(PDF_ARXIV, None))
+    paper = await import_paper(ImportReference(arxiv_id="hep-th/9901001"))
+    assert paper.title == "hep-th_9901001"
+
+
+async def test_a_preprint_without_an_arxiv_title_takes_the_published_title(monkeypatch):
+    Sources(
+        monkeypatch,
+        resolution=doi_with(title="Search for new physics", preprint="2407.05117"),
+        arxiv=(PDF_ARXIV, None),
+    )
+    paper = await import_paper(ImportReference(doi=DOI))
+    assert paper.title == "Search for new physics"
+    assert paper.note == PREPRINT_NOTE
+
+
+async def test_a_preprint_with_no_title_anywhere_is_named_after_the_doi(monkeypatch):
+    Sources(
+        monkeypatch, resolution=doi_with(title=None, preprint="2407.05117"), arxiv=(PDF_ARXIV, None)
+    )
+    paper = await import_paper(ImportReference(doi=DOI))
+    assert paper.title == DOI
