@@ -153,6 +153,17 @@ class NotePatch(BaseModel):
     content: str
 
 
+class NoteQuoteRequest(BaseModel):
+    """POST /api/projects/{project_id}/notes/quote request body — a passage
+    selected in a PDF, added to notes with its source recorded
+    (specs/007-citations-references).
+    """
+
+    quoted_text: str
+    document_id: uuid.UUID
+    page: int
+
+
 class ExtendRequest(BaseModel):
     """POST /api/notes/{note_id}/extend request body."""
 

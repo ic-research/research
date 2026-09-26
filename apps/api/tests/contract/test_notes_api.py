@@ -2,7 +2,8 @@
 import uuid
 
 from app.models.note import Note
-from tests.factories import make_project
+from app.models.source_excerpt import SourceExcerpt
+from tests.factories import make_document, make_project
 
 
 async def test_get_note_lazily_creates_an_empty_note(client, fake_session):
@@ -30,6 +31,7 @@ async def test_patch_note_saves_content(client, fake_session):
 
     assert response.status_code == 200
     assert note.content == "My first observation."
+    assert not any(isinstance(o, SourceExcerpt) for o in fake_session._objects.values())
 
 
 async def test_extend_rejects_empty_selection(client, fake_session):
@@ -124,6 +126,84 @@ async def test_accept_returns_404_when_no_pending_proposal(client, fake_session)
 
     response = await client.post(f"/api/notes/{note.id}/proposal/accept")
     assert response.status_code == 404
+
+
+async def test_quote_into_notes_appends_content_and_records_an_excerpt(client, fake_session):
+    project = make_project(fake_session)
+    document = make_document(fake_session, project=project)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/notes/quote",
+        json={
+            "quoted_text": "Attention lets the model\nfocus on relevant tokens.",
+            "document_id": str(document.id),
+            "page": 4,
+        },
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert "Attention lets the model focus on relevant tokens." in body["content"]
+
+    excerpts = [o for o in fake_session._objects.values() if isinstance(o, SourceExcerpt)]
+    assert len(excerpts) == 1
+    assert excerpts[0].project_id == project.id
+    assert excerpts[0].document_id == document.id
+    assert excerpts[0].page == 4
+    assert excerpts[0].quoted_text == "Attention lets the model focus on relevant tokens."
+
+
+async def test_quote_into_notes_dehyphenates_line_wrapped_words(client, fake_session):
+    project = make_project(fake_session)
+    document = make_document(fake_session, project=project)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/notes/quote",
+        json={"quoted_text": "sparse rout-\ning scheme", "document_id": str(document.id), "page": 1},
+    )
+
+    assert response.status_code == 200
+    assert "sparse routing scheme" in response.json()["content"]
+
+
+async def test_quote_into_notes_appends_after_existing_content(client, fake_session):
+    project = make_project(fake_session)
+    document = make_document(fake_session, project=project)
+    note = Note(project_id=project.id, content="Earlier note.")
+    fake_session.add(note)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/notes/quote",
+        json={"quoted_text": "A new passage.", "document_id": str(document.id), "page": 2},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["content"] == "Earlier note.\n\nA new passage.\n"
+
+
+async def test_quote_into_notes_rejects_a_document_from_another_project(client, fake_session):
+    project = make_project(fake_session)
+    other_project = make_project(fake_session, title="Someone else's project")
+    document = make_document(fake_session, project=other_project)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/notes/quote",
+        json={"quoted_text": "Borrowed text.", "document_id": str(document.id), "page": 1},
+    )
+
+    assert response.status_code == 404
+
+
+async def test_quote_into_notes_rejects_blank_text(client, fake_session):
+    project = make_project(fake_session)
+    document = make_document(fake_session, project=project)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/notes/quote",
+        json={"quoted_text": "   \n\n  ", "document_id": str(document.id), "page": 1},
+    )
+
+    assert response.status_code == 422
 
 
 async def test_discard_leaves_note_untouched(client, fake_session):

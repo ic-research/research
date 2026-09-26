@@ -1,3 +1,4 @@
+import re
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -5,7 +6,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.note_extender.graph import run_note_extender
-from app.api.lookups import first_for, get_project_or_404
+from app.api.lookups import first_for, get_document_or_404, get_project_or_404
 from app.db.session import get_session
 from app.models.note import Note
 from app.models.note_proposal import NoteProposal
@@ -15,8 +16,10 @@ from app.models.schemas import (
     ExtendRequest,
     NotePatch,
     NoteProposalRead,
+    NoteQuoteRequest,
     NoteRead,
 )
+from app.models.source_excerpt import SourceExcerpt
 from app.providers.runtime import refresh_provider_runtime
 
 router = APIRouter()
@@ -52,6 +55,56 @@ def to_note_read(note: Note, proposal: NoteProposal | None) -> NoteRead:
             else None
         ),
     )
+
+
+def _format_quote_block(text: str) -> str:
+    """Server-side port of the frontend's toNotePassage(): dehyphenate
+    line-wrapped words, collapse internal newlines/whitespace, and keep
+    multi-paragraph quotes split on blank lines. Kept in lockstep with
+    apps/web/components/notes/NotesEditor.tsx's toNotePassage()."""
+    paragraphs = re.split(r"\n{2,}", text.strip())
+    cleaned: list[str] = []
+    for para in paragraphs:
+        para = re.sub(r"-\s*\n\s*", "", para)
+        para = re.sub(r"\s*\n\s*", " ", para)
+        para = re.sub(r"\s+", " ", para)
+        para = para.strip()
+        if para:
+            cleaned.append(para)
+    return "\n\n".join(cleaned)
+
+
+@router.post("/projects/{project_id}/notes/quote", response_model=NoteRead)
+async def quote_into_notes(
+    project_id: uuid.UUID, body: NoteQuoteRequest, session: AsyncSession = Depends(get_session)
+):
+    """Add a PDF passage to notes and record where it came from, atomically
+    — the only place a SourceExcerpt is ever created (specs/007)."""
+    await get_project_or_404(session, project_id)
+    document = await get_document_or_404(session, body.document_id)
+    if document.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Document not found in this project")
+
+    block = _format_quote_block(body.quoted_text)
+    if not block:
+        raise HTTPException(status_code=422, detail="No text to quote.")
+
+    note = await get_or_create_note(session, project_id)
+    note.content = f"{note.content.rstrip()}\n\n{block}\n" if note.content.strip() else f"{block}\n"
+
+    session.add(
+        SourceExcerpt(
+            project_id=project_id,
+            document_id=body.document_id,
+            page=body.page,
+            quoted_text=block,
+        )
+    )
+    await session.commit()
+    await session.refresh(note)
+
+    proposal = await session.get(NoteProposal, note.id)
+    return to_note_read(note, proposal)
 
 
 @router.get("/projects/{project_id}/note", response_model=NoteRead)
