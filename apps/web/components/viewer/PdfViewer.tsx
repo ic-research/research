@@ -118,6 +118,7 @@ export function PdfViewer({
   fileUrl,
   fileName = "paper",
   initialPage,
+  jumpRequest,
   onTextSelected,
   onAddToNotes,
   onRegionCaptured,
@@ -133,12 +134,19 @@ export function PdfViewer({
    * pair — it's an initial jump, not a lock the researcher's own scrolling
    * would fight. */
   initialPage?: number;
+  /** Bump to jump to `initialPage` again even though it hasn't changed —
+   * e.g. the same citation clicked twice, after the researcher scrolled
+   * away in between. */
+  jumpRequest?: number;
   onTextSelected: (text: string) => void;
   onAddToNotes: (text: string, page: number) => void;
   onRegionCaptured: (file: File) => void;
   askEnabled?: boolean;
 }) {
   const [numPages, setNumPages] = useState<number>(0);
+  // Which document `numPages` describes. Right after `documentId` changes,
+  // numPages still belongs to the previous paper until the new one loads.
+  const [loadedDocumentId, setLoadedDocumentId] = useState<string | undefined>(undefined);
   const [currentPage, setCurrentPage] = useState(1);
   const [pageDraft, setPageDraft] = useState("1");
   const [error, setError] = useState<string | null>(null);
@@ -188,11 +196,12 @@ export function PdfViewer({
   const onDocumentLoadSuccess = useCallback((pdf: PDFDocumentProxy) => {
     pdfRef.current = pdf;
     setNumPages(pdf.numPages);
+    setLoadedDocumentId(documentId);
     setCurrentPage((page) => Math.min(Math.max(1, page), pdf.numPages));
     setPageDraft((draft) =>
       String(Math.min(Math.max(1, Number.parseInt(draft, 10) || 1), pdf.numPages)),
     );
-  }, []);
+  }, [documentId]);
   const onDocumentLoadError = useCallback(() => {
     setError("Could not load this document in the viewer.");
   }, []);
@@ -257,15 +266,18 @@ export function PdfViewer({
   }, [fileUrl, documentId]);
 
   useEffect(() => {
-    if (!initialPage || !documentId || numPages === 0) return;
-    const key = `${documentId}:${initialPage}`;
+    // Wait for this document's own page count: clamping against the
+    // previous paper's count sent a switch back to a 5-page paper's page 4
+    // to page 1, and marked the jump as done.
+    if (!initialPage || !documentId || numPages === 0 || loadedDocumentId !== documentId) return;
+    const key = `${documentId}:${initialPage}:${jumpRequest ?? 0}`;
     if (appliedInitialPageKeyRef.current === key) return;
     appliedInitialPageKeyRef.current = key;
     const target = Math.min(numPages, Math.max(1, initialPage));
     pendingJumpRef.current = target;
     // The scroll-synced page indicator picks the new page up on its own.
     contentRef.current?.querySelector(`[data-page-number="${target}"]`)?.scrollIntoView({ block: "start" });
-  }, [initialPage, documentId, numPages]);
+  }, [initialPage, jumpRequest, documentId, numPages, loadedDocumentId]);
 
   // Page heights are only known once each page's canvas renders, so a jump
   // made at load time lands short as the pages above the target grow.

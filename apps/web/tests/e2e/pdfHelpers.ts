@@ -147,14 +147,19 @@ export async function waitForPdfText(page: Page, snippet = "Attention") {
   );
 }
 
-export async function selectSamplePassage(page: Page, options?: { mouseup?: boolean }) {
-  await waitForPdfText(page);
+export async function selectSamplePassage(page: Page, options?: { mouseup?: boolean; snippet?: string }) {
+  const snippet = options?.snippet ?? "Attention";
+  await waitForPdfText(page, snippet);
 
-  await page.evaluate(({ snippet, mouseup }) => {
+  await page.evaluate(async ({ snippet, mouseup }) => {
     const span = [...document.querySelectorAll(
       ".react-pdf__Page__textContent span, .react-pdf__Page__textLayer span, .textLayer span",
     )].find((el) => (el.textContent ?? "").includes(snippet));
     if (!span) throw new Error("PDF text layer span not found");
+    // Scrolling the pane closes the selection menu, so let the scroll (and
+    // its event) settle before selecting.
+    span.scrollIntoView({ block: "center" });
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const range = document.createRange();
     range.selectNodeContents(span);
     const selection = window.getSelection();
@@ -163,5 +168,5 @@ export async function selectSamplePassage(page: Page, options?: { mouseup?: bool
     if (mouseup) {
       span.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, cancelable: true, view: window }));
     }
-  }, { snippet: "Attention", mouseup: options?.mouseup !== false });
+  }, { snippet, mouseup: options?.mouseup !== false });
 }

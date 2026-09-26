@@ -31,6 +31,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [peekDocument, setPeekDocument] = useState<DocumentDetail | null>(null);
   const [peekPage, setPeekPage] = useState<number | undefined>(undefined);
+  const [peekJump, setPeekJump] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [paperPeek, setPaperPeek] = useState(false);
   const [rail, setRail] = useState<RailTab>("notes");
@@ -65,6 +66,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
   function handleCitationClick({ documentId, page }: { documentId: string; page: number }) {
     setPaperPeek(true);
     setPeekPage(page);
+    setPeekJump((n) => n + 1);
     if (peekDocument?.id === documentId) return;
     getDocument(documentId)
       .then(setPeekDocument)
@@ -127,6 +129,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
               fileUrl={getDocumentFileUrl(peekDocument.id)}
               fileName={peekDocument.title}
               initialPage={peekPage}
+              jumpRequest={peekJump}
               askEnabled={false}
               onTextSelected={ignoreCapture}
               onAddToNotes={ignoreCapture}

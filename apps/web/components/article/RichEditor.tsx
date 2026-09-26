@@ -168,7 +168,11 @@ export function RichEditor({
   }, [editor]);
 
   useEffect(() => {
-    editor?.setEditable(editable);
+    // No update event: toggling editability changes no content, and TipTap's
+    // default emit reports whatever the editor holds at that instant — right
+    // after Generate that can still be the old empty draft, which autosave
+    // then wrote over the freshly generated article.
+    editor?.setEditable(editable, false);
   }, [editor, editable]);
 
   useEffect(() => {

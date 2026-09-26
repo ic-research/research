@@ -1,11 +1,13 @@
 import path from "path";
 import { expect, test, type Page } from "@playwright/test";
 
-import { DOCUMENT_ID, PROJECT_ID, mockSampleDocument } from "./pdfHelpers";
+import { DOCUMENT_ID, FIXTURE_PDF, PROJECT_ID, mockSampleDocument, selectSamplePassage } from "./pdfHelpers";
 
 // specs/007-citations-references, T012/T013: clicking a citation in Write
 // opens its source in Paper peek at the cited page, or explains that the
 // source is gone. T017: a citation inserted by hand behaves the same way.
+// T018/T019: the whole path from quoting a PDF passage to a working
+// citation, and citations to two papers in one draft.
 const ARTICLE_ID = "77777777-7777-7777-7777-777777777777";
 const MULTIPAGE_PDF = path.join(__dirname, "..", "fixtures", "multipage.pdf");
 const REMOVED_DOCUMENT_ID = "99999999-9999-9999-9999-999999999999";
@@ -96,6 +98,21 @@ test("the evaluation lists factual claims that have no citation", async ({ page 
   await expect(review.getByText(/No coverage gaps/)).toHaveCount(0);
 });
 
+/** What the server's sync_references() answers a save with: one reference
+ * per citation number in the saved content. */
+function referencesIn(content: string) {
+  const references = [...content.matchAll(/data-citation="(\d+)" data-doc="([^"]+)" data-page="(\d+)"/g)].map(
+    ([, number, documentId, citedPage]) => ({
+      number: Number(number),
+      document_id: documentId,
+      page: Number(citedPage),
+      snippet: "",
+      source_excerpt_id: null,
+    }),
+  );
+  return references.filter((ref, i) => references.findIndex((r) => r.number === ref.number) === i);
+}
+
 /** The multi-page paper, with a detail response that reports its real page
  * count (the shared mock says 1), plus an article whose saves are echoed
  * back with references read off the saved markers — the server's own
@@ -120,26 +137,16 @@ async function mockManualCitationArticle(page: Page, initialContent: string) {
   });
 
   const saved = { content: initialContent };
-  const articleBody = () => {
-    const references = [
-      ...saved.content.matchAll(/data-citation="(\d+)" data-doc="([^"]+)" data-page="(\d+)"/g),
-    ].map(([, number, documentId, citedPage]) => ({
-      number: Number(number),
-      document_id: documentId,
-      page: Number(citedPage),
-      snippet: "",
-      source_excerpt_id: null,
-    }));
-    return JSON.stringify({
+  const articleBody = () =>
+    JSON.stringify({
       id: ARTICLE_ID,
       title: "Draft",
       content: saved.content,
       updated_at: new Date().toISOString(),
-      references: references.filter((ref, i) => references.findIndex((r) => r.number === ref.number) === i),
+      references: referencesIn(saved.content),
       evaluation: null,
       pending_proposal: null,
     });
-  };
   await page.route(`**/api/projects/${PROJECT_ID}/article`, async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: articleBody() });
   });
@@ -216,4 +223,185 @@ test("the page field rejects a page past the end of the paper", async ({ page })
   await expect(form.getByText("of 5")).toBeVisible();
   await form.getByLabel("Page").fill("9");
   await expect(form.getByRole("button", { name: "Insert" })).toBeDisabled();
+});
+
+/** Serves the 5-page fixture as DOCUMENT_ID, reporting its real page count. */
+async function mockMultipagePaper(page: Page) {
+  await page.route(`**/api/documents/${DOCUMENT_ID}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: DOCUMENT_ID,
+        project_id: PROJECT_ID,
+        title: "Sample Paper",
+        ingestion_status: "ready",
+        page_count: 5,
+        normalized_content_url: `/api/documents/${DOCUMENT_ID}/file`,
+      }),
+    });
+  });
+  await page.route(`**/api/documents/${DOCUMENT_ID}/file`, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/pdf", path: MULTIPAGE_PDF });
+  });
+}
+
+function peekText(page: Page, text: string) {
+  return page
+    .locator(".react-pdf__Page__textContent span, .react-pdf__Page__textLayer span, .textLayer span")
+    .filter({ hasText: text });
+}
+
+test("a passage quoted from page 3 becomes a citation that opens page 3", async ({ page }) => {
+  const noteId = "44444444-4444-4444-4444-444444444444";
+  const quote = { body: null as { quoted_text: string; document_id: string; page: number } | null };
+  const note = { content: "" };
+  const emptyArticle = {
+    id: ARTICLE_ID,
+    title: "",
+    content: "",
+    updated_at: new Date().toISOString(),
+    references: [],
+    evaluation: null,
+    pending_proposal: null,
+  };
+
+  await mockSampleDocument(page);
+  await mockMultipagePaper(page);
+  const noteBody = () =>
+    JSON.stringify({ note_id: noteId, content: note.content, updated_at: new Date().toISOString(), pending_proposal: null });
+  await page.route(`**/api/projects/${PROJECT_ID}/note`, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: noteBody() });
+  });
+  await page.route(`**/api/projects/${PROJECT_ID}/notes/quote`, async (route) => {
+    quote.body = route.request().postDataJSON();
+    note.content = `${quote.body?.quoted_text ?? ""}\n`;
+    await route.fulfill({ status: 200, contentType: "application/json", body: noteBody() });
+  });
+  // Generate answers with what the server produces for this quote — the
+  // draft echoing it, cited to the document and page the viewer sent. The
+  // server's own matching is covered by tests/integration/test_citation_flow.py.
+  await page.route(`**/api/projects/${PROJECT_ID}/article`, async (route) => {
+    if (route.request().method() !== "POST" || !quote.body) {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(emptyArticle) });
+      return;
+    }
+    const { quoted_text, document_id, page: citedPage } = quote.body;
+    await route.fulfill({
+      status: 201,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ...emptyArticle,
+        title: "Draft",
+        content:
+          `<h2>Overview</h2><p>${quoted_text}` +
+          `<span class="citation" data-citation="1" data-doc="${document_id}" data-page="${citedPage}">[1]</span></p>`,
+        references: [
+          { number: 1, document_id, page: citedPage, snippet: quoted_text, source_excerpt_id: "e1" },
+        ],
+      }),
+    });
+  });
+
+  await page.route(`**/api/articles/${ARTICLE_ID}`, async (route) => {
+    const { title, content } = route.request().postDataJSON() ?? {};
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ ...emptyArticle, title, content, references: referencesIn(content ?? "") }),
+    });
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
+  await selectSamplePassage(page, { snippet: "page 3 marker" });
+  await page.getByRole("menuitem", { name: "Add to notes" }).click();
+  await expect.poll(() => quote.body).toMatchObject({ document_id: DOCUMENT_ID, page: 3 });
+
+  await page.getByRole("link", { name: "Write" }).click();
+  await page.getByRole("button", { name: "Generate article" }).click();
+
+  const citation = page.getByLabel("article-editor").locator("span.citation");
+  await expect(citation).toHaveText("[1]");
+  await expect(page.getByText("Sample Paper — p. 3")).toBeVisible();
+
+  await citation.click();
+  await expect(page.getByRole("button", { name: "Paper peek" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Current page")).toHaveValue("3", { timeout: 15000 });
+  await expect(peekText(page, "page 3 marker")).toBeVisible();
+});
+
+test("citations to two papers get distinct numbers and each opens its own paper", async ({ page }) => {
+  const secondPaperId = "33333333-3333-3333-3333-333333333333";
+  await mockSampleDocument(page, secondPaperId);
+  await mockSampleDocument(page);
+  await mockMultipagePaper(page);
+  // Both papers in one project (each mockSampleDocument call lists only its own).
+  await page.route(`**/api/projects/${PROJECT_ID}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: PROJECT_ID,
+        title: "Sample project",
+        created_at: new Date().toISOString(),
+        last_opened_at: null,
+        documents: [
+          { id: DOCUMENT_ID, project_id: PROJECT_ID, title: "Sample Paper", ingestion_status: "ready", last_opened_at: null },
+          { id: secondPaperId, project_id: PROJECT_ID, title: "Second Paper", ingestion_status: "ready", last_opened_at: null },
+        ],
+      }),
+    });
+  });
+  await page.route(`**/api/documents/${secondPaperId}/file`, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/pdf", path: FIXTURE_PDF });
+  });
+  await page.route(`**/api/projects/${PROJECT_ID}/article`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: ARTICLE_ID,
+        title: "Draft",
+        content:
+          "<p>Routing is sparse." +
+          `<span class="citation" data-citation="1" data-doc="${DOCUMENT_ID}" data-page="4">[1]</span>` +
+          " Weights are ternary." +
+          `<span class="citation" data-citation="2" data-doc="${secondPaperId}" data-page="1">[2]</span></p>`,
+        updated_at: new Date().toISOString(),
+        references: [
+          { number: 1, document_id: DOCUMENT_ID, page: 4, snippet: "Routing…", source_excerpt_id: "e1" },
+          { number: 2, document_id: secondPaperId, page: 1, snippet: "Weights…", source_excerpt_id: "e2" },
+        ],
+        evaluation: null,
+        pending_proposal: null,
+      }),
+    });
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  const citations = page.getByLabel("article-editor").locator("span.citation");
+  await expect(citations).toHaveText(["[1]", "[2]"]);
+  await expect(page.getByText("Sample Paper — p. 4")).toBeVisible();
+  await expect(page.getByText("Second Paper — p. 1")).toBeVisible();
+
+  await citations.nth(0).click();
+  await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
+  await expect(peekText(page, "page 4 marker")).toBeVisible();
+
+  await citations.nth(1).click();
+  await expect(peekText(page, "Attention mechanisms")).toBeVisible({ timeout: 15000 });
+  await expect(peekText(page, "Multipage fixture")).toHaveCount(0);
+  await expect(page.getByLabel("Current page")).toHaveValue("1");
+
+  // And back again: the first paper reopens at its cited page.
+  await citations.nth(0).click();
+  await expect(peekText(page, "page 4 marker")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
+
+  // Scrolled away, the same citation still takes the researcher back.
+  await page.getByLabel("Current page").fill("1");
+  await page.getByLabel("Current page").press("Enter");
+  await expect(page.getByLabel("Current page")).toHaveValue("1");
+  await citations.nth(0).click();
+  await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
 });
