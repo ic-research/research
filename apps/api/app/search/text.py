@@ -44,8 +44,13 @@ class _TextOnly(HTMLParser):
 _MD_LINK = re.compile(r"!?\[([^\]]*)\]\([^)]*\)")  # [text](url) / ![alt](src) -> text
 _MD_STRONG = re.compile(r"(\*\*|__)(.+?)\1")
 _MD_EMPHASIS = re.compile(r"(?<![\w*])\*(?!\s)([^*\n]+?)(?<!\s)\*(?![\w*])")
+# _italic_ only when the underscores aren't part of a word (snake_case stays).
+_MD_UNDERSCORE_EMPHASIS = re.compile(r"(?<!\w)_(?!\s)([^_\n]+?)(?<!\s)_(?!\w)")
 _MD_CODE = re.compile(r"`+")
 _MD_LINE_PREFIX = re.compile(r"(?m)^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+(?=\S))")
+# Markdown tables: separator rows (|---|:--:|) go; cell borders become spacing.
+_MD_TABLE_SEPARATOR = re.compile(r"\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-*:?\s*")
+_MD_TABLE_BORDERS = re.compile(r"\s*\|+\s*")
 _WHITESPACE = re.compile(r"\s+")
 
 
@@ -61,9 +66,12 @@ def plain_text(raw: str | None, *, html_input: bool = False) -> str:
     else:
         text = html.unescape(text)
     text = _MD_LINK.sub(r"\1", text)
+    text = _MD_TABLE_SEPARATOR.sub(" ", text)
+    text = _MD_TABLE_BORDERS.sub(" ", text)
     text = _MD_LINE_PREFIX.sub("", text)
     text = _MD_STRONG.sub(r"\2", text)
     text = _MD_EMPHASIS.sub(r"\1", text)
+    text = _MD_UNDERSCORE_EMPHASIS.sub(r"\1", text)
     text = _MD_CODE.sub("", text)
     return _WHITESPACE.sub(" ", text).strip()
 

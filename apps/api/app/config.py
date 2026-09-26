@@ -39,6 +39,11 @@ class Settings(BaseSettings):
     # email is ever sent unless the owner sets this.
     unpaywall_email: str | None = None
 
+    # Cross-project search (specs/010-cross-project-search, FR-004): meaning
+    # results scoring below this cosine similarity aren't shown. Placeholder
+    # until calibrated against the live index (tasks.md T010).
+    search_min_similarity: float = 0.3
+
 
 @lru_cache
 def get_settings() -> Settings:

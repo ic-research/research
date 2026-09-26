@@ -24,7 +24,14 @@ def highlighted(match):
         ("![figure 2](data:image/png;base64,AAAA) shows", "figure 2 shows"),
         ("  lots   of\n\n whitespace\t", "lots of whitespace"),
         ("snake_case_name and 2 * 3 * 4", "snake_case_name and 2 * 3 * 4"),  # not emphasis
+        ("Transition Function _f_ ( _·_ ) with", "Transition Function f ( · ) with"),
+        ("an _italic_ word, and __init__ stays", "an italic word, and init stays"),
+        ("my_var_name and _private", "my_var_name and _private"),
         ("Q&amp;A", "Q&A"),
+        # Markdown tables, as extracted from PDFs.
+        ("|Bits|PPL|\n|---|---|\n|1.58|12.3|", "Bits PPL 1.58 12.3"),
+        ("|---|:---:|--:| ||0.125|64.96|51.14|", "0.125 64.96 51.14"),
+        ("a | b", "a b"),
         ("", ""),
         (None, ""),
     ],
