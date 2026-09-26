@@ -421,11 +421,20 @@ export interface EvaluationRead {
   stale: boolean;
 }
 
+export interface CitationReference {
+  number: number;
+  document_id: string;
+  page: number;
+  snippet: string;
+  source_excerpt_id: string | null;
+}
+
 export interface ArticleRead {
   id: string;
   title: string;
   content: string;
   updated_at: string;
+  references: CitationReference[];
   evaluation: EvaluationRead | null;
   pending_proposal: NoteProposalRead | null;
 }

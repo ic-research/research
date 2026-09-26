@@ -119,6 +119,7 @@ export async function mockSampleDocument(
         title: "",
         content: "",
         updated_at: new Date().toISOString(),
+        references: [],
         evaluation: null,
         pending_proposal: null,
       }),

@@ -36,7 +36,7 @@ def test_single_match_inserts_one_citation_and_reference():
     assert 'data-citation="1"' in new_content
     assert 'data-doc="doc1"' in new_content
     assert 'data-page="3"' in new_content
-    assert new_content.startswith(f"<p>{LONG_TEXT_A}<sup")
+    assert new_content.startswith(f"<p>{LONG_TEXT_A}<span")
     assert references == [
         {"number": 1, "document_id": "doc1", "page": 3, "snippet": LONG_TEXT_A, "source_excerpt_id": "e1"}
     ]

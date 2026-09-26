@@ -120,7 +120,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
         )}
 
         <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-4">
-          <ArticleCanvas session={session} />
+          <ArticleCanvas session={session} documents={project.documents} />
         </section>
 
         <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">

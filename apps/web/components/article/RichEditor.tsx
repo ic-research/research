@@ -22,6 +22,7 @@ import StarterKit from "@tiptap/starter-kit";
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { ArticleToolbar } from "@/components/article/ArticleToolbar";
+import { Citation } from "@/components/article/citationNode";
 import { FontSize } from "@/components/article/fontSize";
 import { looksLikeHtml, normalizeEditorHtml, toEditorHtml } from "@/lib/articleHtml";
 
@@ -76,6 +77,7 @@ export function RichEditor({
       Highlight.configure({ multicolor: true }),
       Superscript,
       Subscript,
+      Citation,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       Link.configure({
         openOnClick: false,

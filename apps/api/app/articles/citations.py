@@ -25,12 +25,19 @@ class SourceExcerptLike(TypedDict):
 
 def attach_citations(content: str, excerpts: list[SourceExcerptLike]) -> tuple[str, list[dict]]:
     """Scan `content` (article HTML) for substrings matching any excerpt's
-    quoted_text, insert a numbered `<sup data-citation>` marker right after
+    quoted_text, insert a numbered `<span data-citation>` marker right after
     each match found, and return the updated content plus the reference
     list. Citation numbers are assigned in first-appearance order. An
     excerpt with no match in the current content is simply not cited —
     the writer is never asked about citations, so there is nothing to
     fabricate (FR-004).
+
+    Deliberately a <span>, not the more obvious <sup>: the editor already
+    registers a Superscript mark whose parse rule unconditionally claims
+    every <sup> tag with no way to prioritize past it, which would silently
+    strip data-doc/data-page on the very first load. <span> is unclaimed by
+    any other registered extension as long as it carries no style attribute
+    (see apps/web/components/article/citationNode.ts).
     """
     matches: list[dict] = []
     for excerpt in excerpts:
@@ -65,9 +72,9 @@ def attach_citations(content: str, excerpts: list[SourceExcerptLike]) -> tuple[s
     new_content = content
     for match in sorted(matches, key=lambda m: -m["end"]):
         marker = (
-            f'<sup class="citation" data-citation="{match["number"]}" '
+            f'<span class="citation" data-citation="{match["number"]}" '
             f'data-doc="{match["excerpt"]["document_id"]}" data-page="{match["excerpt"]["page"]}">'
-            f'[{match["number"]}]</sup>'
+            f'[{match["number"]}]</span>'
         )
         end = match["end"]
         new_content = new_content[:end] + marker + new_content[end:]

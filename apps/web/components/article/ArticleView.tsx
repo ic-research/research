@@ -7,12 +7,13 @@ import { ArrowRightToLine, ClipboardCheck, RefreshCw, Wand2 } from "lucide-react
 
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
 import { ExportMenu } from "@/components/article/ExportMenu";
+import { ReferencesPanel } from "@/components/article/ReferencesPanel";
 import { useArticle } from "@/components/article/useArticle";
 import { ProposalModal } from "@/components/notes/ProposalModal";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { BusyOverlay } from "@/components/ui/BusyOverlay";
 import { isBlankEditorContent } from "@/lib/articleHtml";
-import { ExportFormat, exportArticle } from "@/lib/api";
+import { DocumentSummary, ExportFormat, exportArticle } from "@/lib/api";
 import { useToast } from "@/components/toast/ToastProvider";
 
 const RichEditor = dynamic(
@@ -29,9 +30,11 @@ function selectedPlainText(editor: Editor): string {
 
 export function ArticleCanvas({
   session,
+  documents = [],
   showEvaluation = false,
 }: {
   session: ArticleSession;
+  documents?: DocumentSummary[];
   showEvaluation?: boolean;
 }) {
   const {
@@ -58,6 +61,10 @@ export function ArticleCanvas({
 
   const locked = busy !== null;
   const hasDraft = Boolean(title.trim() || !isBlankEditorContent(content));
+
+  function documentTitle(documentId: string): string {
+    return documents.find((doc) => doc.id === documentId)?.title ?? "Unknown source";
+  }
 
   async function handleExport(format: ExportFormat | "pdf") {
     if (format === "pdf") {
@@ -144,6 +151,12 @@ export function ArticleCanvas({
           editorRef.current = next;
         }}
       />
+
+      {(article.references ?? []).length > 0 && (
+        <div className="mt-3">
+          <ReferencesPanel references={article.references} documentTitle={documentTitle} />
+        </div>
+      )}
 
       {proposal && busy !== "extend" && (
         <ProposalModal

@@ -441,6 +441,21 @@ body {
   color: inherit;
 }
 
+/* AI-attached citation marker (specs/007-citations-references) — ai token,
+   matching the app-wide convention that this accent is reserved for
+   AI-authored content, never a plain interactive control. A <span>, not a
+   real <sup>: the editor's Superscript mark unconditionally claims every
+   <sup> tag on parse with no way to prioritize past it, silently stripping
+   the source document/page — see citationNode.ts. vertical-align + font-size
+   reproduce the superscript look without the tag collision. */
+.article-prose span.citation {
+  vertical-align: super;
+  font-size: 0.75em;
+  color: rgb(var(--ai));
+  font-weight: 600;
+  cursor: default;
+}
+
 .article-prose ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.15rem;
