@@ -8,12 +8,18 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.lookups import get_document_or_404, rows_for
+from app.api.lookups import documents_for_project, get_document_or_404, rows_for
 from app.config import get_settings
 from app.db.qdrant import delete_document_points
 from app.db.redis import get_arq_pool
 from app.db.session import get_session
-from app.ingestion.arxiv import ArxivError, fetch_arxiv_pdf, parse_arxiv_id
+from app.ingestion.arxiv import unversioned
+from app.ingestion.importer import (
+    ImportFailed,
+    download_import,
+    parse_import_reference,
+    resolve_import,
+)
 from app.models.chat_turn import ChatTurn
 from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
@@ -76,6 +82,9 @@ async def store_and_enqueue(
     filename: str,
     title: str,
     project_id: uuid.UUID,
+    *,
+    arxiv_id: str | None = None,
+    doi: str | None = None,
 ) -> DocumentSummary | JSONResponse:
     settings = get_settings()
     if not filename.lower().endswith(_SUPPORTED_EXTENSIONS):
@@ -115,6 +124,8 @@ async def store_and_enqueue(
         file_size_bytes=len(file_bytes),
         page_count=page_count,
         ingestion_status=IngestionStatus.PROCESSING,
+        arxiv_id=unversioned(arxiv_id) if arxiv_id else None,
+        doi=doi,
     )
     session.add(document)
     await session.commit()
@@ -126,6 +137,33 @@ async def store_and_enqueue(
 
     await enqueue_ingestion_job(document.id, file_bytes, filename)
     return to_summary(document)
+
+
+async def find_duplicate(
+    session: AsyncSession, project_id: uuid.UUID, arxiv_id: str | None, doi: str | None
+) -> Document | None:
+    """A paper already in this project that is the same paper — by arXiv id
+    (any version) or by DOI (specs/009-arxiv-doi-import, FR-011). Uploaded
+    files have neither id, so they never match."""
+    wanted_arxiv_id = unversioned(arxiv_id) if arxiv_id else None
+    for document in await documents_for_project(session, project_id):
+        if wanted_arxiv_id and document.arxiv_id == wanted_arxiv_id:
+            return document
+        if doi and document.doi == doi:
+            return document
+    return None
+
+
+def already_in_project(document: Document) -> JSONResponse:
+    return JSONResponse(
+        status_code=409,
+        content={
+            "error": "already_in_project",
+            "message": f"\u201c{document.title}\u201d is already in this project.",
+            "document_id": str(document.id),
+            "title": document.title,
+        },
+    )
 
 
 async def ingest_upload(
@@ -141,7 +179,7 @@ async def ingest_upload(
             status_code=422,
             content={
                 "error": "invalid_upload",
-                "message": "Send a PDF file or an arXiv link, not both.",
+                "message": "Send a PDF file or a link, not both.",
             },
         )
     if not has_file and not has_url:
@@ -149,36 +187,62 @@ async def ingest_upload(
             status_code=422,
             content={
                 "error": "invalid_upload",
-                "message": "Choose a PDF file or paste an arXiv link.",
+                "message": "Choose a PDF file, or paste an arXiv link or a DOI.",
             },
         )
 
     if has_url:
-        arxiv_id = parse_arxiv_id(url or "")
-        if arxiv_id is None:
-            return JSONResponse(
-                status_code=422,
-                content={
-                    "error": "unsupported_url",
-                    "message": "Paste an arXiv abs or pdf link.",
-                },
-            )
-        try:
-            file_bytes, title = await fetch_arxiv_pdf(arxiv_id)
-        except ArxivError as exc:
-            status_code = 422 if exc.error == "file_too_large" else 502
-            content: dict = {"error": exc.error, "message": exc.message}
-            if exc.error == "file_too_large":
-                content["limit"] = "20MB"
-            return JSONResponse(status_code=status_code, content=content)
-        filename = f"{arxiv_id.replace('/', '_')}.pdf"
-        return await store_and_enqueue(session, file_bytes, filename, title, project.id)
+        return await _import_from_reference(session, project, url or "")
 
     assert file is not None
     filename = file.filename or "upload"
     file_bytes = await file.read()
     title = filename.rsplit(".", 1)[0]
     return await store_and_enqueue(session, file_bytes, filename, title, project.id)
+
+
+async def _import_from_reference(
+    session: AsyncSession, project: Project, pasted: str
+) -> DocumentSummary | JSONResponse:
+    """arXiv or DOI import (specs/009-arxiv-doi-import). The duplicate check
+    runs twice, both times before any PDF is downloaded: on what was pasted,
+    and again once a DOI lookup has named the paper's arXiv preprint."""
+    reference = parse_import_reference(pasted)
+    if reference is None:
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "unsupported_url",
+                "message": "Paste an arXiv link or ID, or a DOI such as "
+                "10.1038/s41586-021-03819-2.",
+            },
+        )
+
+    duplicate = await find_duplicate(session, project.id, reference.arxiv_id, reference.doi)
+    if duplicate is not None:
+        return already_in_project(duplicate)
+
+    try:
+        plan = await resolve_import(reference)
+        duplicate = await find_duplicate(session, project.id, plan.arxiv_id, plan.doi)
+        if duplicate is not None:
+            return already_in_project(duplicate)
+        paper = await download_import(plan)
+    except ImportFailed as exc:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"error": exc.error, "message": exc.message, **exc.extra},
+        )
+
+    return await store_and_enqueue(
+        session,
+        paper.data,
+        paper.filename,
+        paper.title,
+        project.id,
+        arxiv_id=paper.arxiv_id,
+        doi=paper.doi,
+    )
 
 
 def _estimate_page_count(file_bytes: bytes, filename: str) -> int:

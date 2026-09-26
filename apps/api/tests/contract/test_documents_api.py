@@ -48,6 +48,7 @@ async def test_upload_rejects_missing_file_and_url(client, fake_session):
 
 async def test_upload_from_arxiv_url_returns_processing(client, fake_session, monkeypatch):
     from app.api import documents as documents_module
+    from app.ingestion import importer as importer_module
 
     async def fake_enqueue(*args, **kwargs):
         return None
@@ -57,7 +58,7 @@ async def test_upload_from_arxiv_url_returns_processing(client, fake_session, mo
         return b"%PDF-1.4 attention", "Attention Is All You Need"
 
     monkeypatch.setattr(documents_module, "enqueue_ingestion_job", fake_enqueue)
-    monkeypatch.setattr(documents_module, "fetch_arxiv_pdf", fake_fetch)
+    monkeypatch.setattr(importer_module, "fetch_arxiv_pdf", fake_fetch)
     project = make_project(fake_session)
 
     response = await client.post(
@@ -83,13 +84,13 @@ async def test_upload_from_unsupported_url_is_rejected(client, fake_session):
 
 
 async def test_upload_from_arxiv_download_failure_is_rejected(client, fake_session, monkeypatch):
-    from app.api import documents as documents_module
+    from app.ingestion import importer as importer_module
     from app.ingestion.arxiv import ArxivError
 
     async def fake_fetch(arxiv_id: str):
         raise ArxivError("download_failed", "Could not download that paper from arXiv.")
 
-    monkeypatch.setattr(documents_module, "fetch_arxiv_pdf", fake_fetch)
+    monkeypatch.setattr(importer_module, "fetch_arxiv_pdf", fake_fetch)
     project = make_project(fake_session)
 
     response = await client.post(f"/api/projects/{project.id}/documents", data={"url": "1706.03762"})
