@@ -234,7 +234,7 @@ async def _import_from_reference(
             content={"error": exc.error, "message": exc.message, **exc.extra},
         )
 
-    return await store_and_enqueue(
+    stored = await store_and_enqueue(
         session,
         paper.data,
         paper.filename,
@@ -243,6 +243,9 @@ async def _import_from_reference(
         arxiv_id=paper.arxiv_id,
         doi=paper.doi,
     )
+    if isinstance(stored, DocumentSummary) and paper.note:
+        return stored.model_copy(update={"import_note": paper.note})
+    return stored
 
 
 def _estimate_page_count(file_bytes: bytes, filename: str) -> int:

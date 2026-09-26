@@ -1,13 +1,17 @@
 """Contract tests for importing a paper by arXiv reference or DOI through
 POST /api/projects/{id}/documents (specs/009-arxiv-doi-import). T011: the
-duplicate check. Lookups and downloads are faked at the importer's seams
-and counted, so "stops before downloading" is asserted, not assumed."""
+duplicate check. T012: the success response and every error code in
+plan.md's error contract. Lookups and downloads are faked at the
+importer's seams and counted, so "stops before downloading" and "nothing
+was added" are asserted, not assumed."""
 
 import io
 
 import pytest
 
-from app.ingestion.doi import DoiResolution, PdfCandidate
+from app.ingestion.arxiv import ArxivError
+from app.ingestion.doi import DoiLookupUnreachable, DoiNotFound, DoiResolution, PdfCandidate
+from app.ingestion.pdf_fetch import PdfFetchError
 from app.models.document import Document
 from tests.factories import make_document, make_project
 
@@ -16,7 +20,10 @@ DOI = "10.46298/lmcs-20(1:8)2024"
 
 
 class Network:
-    def __init__(self, monkeypatch, tmp_path, resolution=None):
+    def __init__(self, monkeypatch, tmp_path, resolution=None, pdfs=None, arxiv=None):
+        """`resolution` may be an exception to raise; `pdfs` maps a URL to a
+        PdfFetchError kind (default: every URL is a PDF); `arxiv` may be an
+        ArxivError to raise."""
         from app.api import documents as documents_module
         from app.ingestion import importer as importer_module
 
@@ -27,14 +34,21 @@ class Network:
 
         async def resolve_doi(doi):
             self.lookups.append(doi)
+            if isinstance(self.resolution, Exception):
+                raise self.resolution
             return self.resolution
 
         async def fetch_pdf(url):
             self.downloads.append(url)
+            kind = (pdfs or {}).get(url)
+            if kind:
+                raise PdfFetchError(kind, f"fake {kind}")
             return PDF
 
         async def fetch_arxiv_pdf(arxiv_id):
             self.downloads.append(f"arxiv:{arxiv_id}")
+            if arxiv is not None:
+                raise arxiv
             return PDF, f"arXiv paper {arxiv_id}"
 
         async def enqueue(document_id, file_bytes, filename):
@@ -183,3 +197,139 @@ async def test_uploaded_files_are_never_duplicates(client, fake_session, network
 
     # ...and an uploaded file doesn't block an import of the same paper.
     assert (await add(client, project, "1706.03762")).status_code == 201
+
+
+# --- T012: success response and the error contract --------------------------
+
+
+async def test_a_doi_import_is_added_under_its_published_title(client, fake_session, network):
+    net = network(
+        resolution=DoiResolution(
+            title="Deciding Equations in the Time Warp Algebra",
+            candidates=[PdfCandidate("https://lmcs.episciences.org/12948/pdf", "crossref")],
+            preprint_arxiv_id="2302.04668v2",
+        )
+    )
+    project = make_project(fake_session)
+
+    response = await add(client, project, f"https://doi.org/{DOI}")
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["title"] == "Deciding Equations in the Time Warp Algebra"
+    assert body["ingestion_status"] == "processing"
+    assert body["import_note"] is None  # the published version was used
+    [document] = documents_in(fake_session, project)
+    assert document.source_filename == "10.46298_lmcs-20_1_8_2024.pdf"
+    assert (document.arxiv_id, document.doi) == ("2302.04668", DOI.lower())
+    assert net.enqueued == ["10.46298_lmcs-20_1_8_2024.pdf"]  # ingestion started
+
+
+async def test_a_preprint_import_tells_the_researcher_once(client, fake_session, network):
+    network(
+        resolution=DoiResolution(
+            title="Published title",
+            candidates=[PdfCandidate("https://publisher/pdf", "crossref")],
+            preprint_arxiv_id="2302.04668",
+        ),
+        pdfs={"https://publisher/pdf": "not_pdf"},  # a login page
+    )
+    project = make_project(fake_session)
+
+    response = await add(client, project, DOI)
+
+    assert response.status_code == 201
+    body = response.json()
+    assert body["title"] == "arXiv paper 2302.04668"  # the preprint's own title
+    assert "preprint" in body["import_note"]
+    listed = await client.get(f"/api/projects/{project.id}/documents")
+    assert listed.json()[0]["import_note"] is None  # not stored: shown once
+
+
+@pytest.mark.parametrize(
+    "pasted, setup, status, error",
+    [
+        ("https://example.com/paper.pdf", {}, 422, "unsupported_url"),
+        ("10.1038", {}, 422, "unsupported_url"),
+        ("10.9999/nope", {"resolution": DoiNotFound("10.9999/nope")}, 422, "doi_not_found"),
+        (DOI, {"resolution": DoiLookupUnreachable(DOI)}, 502, "source_unreachable"),
+        (DOI, {"resolution": DoiResolution(title="Paywalled")}, 422, "no_open_access"),
+        (
+            DOI,
+            {
+                "resolution": DoiResolution(
+                    title="T", candidates=[PdfCandidate("https://p/pdf", "crossref")]
+                ),
+                "pdfs": {"https://p/pdf": "not_pdf"},
+            },
+            422,
+            "no_open_access",
+        ),
+        (
+            DOI,
+            {
+                "resolution": DoiResolution(
+                    title="T", candidates=[PdfCandidate("https://p/pdf", "crossref")]
+                ),
+                "pdfs": {"https://p/pdf": "unreachable"},
+            },
+            502,
+            "source_unreachable",
+        ),
+        (
+            DOI,
+            {
+                "resolution": DoiResolution(
+                    title="T", candidates=[PdfCandidate("https://p/pdf", "crossref")]
+                ),
+                "pdfs": {"https://p/pdf": "too_large"},
+            },
+            422,
+            "file_too_large",
+        ),
+        (
+            "1706.03762",
+            {"arxiv": ArxivError("download_failed", "Could not download that paper from arXiv.")},
+            502,
+            "download_failed",
+        ),
+        (
+            "1706.03762",
+            {"arxiv": ArxivError("file_too_large", "Document exceeds the 20MB limit.")},
+            422,
+            "file_too_large",
+        ),
+    ],
+)
+async def test_every_failure_follows_the_error_contract_and_adds_nothing(
+    client, fake_session, network, pasted, setup, status, error
+):
+    net = network(**setup)
+    project = make_project(fake_session)
+
+    response = await add(client, project, pasted)
+
+    assert response.status_code == status
+    body = response.json()
+    assert body["error"] == error
+    assert body["message"]
+    if error == "file_too_large":
+        assert body["limit"] == "20MB"
+    assert documents_in(fake_session, project) == []
+    assert net.enqueued == []
+
+
+async def test_an_imported_pdf_over_the_page_limit_is_rejected(
+    client, fake_session, network, monkeypatch
+):
+    from app.api import documents as documents_module
+
+    network()
+    monkeypatch.setattr(documents_module, "_estimate_page_count", lambda data, name: 250)
+    project = make_project(fake_session)
+
+    response = await add(client, project, "1706.03762")
+
+    assert response.status_code == 422
+    assert response.json()["error"] == "too_many_pages"
+    assert documents_in(fake_session, project) == []

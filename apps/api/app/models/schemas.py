@@ -36,6 +36,10 @@ class DocumentSummary(BaseModel):
     title: str
     ingestion_status: IngestionStatus
     last_opened_at: datetime | None = None
+    # Only on the response to an arXiv/DOI import, and only when there's
+    # something to tell the researcher once — e.g. that a preprint was added
+    # instead of the published version (specs/009-arxiv-doi-import, FR-009).
+    import_note: str | None = None
 
 
 class DocumentDetail(BaseModel):
