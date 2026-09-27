@@ -76,6 +76,8 @@ def plain_text(raw: str | None, *, html_input: bool = False) -> str:
     text = _MD_EMPHASIS.sub(r"\1", text)
     text = _MD_UNDERSCORE_EMPHASIS.sub(r"\1", text)
     text = _MD_CODE.sub("", text)
+    # U+FFFD: a symbol the PDF extraction couldn't decode; it only adds noise.
+    text = text.replace("\ufffd", " ")
     return _WHITESPACE.sub(" ", text).strip()
 
 

@@ -224,6 +224,44 @@ export interface DeskRead {
   items: DeskProject[];
 }
 
+// --- Cross-project search (specs/010-cross-project-search) ---------------
+
+export type SearchResultKind = "project" | "paper" | "note" | "draft" | "passage";
+
+export interface SearchResult {
+  kind: SearchResultKind;
+  snippet: string;
+  /** [start, end) offsets into `snippet` to highlight (word matches only). */
+  highlights: [number, number][];
+  match_count: number | null;
+  document_id: string | null;
+  title: string | null;
+  section: string | null;
+  page: number | null;
+  similarity: number | null;
+}
+
+export interface SearchGroup {
+  project: { id: string; title: string };
+  results: SearchResult[];
+  more_papers: number;
+}
+
+export interface SearchRead {
+  query: string;
+  groups: SearchGroup[];
+  meaning: { ran: boolean; error: { code: string; message: string } | null };
+}
+
+/** Word matches always; passages close in meaning only when `meaning` is
+ * set (each is a paid embedding call, so the search box asks on Enter). */
+export async function search(query: string, meaning: boolean, signal?: AbortSignal): Promise<SearchRead> {
+  const params = new URLSearchParams({ q: query, meaning: String(meaning) });
+  const response = await fetch(`${API_BASE_URL}/api/search?${params}`, { signal });
+  if (!response.ok) throw new Error("Search failed.");
+  return response.json();
+}
+
 export async function getDesk(): Promise<DeskRead> {
   const response = await fetch(`${API_BASE_URL}/api/desk`);
   if (!response.ok) throw new Error("Failed to load the desk.");

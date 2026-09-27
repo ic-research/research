@@ -36,6 +36,7 @@ def highlighted(match):
         ("Accurate Ternary <u>Quantization</u> for LLMs", "Accurate Ternary Quantization for LLMs"),
         ("44.74<br>56.59 and x<sup>2</sup>", "44.74 56.59 and x 2"),
         ("keep a < b and c > d", "keep a < b and c > d"),
+        ("the threshold \ufffd \u0394 and \ufffdweights", "the threshold \u0394 and weights"),
         ("", ""),
         (None, ""),
     ],
