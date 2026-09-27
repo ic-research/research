@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
-import { PanelRightOpen, Plus } from "lucide-react";
+import { PanelRightOpen, Plus, TextQuote, X } from "lucide-react";
 
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { DocumentMenu } from "@/components/library/DocumentMenu";
@@ -37,6 +37,13 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedPaper = searchParams.get("paper");
+  // Deep links from search (specs/010-cross-project-search, FR-008):
+  // ?tab=notes opens the Notes tab; ?page=N opens the paper at page N;
+  // ?section=… names where a passage is when its page wasn't found.
+  const requestedTab = searchParams.get("tab");
+  const requestedPage = Number.parseInt(searchParams.get("page") ?? "", 10);
+  const initialPage = Number.isFinite(requestedPage) && requestedPage >= 1 ? requestedPage : undefined;
+  const requestedSection = searchParams.get("section");
 
   const [project, setProject] = useState<ProjectDetail | null>(null);
   const [document, setDocument] = useState<DocumentDetail | null>(null);
@@ -48,7 +55,21 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
   const [noteQuote, setNoteQuote] = useState<string | null>(null);
   const [noteSyncContent, setNoteSyncContent] = useState<string | null>(null);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [dismissedSection, setDismissedSection] = useState<string | null>(null);
   const { showToast } = useToast();
+
+  // Applied when ?tab= changes, including within this project (a link to the
+  // same page with a new query doesn't remount the workspace). Adjusting
+  // state during render, per React's "storing information from previous
+  // renders" pattern, rather than in an effect.
+  const [appliedTab, setAppliedTab] = useState<string | null>(null);
+  if (requestedTab !== appliedTab) {
+    setAppliedTab(requestedTab);
+    if (requestedTab === "notes") {
+      setCompanionOpen(true);
+      setCompanionTab("notes");
+    }
+  }
 
   const paperId = useMemo(() => {
     if (!project) return requestedPaper;
@@ -265,9 +286,30 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
             </button>
           </div>
         )}
+        {document && requestedSection && !initialPage && document.id === requestedPaper &&
+          dismissedSection !== requestedSection && (
+            <div
+              role="status"
+              className="mb-2 flex shrink-0 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground"
+            >
+              <TextQuote className="h-3.5 w-3.5 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1">
+                This passage is in <span className="font-medium text-foreground">{requestedSection}</span>.
+              </span>
+              <button
+                type="button"
+                aria-label="Dismiss"
+                onClick={() => setDismissedSection(requestedSection)}
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-foreground"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
         {document?.normalized_content_url && (
           <PdfViewer
             documentId={document.id}
+            initialPage={document.id === requestedPaper ? initialPage : undefined}
             fileUrl={getDocumentFileUrl(document.id)}
             fileName={document.title}
             askEnabled={paperReady}
