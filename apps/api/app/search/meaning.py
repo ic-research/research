@@ -59,6 +59,7 @@ class PassageHit:
     project_id: uuid.UUID
     document_id: uuid.UUID
     title: str  # the paper's
+    source_filename: str  # to find its page (T005)
     snippet: str
     # The most specific heading the passage sits under, or None when the
     # paper had no headings ("chunk 12" means nothing to a reader).
@@ -153,6 +154,7 @@ async def search_meaning(session: AsyncSession, query: str) -> list[PassageHit]:
                 project_id=document.project_id,
                 document_id=document.id,
                 title=document.title,
+                source_filename=document.source_filename,
                 snippet=_snippet(text),
                 section=_section(payload.get("source_locator")),
                 similarity=float(point.score),

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -350,6 +351,56 @@ class ProviderSettingsUpdate(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+
+
+class SearchResultRead(BaseModel):
+    """One match in GET /api/search (specs/010-cross-project-search)."""
+
+    kind: Literal["project", "paper", "note", "draft", "passage"]
+    snippet: str
+    # (start, end) offsets into `snippet` to highlight; word matches only.
+    highlights: list[tuple[int, int]] = []
+    match_count: int | None = None
+    # The paper, for paper and passage results; the draft's title for drafts.
+    document_id: uuid.UUID | None = None
+    title: str | None = None
+    # Passages only.
+    section: str | None = None
+    page: int | None = None
+    similarity: float | None = None
+
+
+class SearchProjectRead(BaseModel):
+    id: uuid.UUID
+    title: str
+
+
+class SearchGroupRead(BaseModel):
+    project: SearchProjectRead
+    results: list[SearchResultRead]
+    # Paper-title matches in this project beyond the ones shown.
+    more_papers: int = 0
+
+
+class MeaningErrorRead(BaseModel):
+    code: str
+    message: str
+
+
+class MeaningStatusRead(BaseModel):
+    """`ran` is true when passage results are included; `error` says why
+    meaning search couldn't run (word results are returned either way)."""
+
+    ran: bool = False
+    error: MeaningErrorRead | None = None
+
+
+class SearchRead(BaseModel):
+    """GET /api/search response body."""
+
+    query: str
+    groups: list[SearchGroupRead]
+    meaning: MeaningStatusRead
 
 
 class HighlightBox(BaseModel):
