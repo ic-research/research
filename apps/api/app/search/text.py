@@ -51,6 +51,9 @@ _MD_LINE_PREFIX = re.compile(r"(?m)^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+(?=\S))")
 # Markdown tables: separator rows (|---|:--:|) go; cell borders become spacing.
 _MD_TABLE_SEPARATOR = re.compile(r"\|?(?:\s*:?-{3,}:?\s*\|)+\s*:?-*:?\s*")
 _MD_TABLE_BORDERS = re.compile(r"\s*\|+\s*")
+# Inline HTML that PDF-to-markdown conversion leaves in (<u>, <br>, <sup>):
+# "<" must be followed directly by a letter, so "a < b" in a note stays.
+_INLINE_TAG = re.compile(r"</?[A-Za-z][A-Za-z0-9]*(?:\s[^<>]*)?/?>")
 _WHITESPACE = re.compile(r"\s+")
 
 
@@ -64,7 +67,7 @@ def plain_text(raw: str | None, *, html_input: bool = False) -> str:
         parser.close()
         text = "".join(parser.parts)
     else:
-        text = html.unescape(text)
+        text = html.unescape(_INLINE_TAG.sub(" ", text))
     text = _MD_LINK.sub(r"\1", text)
     text = _MD_TABLE_SEPARATOR.sub(" ", text)
     text = _MD_TABLE_BORDERS.sub(" ", text)

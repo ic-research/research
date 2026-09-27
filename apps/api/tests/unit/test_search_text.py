@@ -32,6 +32,10 @@ def highlighted(match):
         ("|Bits|PPL|\n|---|---|\n|1.58|12.3|", "Bits PPL 1.58 12.3"),
         ("|---|:---:|--:| ||0.125|64.96|51.14|", "0.125 64.96 51.14"),
         ("a | b", "a b"),
+        # Inline HTML left in by PDF-to-markdown conversion.
+        ("Accurate Ternary <u>Quantization</u> for LLMs", "Accurate Ternary Quantization for LLMs"),
+        ("44.74<br>56.59 and x<sup>2</sup>", "44.74 56.59 and x 2"),
+        ("keep a < b and c > d", "keep a < b and c > d"),
         ("", ""),
         (None, ""),
     ],
