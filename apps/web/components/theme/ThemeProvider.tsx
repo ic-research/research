@@ -2,9 +2,9 @@
 
 import { createContext, useContext, useState } from "react";
 
-export type Theme = "light" | "dark";
+import { LEGACY_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from "@/lib/themeStorage";
 
-const STORAGE_KEY = "efficio-theme";
+export type Theme = "light" | "dark";
 
 interface ThemeContextValue {
   theme: Theme;
@@ -16,7 +16,9 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 function readInitialTheme(): Theme {
   if (typeof window === "undefined") return "dark"; // SSR: matches the <html> default in layout.tsx
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
+    // The no-flash script in layout.tsx normally moves a legacy value over
+    // first; reading the old key here too covers the case it didn't run.
+    const stored = localStorage.getItem(THEME_STORAGE_KEY) ?? localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
     return stored === "light" || stored === "dark" ? stored : "dark";
   } catch {
     return "dark"; // localStorage unavailable (e.g. private mode)
@@ -39,7 +41,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeState(next);
     document.documentElement.classList.toggle("dark", next === "dark");
     try {
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+      localStorage.removeItem(LEGACY_THEME_STORAGE_KEY);
     } catch {
       /* per-viewer convenience only — losing this on write failure is fine */
     }

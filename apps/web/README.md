@@ -47,6 +47,6 @@ The e2e tests mock the backend at the network layer (`page.route`), so they only
 
 Colors are semantic CSS variable tokens defined in `app/globals.css` (`:root` = light, `.dark` = dark) and mapped to Tailwind utilities in `tailwind.config.ts` (`bg-background`, `text-foreground`, `bg-card`, `border-border`, `bg-primary`, etc.) — components should always use these tokens, never raw Tailwind colors or `dark:` variants, so the whole app reacts to a single class toggle.
 
-- `components/theme/ThemeProvider.tsx` holds the current theme in React state (client-only, `localStorage` key `efficio-theme`) and toggles the `dark` class on `<html>`.
+- `components/theme/ThemeProvider.tsx` holds the current theme in React state (client-only, `localStorage` key `ic-research-theme`, defined in `lib/themeStorage.ts`) and toggles the `dark` class on `<html>`. A theme saved under the pre-rename key `efficio-theme` is moved to the new key on first load, so it isn't lost.
 - `app/layout.tsx` also inlines a small blocking `<script>` that applies the saved theme *before* React hydrates, so there's no flash of the wrong theme on load. This intentionally mutates `<html>`'s class ahead of hydration, which is why that element has `suppressHydrationWarning` — the resulting warning is expected and documented, not a bug to chase.
 - The toggle lives on `/settings` (`useTheme()` from `ThemeProvider`). Dark is the default when nothing is stored yet.

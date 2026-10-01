@@ -5,16 +5,21 @@ those notes into an article — built to help you read and learn, not to read
 or write on your behalf. Every AI action is explicitly triggered and never
 final until you accept it (see [Principles](#principles) below).
 
-Three things it does:
+What it does:
 
-1. **Read & learn** — upload a PDF/Docx, read it in-app, select a passage, and
-   get an explanation grounded in that document's own content.
+1. **Read & learn** — upload a PDF/Docx, or import a paper from an arXiv link
+   or a DOI, read it in-app, select a passage, and get an explanation grounded
+   in that document's own content.
 2. **Take notes** — write your own notes alongside the paper, autosaved as you
    type, with an on-demand "extend this passage" AI action you can accept or
-   discard.
-3. **Write an article** — turn your notes into a draft article, with an
-   evaluation pass checking it against what you actually wrote, and the
-   ability to revise a single section without regenerating the rest.
+   discard. Passages quoted from a paper remember where they came from.
+3. **Write an article** — turn your notes into a draft article with numbered
+   citations that open the source paper at the cited page, an evaluation pass
+   checking it against what you actually wrote (including claims with no
+   citation), and export to Markdown, Word or PDF.
+4. **Find anything** — search every project from the top bar: titles, notes
+   and drafts by their words as you type, and passages from any paper by
+   their meaning, each opening at its page.
 
 ## Status
 
@@ -26,15 +31,19 @@ Three things it does:
 | Notes-to-article generation + evaluation | [specs/004-article-generation](specs/004-article-generation/) | ✅ Done |
 | Research projects (multi-paper workspaces) | [specs/005-research-projects](specs/005-research-projects/) | ✅ Done |
 | Article rich editor (Tiptap) | [specs/006-article-rich-editor](specs/006-article-rich-editor/) | ✅ Done |
+| Citations & references (grounded in quoted notes) | [specs/007-citations-references](specs/007-citations-references/) | ✅ Done |
+| Article export (Markdown, Word, PDF via print) | [specs/008-article-export](specs/008-article-export/) | ✅ Done |
+| arXiv / DOI import | [specs/009-arxiv-doi-import](specs/009-arxiv-doi-import/) | ✅ Done |
+| Cross-project search (words and meaning) | [specs/010-cross-project-search](specs/010-cross-project-search/) | ✅ Done |
 
-All six feature specs are implemented end-to-end: project-based multi-paper workspaces, document ingestion with concept-explainer chat, notes with AI-extend, article generation/evaluation, and a full Tiptap rich editor in Write.
+All ten specs are implemented end-to-end: project-based multi-paper workspaces, document ingestion with concept-explainer chat, notes with AI-extend, article generation and evaluation in a Tiptap rich editor, citations back to the source page, export, importing papers by arXiv link or DOI, and search across every project.
 
 ## Tech stack
 
 - **Frontend**: Next.js (App Router) + Tailwind CSS
 - **Backend**: FastAPI (Python)
 - **Relational data**: PostgreSQL
-- **Vector store**: Qdrant (per-document-scoped retrieval)
+- **Vector store**: Qdrant (one shared collection: chat retrieves within a project's papers, search spans every project)
 - **Cache/queue**: Redis (background ingestion jobs via `arq`)
 - **Agents**: LangChain (provider-agnostic LLM/embeddings) + LangGraph (agent graphs)
 
@@ -71,11 +80,18 @@ npm install
 npm run dev
 ```
 
-Then open `http://localhost:3000/library`, upload a PDF, and open it once it's
-`ready`. Without a real `ANTHROPIC_API_KEY`/`VOYAGE_API_KEY` (or the OpenAI,
+Then open `http://localhost:3000`, choose **Upload** to add a PDF (or paste an
+arXiv link or DOI), and open the paper once it's `ready`. Without a real `ANTHROPIC_API_KEY`/`VOYAGE_API_KEY` (or the OpenAI,
 OpenRouter, or Gemini equivalents) in `.env`, ingestion will reach a `failed` status at the
 embedding step and chat/extend calls will fail — parsing, chunking, and all
-the CRUD around them still work end-to-end without any key.
+the CRUD around them still work end-to-end without any key. Search still finds
+projects, papers, notes and drafts by their words without a key; searching
+passages by meaning needs the embedding key.
+
+Two optional settings in `.env` (both documented in `.env.example`):
+`UNPAYWALL_EMAIL` lets DOI import find free copies of published papers (many
+publisher sites block automatic downloads), and `SEARCH_MIN_SIMILARITY` tunes
+how close a passage must be to appear in meaning search (default 0.38).
 
 See [apps/api/README.md](apps/api/README.md) and [apps/web/README.md](apps/web/README.md)
 for env vars, running tests, and stack-specific gotchas.

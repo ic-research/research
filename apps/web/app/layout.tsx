@@ -6,6 +6,7 @@ import { Navbar } from "@/components/layout/Navbar";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import { ToastProvider } from "@/components/toast/ToastProvider";
+import { LEGACY_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from "@/lib/themeStorage";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const sourceSerif = Source_Serif_4({ subsets: ["latin"], variable: "--font-source-serif" });
@@ -18,11 +19,20 @@ export const metadata: Metadata = {
 
 // Applies the saved theme to <html> before the page paints, so there's no
 // flash of the wrong theme while React hydrates. Dark is the default when
-// nothing is stored yet, matching the reference design.
+// nothing is stored yet, matching the reference design. A theme saved under
+// the pre-rename key is moved to the current one, once.
 const NO_FLASH_THEME_SCRIPT = `
 (function () {
   try {
-    var stored = localStorage.getItem("efficio-theme");
+    var stored = localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});
+    if (stored === null) {
+      var legacy = localStorage.getItem(${JSON.stringify(LEGACY_THEME_STORAGE_KEY)});
+      if (legacy !== null) {
+        stored = legacy;
+        localStorage.setItem(${JSON.stringify(THEME_STORAGE_KEY)}, legacy);
+        localStorage.removeItem(${JSON.stringify(LEGACY_THEME_STORAGE_KEY)});
+      }
+    }
     if (stored === "light") {
       document.documentElement.classList.remove("dark");
     } else {
