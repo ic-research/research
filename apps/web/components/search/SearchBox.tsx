@@ -273,7 +273,13 @@ export function SearchBox() {
         placeholder="Search projects, papers, notes…"
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={onKeyDown}
-        onFocus={() => query && setOpen(true)}
+        onFocus={() => {
+          if (!query) return;
+          setOpen(true);
+          // Self-healing: if no results for this exact query are in hand
+          // (a request was cancelled, e.g. by a remount), search again.
+          if (searchable && !upToDate && loading === null) run(current, false);
+        }}
         className="h-8 w-full rounded-md border border-input bg-muted/40 pl-8 pr-8 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none [&::-webkit-search-cancel-button]:hidden"
       />
       {query && (
