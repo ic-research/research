@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useSyncExternalStore } from "react";
 
 import { LEGACY_THEME_STORAGE_KEY, THEME_STORAGE_KEY } from "@/lib/themeStorage";
 
@@ -13,32 +13,43 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
-function readInitialTheme(): Theme {
-  if (typeof window === "undefined") return "dark"; // SSR: matches the <html> default in layout.tsx
-  try {
-    // The no-flash script in layout.tsx normally moves a legacy value over
-    // first; reading the old key here too covers the case it didn't run.
-    const stored = localStorage.getItem(THEME_STORAGE_KEY) ?? localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
-    return stored === "light" || stored === "dark" ? stored : "dark";
-  } catch {
-    return "dark"; // localStorage unavailable (e.g. private mode)
-  }
+// The `dark` class on <html> is the source of truth. The inline script in
+// app/layout.tsx sets it from localStorage before the page paints, and
+// setTheme() toggles it, notifying subscribers.
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function getSnapshot(): Theme {
+  return document.documentElement.classList.contains("dark") ? "dark" : "light";
+}
+
+// What the server rendered: it can't see the saved preference, and dark is
+// the default (matching the <html> class in layout.tsx).
+function getServerSnapshot(): Theme {
+  return "dark";
 }
 
 /**
- * Client-side source of truth for the current theme, kept in sync with the
- * `dark` class on <html> (toggled here, and pre-set by the inline script in
- * app/layout.tsx before hydration to avoid a flash of the wrong theme).
- * Reading localStorage in the lazy useState initializer — rather than an
- * effect — means the client's first render is already correct, no extra
- * re-render/flicker once JS takes over. Dark is the default when nothing is
- * stored yet, matching the reference design.
+ * The current theme, for controls like the Settings toggle.
+ *
+ * Read through useSyncExternalStore rather than state initialised from
+ * localStorage: during hydration React uses the server snapshot ("dark"),
+ * so the markup matches what the server sent, then re-renders straight away
+ * with the real theme. Reading the saved value in the first client render
+ * made the toggle's attributes differ from the server's. React doesn't
+ * patch those, so a light-theme user saw "Dark" selected, with a hydration
+ * warning.
  */
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(readInitialTheme);
+  const theme = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  function setTheme(next: Theme) {
-    setThemeState(next);
+  const setTheme = useCallback((next: Theme) => {
     document.documentElement.classList.toggle("dark", next === "dark");
     try {
       localStorage.setItem(THEME_STORAGE_KEY, next);
@@ -46,7 +57,8 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     } catch {
       /* per-viewer convenience only — losing this on write failure is fine */
     }
-  }
+    listeners.forEach((listener) => listener());
+  }, []);
 
   return <ThemeContext.Provider value={{ theme, setTheme }}>{children}</ThemeContext.Provider>;
 }
