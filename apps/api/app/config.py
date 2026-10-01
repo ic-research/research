@@ -40,9 +40,13 @@ class Settings(BaseSettings):
     unpaywall_email: str | None = None
 
     # Cross-project search (specs/010-cross-project-search, FR-004): meaning
-    # results scoring below this cosine similarity aren't shown. Placeholder
-    # until calibrated against the live index (tasks.md T010).
-    search_min_similarity: float = 0.3
+    # results scoring below this cosine similarity aren't shown. Calibrated
+    # 2026-10-02 against text-embedding-3-large on a real paper (tasks.md
+    # T010): clear paraphrases scored 0.42-0.66 and unrelated or adjacent
+    # topics 0.05-0.355, so 0.38 sits between them, favouring precision. A
+    # vague but relevant question can score lower (0.36) and then shows no
+    # passages. It's model-dependent: recalibrate if the embedding model changes.
+    search_min_similarity: float = 0.38
 
 
 @lru_cache

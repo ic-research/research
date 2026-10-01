@@ -24,5 +24,13 @@
 
 ## Verification
 
-- [ ] T010 Calibrate against the live index (CAT-Q's 49 passages). (1) Page finder hit rate across all 49 passages (**already measured in T005: 49/49**): no embedding calls, since it's pure text matching; target ≥90%, tune the candidate phrases if lower. (2) `search_min_similarity`: similarity scores for a handful of paraphrase queries (should match) and unrelated queries (should return nothing). That's a few paid embedding calls. Set the default between the two, and record the numbers
+- [x] T010 Calibrate against the live index (CAT-Q's 49 passages). (1) Page finder hit rate across all 49 passages (**already measured in T005: 49/49**). (2) `search_min_similarity`: similarity scores for a handful of paraphrase queries (should match) and unrelated queries (should return nothing). That's a few paid embedding calls. Set the default between the two, and record the numbers. One batched embedding call for 16 queries (text-embedding-3-large; batching equals per-query embedding for OpenAI), no threshold, best score per query:
+
+  | Group | Best scores |
+  |---|---|
+  | 7 paraphrases of CAT-Q content (avoiding its wording) | 0.419 – 0.663 |
+  | 7 unrelated (protein folding, sourdough, chess, flu, stock volatility, photosynthesis, diffusion models) | 0.053 – 0.344 (highest: diffusion models, adjacent ML) |
+  | 2 borderline (MoE routing, RL agents; not in the paper) | 0.355, 0.252 |
+
+  **Default set to 0.38**: between the highest non-match (0.355) and the lowest clear match (0.419), favouring precision as User Story 1 scenario 3 asks. The placeholder 0.3 would have shown CAT-Q passages for diffusion-model and MoE queries. **Known trade-off:** a vague but relevant question can fall in the overlap. T004's "why does pushing weights to three values hurt accuracy" scored 0.359, so it now gets "No passages close in meaning", and there's no threshold that separates it from the adjacent-but-unrelated 0.344/0.355. The threshold stays configurable (`SEARCH_MIN_SIMILARITY`, documented in `.env.example`) and is model-dependent. Calibrated on one paper, so it may need re-checking as the library grows. Verified live through the API at 0.38: "image generation with diffusion models" → no passages; "how does it compare against quantization-aware training approaches" → 3 passages (pp. 6, 2, 6). 3 embedding calls in total. The batched call took 6.4s right after the containers started.
 - [ ] T011 Live check in the real app: word search finds CAT-Q by project, paper, note and draft; a paraphrase finds the right passage and opens it on its page; meaning search with the vector store stopped still shows word results with the note. Then the full backend, e2e and `tsc` suites
