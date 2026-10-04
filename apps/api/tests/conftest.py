@@ -56,6 +56,9 @@ class FakeAsyncSession:
     async def commit(self):
         pass
 
+    async def rollback(self):
+        pass
+
     async def refresh(self, obj):
         for field in _TIMESTAMP_FIELDS:
             if hasattr(obj, field) and getattr(obj, field, None) is None:
@@ -76,6 +79,21 @@ class FakeAsyncSession:
             entity = None
         items = [obj for obj in self._objects.values() if entity is None or isinstance(obj, entity)]
         return _FakeResult(items)
+
+
+@pytest.fixture(autouse=True)
+def vector_deletions(monkeypatch):
+    """Every module that removes a paper's vectors gets this recorder instead
+    of the real call, so no test reaches the real vector store when papers are
+    deleted. Returns the list of document ids whose vectors were removed."""
+    from app.api import documents as documents_module
+    from app.api import projects as projects_module
+    from app.ingestion import job as job_module
+
+    deleted: list = []
+    for module in (documents_module, projects_module, job_module):
+        monkeypatch.setattr(module, "delete_document_points", deleted.append)
+    return deleted
 
 
 class _FakeResult:

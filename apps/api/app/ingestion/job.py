@@ -7,8 +7,10 @@ from collections.abc import AsyncGenerator
 from pathlib import Path
 
 from arq.connections import RedisSettings
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.qdrant import delete_document_points
 from app.db.session import _session_factory
 from app.db.redis import get_redis_settings
 from app.ingestion.chunk import Chunk, chunk_markdown
@@ -28,6 +30,27 @@ async def get_session_for_job() -> AsyncGenerator[AsyncSession, None]:
         yield session
 
 
+async def _document_exists(session: AsyncSession, document_id: uuid.UUID) -> bool:
+    """Whether the paper is still there, read fresh from the database (a
+    deleted row isn't returned, even though this session may still hold the
+    object). Filtered in Python like app/api/lookups.py: the test session
+    ignores SQL WHERE."""
+    documents = (await session.execute(select(Document))).scalars().all()
+    return any(document.id == document_id for document in documents)
+
+
+def _discard_outputs(
+    document_id: uuid.UUID, points_written: bool, markdown_path: Path | None
+) -> None:
+    """Remove what this job wrote outside Postgres for a paper that's gone or
+    failed: its vectors (or search would keep finding its passages) and its
+    normalized markdown file."""
+    if points_written:
+        delete_document_points(document_id)
+    if markdown_path is not None:
+        markdown_path.unlink(missing_ok=True)
+
+
 async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename: str) -> None:
     async for session in get_session_for_job():
         await refresh_provider_runtime(session)
@@ -35,11 +58,25 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
         if document is None:
             logger.warning("Ingestion job fired for missing document %s", document_id)
             return
+        doc_id = document.id
+        points_written = False
+        markdown_path: Path | None = None
 
         try:
             markdown, _page_count = parse_document(file_bytes, filename)
             chunks: list[Chunk] = chunk_markdown(markdown)
-            chunk_ids = await embed_and_store_chunks(document.id, chunks, project_id=document.project_id)
+            chunk_ids = await embed_and_store_chunks(doc_id, chunks, project_id=document.project_id)
+            points_written = bool(chunk_ids)
+
+            # Embedding takes seconds; the paper may have been deleted
+            # meanwhile. The delete already ran, so these vectors are ours to
+            # remove, and nothing else should be written for it.
+            if not await _document_exists(session, doc_id):
+                _discard_outputs(doc_id, points_written, None)
+                logger.info(
+                    "Document %s was deleted during ingestion; discarded its vectors", doc_id
+                )
+                return
 
             for chunk_id, chunk in zip(chunk_ids, chunks):
                 session.add(
@@ -53,7 +90,7 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
                 )
 
             _DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
-            markdown_path = _DOCUMENTS_DIR / f"{document.id}.md"
+            markdown_path = _DOCUMENTS_DIR / f"{doc_id}.md"
             markdown_path.write_text(markdown)
 
             document.normalized_markdown_path = str(markdown_path)
@@ -65,8 +102,21 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
             logger.exception("Ingestion failed for document %s", document_id)
             document.ingestion_status = IngestionStatus.FAILED
             document.ingestion_error = "Ingestion failed due to an unexpected error."
+            # A failed paper keeps no vectors: search would otherwise find
+            # passages of a paper that never became ready.
+            _discard_outputs(doc_id, points_written, markdown_path)
+            points_written, markdown_path = False, None
 
-        await session.commit()
+        try:
+            await session.commit()
+        except Exception:
+            # Deleted between the check above and this commit: the delete's
+            # own vector cleanup may have run before our upsert, so clean up.
+            await session.rollback()
+            if await _document_exists(session, doc_id):
+                raise
+            _discard_outputs(doc_id, points_written, markdown_path)
+            logger.info("Document %s was deleted during ingestion; discarded its outputs", doc_id)
 
 
 class WorkerSettings:

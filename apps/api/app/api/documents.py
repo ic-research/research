@@ -367,6 +367,7 @@ async def delete_document(document_id: uuid.UUID, session: AsyncSession = Depend
     document = await get_document_or_404(session, document_id)
     await delete_document_tree(session, document)
     await session.commit()
+    delete_document_points(document_id)  # after the commit: see delete_document_tree
     logger.info("Deleted document %s", document_id)
     return Response(status_code=204)
 
@@ -380,13 +381,16 @@ def _purge_document_files(document: Document) -> None:
 
 
 async def delete_document_tree(session: AsyncSession, document: Document) -> None:
-    """Drop vectors, files, highlights, and chunks for this paper.
+    """Drop files, highlights, and chunks for this paper.
 
     Notes, chat, and the article stay with the project (FR-014). Chat turns that
     pointed at this paper keep their text; focused_document_id is cleared.
-    """
-    delete_document_points(document.id)
 
+    Its vectors are NOT removed here: the caller removes them with
+    delete_document_points() after committing. Removing them before the
+    commit let an ingestion job still embedding this paper write its vectors
+    in between, leaving orphans that search would find.
+    """
     for mark in await rows_for(session, PdfHighlight, "document_id", document.id):
         await session.delete(mark)
 

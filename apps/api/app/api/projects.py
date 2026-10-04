@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.documents import delete_document_tree, ingest_upload, to_summary
 from app.api.lookups import documents_for_project, get_project_or_404, rows_for
+from app.db.qdrant import delete_document_points
 from app.db.session import get_session
 from app.models.article import Article
 from app.models.chat_turn import ChatTurn
@@ -111,8 +112,12 @@ async def rename_project(
 @router.delete("/{project_id}", status_code=204)
 async def delete_project(project_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     project = await get_project_or_404(session, project_id)
+    document_ids = [document.id for document in await documents_for_project(session, project.id)]
     await _delete_project_tree(session, project)
     await session.commit()
+    # Vectors go after the commit, as for a single paper (delete_document_tree).
+    for document_id in document_ids:
+        delete_document_points(document_id)
     return Response(status_code=204)
 
 
