@@ -244,14 +244,21 @@ export function PdfViewer({
     getDocumentHighlights(documentId)
       .then((marks) => {
         if (cancelled) return;
-        skipHighlightSaveRef.current = marks.length > 0;
         setSavedHighlights((current) => {
-          if (current.length > 0) {
-            skipHighlightSaveRef.current = false;
-            return current;
+          const loaded = marks.map(toSavedHighlight);
+          if (current.length === 0) {
+            // Nothing drawn yet: the state now equals what's saved, so there's
+            // nothing to save. (Saving here sent an empty list on every load
+            // of a paper with no marks.)
+            skipHighlightSaveRef.current = true;
+            return loaded;
           }
-          skipHighlightSaveRef.current = marks.length > 0;
-          return marks.map(toSavedHighlight);
+          // Marks drawn before the saved ones arrived: keep both and save
+          // them. A new array, so the save effect runs. Returning `current`
+          // itself made React skip the update, so those marks were never
+          // saved, and keeping only them would have dropped the saved marks.
+          skipHighlightSaveRef.current = false;
+          return [...loaded, ...current];
         });
         highlightsReadyRef.current = true;
       })

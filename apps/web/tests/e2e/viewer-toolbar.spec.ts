@@ -1,6 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { openSample, selectSamplePassage, waitForPdfText } from "./pdfHelpers";
+import {
+  DOCUMENT_ID,
+  PROJECT_ID,
+  mockSampleDocument,
+  openSample,
+  selectSamplePassage,
+  waitForPdfText,
+} from "./pdfHelpers";
 
 test("viewer toolbar exposes search, page, highlight, fullscreen, download, and print", async ({
   page,
@@ -205,15 +212,91 @@ test("highlighter palette color does not tint a normal text selection", async ({
   expect(color).not.toMatch(/250,\s*204,\s*21/);
 });
 
+/** The save that actually carries a highlight: not just any highlights PUT. */
+function highlightSaved(page: import("@playwright/test").Page, atLeast = 1) {
+  return page.waitForResponse(
+    (response) =>
+      response.url().includes("/highlights") &&
+      response.request().method() === "PUT" &&
+      (response.request().postDataJSON()?.highlights ?? []).length >= atLeast,
+  );
+}
+
 test("highlights persist after a page reload", async ({ page }) => {
   await openSample(page);
   await page.getByRole("button", { name: "Highlight", exact: true }).click();
-  const saved = page.waitForRequest(
-    (request) => request.url().includes("/highlights") && request.method() === "PUT",
-  );
+  // Wait for the response to the save carrying the mark, not for any PUT:
+  // the old wait could be satisfied by an unrelated save and reload before
+  // the mark was stored (flaky under load).
+  const saved = highlightSaved(page);
   await selectSamplePassage(page);
   await expect(page.locator("[data-highlight-id]").first()).toBeVisible();
   await saved;
   await page.reload();
   await expect(page.locator("[data-highlight-id]").first()).toBeVisible({ timeout: 15000 });
+});
+
+test("opening a paper without highlights saves nothing", async ({ page }) => {
+  // The viewer used to save an empty list on every load of a paper with no
+  // marks: pointless, and it's what made the reload test above flaky.
+  const puts: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().includes("/highlights") && request.method() === "PUT") {
+      puts.push(request.postData() ?? "");
+    }
+  });
+  await openSample(page);
+  await page.waitForTimeout(2000); // well past the 750ms autosave
+  expect(puts).toEqual([]);
+});
+
+test("a highlight drawn before saved ones finish loading keeps both", async ({ page }) => {
+  await mockSampleDocument(page);
+  const existing = {
+    id: "existing-mark",
+    page_number: 1,
+    boxes: [{ top: 0.8, left: 0.1, width: 0.3, height: 0.02 }],
+    color: "#facc15",
+    thickness: 2,
+  };
+  // Loading the saved highlights is held back until the researcher has drawn
+  // a new one (React may request them more than once in development, so
+  // every load waits on the gate, not just the first).
+  let releaseLoads: () => void = () => undefined;
+  const loadsHeld = new Promise<void>((resolve) => {
+    releaseLoads = resolve;
+  });
+  const store = { highlights: [existing] as object[], loadsAnswered: 0 };
+  await page.route(`**/api/documents/${DOCUMENT_ID}/highlights`, async (route) => {
+    if (route.request().method() === "PUT") {
+      store.highlights = route.request().postDataJSON()?.highlights ?? [];
+    } else {
+      await loadsHeld;
+      store.loadsAnswered += 1;
+    }
+    try {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ highlights: store.highlights }),
+      });
+    } catch {
+      // a held load the page no longer waits for (e.g. after a reload)
+    }
+  });
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
+  await page.locator(".react-pdf__Page canvas").first().waitFor({ state: "visible", timeout: 15000 });
+
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  const saved = highlightSaved(page, 2);
+  await selectSamplePassage(page);
+  await expect(page.locator("[data-highlight-id]").first()).toBeVisible();
+  expect(store.loadsAnswered).toBe(0); // drawn before any saved marks arrived
+  releaseLoads();
+  await saved;
+
+  expect(store.highlights).toHaveLength(2);
+  expect(store.highlights.map((mark) => (mark as { id: string }).id)).toContain("existing-mark");
+  await page.reload();
+  await expect(page.locator("[data-highlight-id]")).toHaveCount(2, { timeout: 15000 });
 });
