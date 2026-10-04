@@ -3,7 +3,7 @@
 import "react-pdf/dist/Page/AnnotationLayer.css";
 import "react-pdf/dist/Page/TextLayer.css";
 
-import { Trash2 } from "lucide-react";
+import { CircleAlert, Trash2 } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -154,6 +154,13 @@ export function PdfViewer({
   const [paneWidth, setPaneWidth] = useState(0);
   const [highlightRects, setHighlightRects] = useState<Box[]>([]);
   const [savedHighlights, setSavedHighlights] = useState<SavedHighlight[]>([]);
+  // The saved highlights couldn't be loaded (after retries): saving stays off
+  // so new marks can't overwrite ones that never loaded. Bumping
+  // highlightsLoadAttempt ("Try again") loads them again.
+  // Which paper it applies to, so the notice doesn't follow you to the next paper.
+  const [highlightsUnavailableFor, setHighlightsUnavailableFor] = useState<string | null>(null);
+  const [highlightsLoadAttempt, setHighlightsLoadAttempt] = useState(0);
+  const highlightsUnavailable = documentId != null && highlightsUnavailableFor === documentId;
   const [highlightMode, setHighlightMode] = useState(false);
   const [highlightMenuOpen, setHighlightMenuOpen] = useState(false);
   const [highlightColor, setHighlightColor] = useState<HighlightColorId>("teal");
@@ -237,40 +244,60 @@ export function PdfViewer({
 
     if (!documentId) {
       highlightsReadyRef.current = true;
-      return;
     }
+  }, [fileUrl, documentId]);
 
+  // Loads the saved highlights, retrying on failure. Until a load succeeds,
+  // highlightsReadyRef stays false, so the save effect writes nothing: a
+  // failed load used to turn saving on, and the next mark then replaced the
+  // saved ones (which never loaded) with only what was on screen. Marks
+  // drawn meanwhile stay on screen and are merged in once a load succeeds.
+  // Separate from the reset effect above, so "Try again" doesn't wipe them.
+  useEffect(() => {
+    if (!documentId) return;
     let cancelled = false;
-    getDocumentHighlights(documentId)
-      .then((marks) => {
-        if (cancelled) return;
-        setSavedHighlights((current) => {
-          const loaded = marks.map(toSavedHighlight);
-          if (current.length === 0) {
-            // Nothing drawn yet: the state now equals what's saved, so there's
-            // nothing to save. (Saving here sent an empty list on every load
-            // of a paper with no marks.)
-            skipHighlightSaveRef.current = true;
-            return loaded;
+    let retryTimer: number | undefined;
+    const retryDelaysMs = [2000, 5000];
+
+    const load = (attempt: number) => {
+      getDocumentHighlights(documentId)
+        .then((marks) => {
+          if (cancelled) return;
+          setHighlightsUnavailableFor(null);
+          setSavedHighlights((current) => {
+            const loaded = marks.map(toSavedHighlight);
+            if (current.length === 0) {
+              // Nothing drawn yet: the state now equals what's saved, so there's
+              // nothing to save. (Saving here sent an empty list on every load
+              // of a paper with no marks.)
+              skipHighlightSaveRef.current = true;
+              return loaded;
+            }
+            // Marks drawn before the saved ones arrived: keep both and save
+            // them. A new array, so the save effect runs. Returning `current`
+            // itself made React skip the update, so those marks were never
+            // saved, and keeping only them would have dropped the saved marks.
+            skipHighlightSaveRef.current = false;
+            return [...loaded, ...current];
+          });
+          highlightsReadyRef.current = true;
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (attempt < retryDelaysMs.length) {
+            retryTimer = window.setTimeout(() => load(attempt + 1), retryDelaysMs[attempt]);
+            return;
           }
-          // Marks drawn before the saved ones arrived: keep both and save
-          // them. A new array, so the save effect runs. Returning `current`
-          // itself made React skip the update, so those marks were never
-          // saved, and keeping only them would have dropped the saved marks.
-          skipHighlightSaveRef.current = false;
-          return [...loaded, ...current];
+          setHighlightsUnavailableFor(documentId);
         });
-        highlightsReadyRef.current = true;
-      })
-      .catch(() => {
-        if (cancelled) return;
-        skipHighlightSaveRef.current = false;
-        highlightsReadyRef.current = true;
-      });
+    };
+
+    load(0);
     return () => {
       cancelled = true;
+      window.clearTimeout(retryTimer);
     };
-  }, [fileUrl, documentId]);
+  }, [fileUrl, documentId, highlightsLoadAttempt]);
 
   useEffect(() => {
     // Wait for this document's own page count: clamping against the
@@ -894,6 +921,28 @@ export function PdfViewer({
         hasHighlights={savedHighlights.length > 0}
         onPrint={() => void printPdf()}
       />
+
+      {highlightsUnavailable && (
+        <div
+          role="status"
+          className="mb-2 flex shrink-0 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground"
+        >
+          <CircleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          <span className="min-w-0 flex-1">
+            Your saved highlights couldn&apos;t be loaded, so new highlights aren&apos;t being saved yet.
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setHighlightsUnavailableFor(null);
+              setHighlightsLoadAttempt((n) => n + 1);
+            }}
+            className="shrink-0 rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-foreground hover:bg-primary/25"
+          >
+            Try again
+          </button>
+        </div>
+      )}
 
       <div
         ref={pagePaneRef}

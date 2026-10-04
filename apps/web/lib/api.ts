@@ -301,7 +301,10 @@ export interface StoredHighlight {
 
 export async function getDocumentHighlights(documentId: string): Promise<StoredHighlight[]> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/highlights`);
-  if (!response.ok) return [];
+  // Throw rather than return []: an empty list means "this paper has no
+  // highlights", and the viewer would then save new marks over saved ones
+  // it never received.
+  if (!response.ok) throw new Error("Could not load this paper's highlights.");
   const body = (await response.json()) as { highlights?: StoredHighlight[] };
   return body.highlights ?? [];
 }

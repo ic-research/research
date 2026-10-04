@@ -300,3 +300,86 @@ test("a highlight drawn before saved ones finish loading keeps both", async ({ p
   await page.reload();
   await expect(page.locator("[data-highlight-id]")).toHaveCount(2, { timeout: 15000 });
 });
+
+// Saved highlights that fail to load must never be overwritten: saving stays
+// off until a load succeeds, with retries and a "Try again" notice.
+const EXISTING_MARK = {
+  id: "existing-mark",
+  page_number: 1,
+  boxes: [{ top: 0.8, left: 0.1, width: 0.3, height: 0.02 }],
+  color: "#facc15",
+  thickness: 2,
+};
+
+/** Highlights endpoint whose loads fail (500) while `store.failing` is set. */
+async function flakyHighlights(page: import("@playwright/test").Page) {
+  const store = { highlights: [EXISTING_MARK] as object[], failing: true, puts: 0 };
+  await page.route(`**/api/documents/${DOCUMENT_ID}/highlights`, async (route) => {
+    if (route.request().method() === "PUT") {
+      store.puts += 1;
+      store.highlights = route.request().postDataJSON()?.highlights ?? [];
+    } else if (store.failing) {
+      await route.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ highlights: store.highlights }) });
+  });
+  return store;
+}
+
+async function openAndDraw(page: import("@playwright/test").Page) {
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
+  await page.locator(".react-pdf__Page canvas").first().waitFor({ state: "visible", timeout: 15000 });
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  await selectSamplePassage(page);
+  await expect(page.locator("[data-highlight-id]").first()).toBeVisible();
+}
+
+const unavailableNotice = (page: import("@playwright/test").Page) =>
+  page.getByRole("status").filter({ hasText: "saved highlights couldn't be loaded" });
+
+test("while saved highlights can't be loaded, new ones aren't saved over them", async ({ page }) => {
+  await mockSampleDocument(page);
+  const store = await flakyHighlights(page);
+
+  await openAndDraw(page);
+  // Retries take ~7s before the notice appears.
+  await expect(unavailableNotice(page)).toBeVisible({ timeout: 15000 });
+  await page.waitForTimeout(1000); // past the 750ms autosave
+
+  expect(store.puts).toBe(0);
+  expect(store.highlights).toEqual([EXISTING_MARK]); // untouched
+  await expect(page.locator("[data-highlight-id]").first()).toBeVisible(); // the new mark stays on screen
+});
+
+test("a load that succeeds on a retry keeps the saved highlights and the new one", async ({ page }) => {
+  await mockSampleDocument(page);
+  const store = await flakyHighlights(page);
+
+  await openAndDraw(page);
+  const saved = highlightSaved(page, 2);
+  store.failing = false; // the next automatic retry succeeds
+  await saved;
+
+  expect(store.highlights).toHaveLength(2);
+  expect(store.highlights.map((mark) => (mark as { id: string }).id)).toContain("existing-mark");
+  await expect(unavailableNotice(page)).toHaveCount(0);
+});
+
+test("Try again loads the saved highlights and saves the new one", async ({ page }) => {
+  await mockSampleDocument(page);
+  const store = await flakyHighlights(page);
+
+  await openAndDraw(page);
+  await expect(unavailableNotice(page)).toBeVisible({ timeout: 15000 });
+  expect(store.puts).toBe(0);
+
+  store.failing = false;
+  const saved = highlightSaved(page, 2);
+  await unavailableNotice(page).getByRole("button", { name: "Try again" }).click();
+  await saved;
+
+  expect(store.highlights).toHaveLength(2);
+  await expect(unavailableNotice(page)).toHaveCount(0);
+  await expect(page.locator("[data-highlight-id]")).toHaveCount(2);
+});
