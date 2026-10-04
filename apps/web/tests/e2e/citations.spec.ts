@@ -246,6 +246,11 @@ async function mockMultipagePaper(page: Page) {
   });
 }
 
+/** The title shown at the top of Paper peek. */
+function peekTitle(page: Page) {
+  return page.getByRole("region", { name: "Paper peek" }).getByRole("heading");
+}
+
 function peekText(page: Page, text: string) {
   return page
     .locator(".react-pdf__Page__textContent span, .react-pdf__Page__textLayer span, .textLayer span")
@@ -355,6 +360,22 @@ test("citations to two papers get distinct numbers and each opens its own paper"
   await page.route(`**/api/documents/${secondPaperId}/file`, async (route) => {
     await route.fulfill({ status: 200, contentType: "application/pdf", path: FIXTURE_PDF });
   });
+  // Its detail must agree with the project listing ("Second Paper"): the
+  // shared mock answers every paper's detail as "Sample Paper".
+  await page.route(`**/api/documents/${secondPaperId}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: secondPaperId,
+        project_id: PROJECT_ID,
+        title: "Second Paper",
+        ingestion_status: "ready",
+        page_count: 1,
+        normalized_content_url: `/api/documents/${secondPaperId}/file`,
+      }),
+    });
+  });
   await page.route(`**/api/projects/${PROJECT_ID}/article`, async (route) => {
     await route.fulfill({
       status: 200,
@@ -387,14 +408,17 @@ test("citations to two papers get distinct numbers and each opens its own paper"
   await citations.nth(0).click();
   await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
   await expect(peekText(page, "page 4 marker")).toBeVisible();
+  await expect(peekTitle(page)).toHaveText("Sample Paper");
 
   await citations.nth(1).click();
+  await expect(peekTitle(page)).toHaveText("Second Paper", { timeout: 15000 });
   await expect(peekText(page, "Attention mechanisms")).toBeVisible({ timeout: 15000 });
   await expect(peekText(page, "Multipage fixture")).toHaveCount(0);
   await expect(page.getByLabel("Current page")).toHaveValue("1");
 
   // And back again: the first paper reopens at its cited page.
   await citations.nth(0).click();
+  await expect(peekTitle(page)).toHaveText("Sample Paper", { timeout: 15000 });
   await expect(peekText(page, "page 4 marker")).toBeVisible({ timeout: 15000 });
   await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
 
@@ -404,4 +428,16 @@ test("citations to two papers get distinct numbers and each opens its own paper"
   await expect(page.getByLabel("Current page")).toHaveValue("1");
   await citations.nth(0).click();
   await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
+});
+
+test("Paper peek names the paper it shows", async ({ page }) => {
+  await mockSampleDocument(page);
+  await mockArticleCitingPage(page, DOCUMENT_ID, 1);
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+
+  await page.getByRole("button", { name: "Paper peek" }).click();
+
+  const title = peekTitle(page);
+  await expect(title).toHaveText("Sample Paper");
+  await expect(title).toHaveAttribute("title", "Sample Paper"); // full title on hover when truncated
 });

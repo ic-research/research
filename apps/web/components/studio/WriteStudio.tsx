@@ -123,7 +123,17 @@ export function WriteStudio({ projectId }: { projectId: string }) {
         }`}
       >
         {paperPeek && peekDocument?.normalized_content_url && (
-          <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-2">
+          <section
+            aria-label="Paper peek"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-2"
+          >
+            {/* Which paper is open: citations can switch it, so it isn't always the first one. */}
+            <header className="mb-1.5 flex min-w-0 shrink-0 items-center gap-1.5 px-1 pt-0.5">
+              <BookOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+              <h2 className="min-w-0 truncate text-xs font-medium text-foreground" title={peekDocument.title}>
+                {peekDocument.title}
+              </h2>
+            </header>
             <PdfViewer
               documentId={peekDocument.id}
               fileUrl={getDocumentFileUrl(peekDocument.id)}
