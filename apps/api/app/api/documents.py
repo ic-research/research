@@ -373,11 +373,14 @@ async def delete_document(document_id: uuid.UUID, session: AsyncSession = Depend
 
 
 def _purge_document_files(document: Document) -> None:
-    folder = Path("data/documents") / str(document.id)
+    # _ORIGINALS_DIR rather than a literal path, so tests that point it at a
+    # temporary folder can't delete from the real one. The ingestion job
+    # writes the normalized markdown to the same folder.
+    folder = _ORIGINALS_DIR / str(document.id)
     shutil.rmtree(folder, ignore_errors=True)
     if document.normalized_markdown_path:
         Path(document.normalized_markdown_path).unlink(missing_ok=True)
-    (Path("data/documents") / f"{document.id}.md").unlink(missing_ok=True)
+    (_ORIGINALS_DIR / f"{document.id}.md").unlink(missing_ok=True)
 
 
 async def delete_document_tree(session: AsyncSession, document: Document) -> None:

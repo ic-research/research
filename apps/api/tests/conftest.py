@@ -82,6 +82,22 @@ class FakeAsyncSession:
 
 
 @pytest.fixture(autouse=True)
+def isolated_data_dirs(monkeypatch, tmp_path):
+    """Point every folder the app writes files to at this test's temporary
+    directory. The real ones (apps/api/data/...) are mounted into the API
+    container, so a test writing there mixes fixtures in with real papers;
+    tests used to leave an upload folder or two behind on every run."""
+    from app.api import chat as chat_module
+    from app.api import documents as documents_module
+    from app.ingestion import job as job_module
+
+    monkeypatch.setattr(documents_module, "_ORIGINALS_DIR", tmp_path / "documents")
+    monkeypatch.setattr(job_module, "_DOCUMENTS_DIR", tmp_path / "documents")
+    monkeypatch.setattr(chat_module, "CHAT_IMAGES_DIR", tmp_path / "chat_images")
+    return tmp_path
+
+
+@pytest.fixture(autouse=True)
 def vector_deletions(monkeypatch):
     """Every module that removes a paper's vectors gets this recorder instead
     of the real call, so no test reaches the real vector store when papers are
