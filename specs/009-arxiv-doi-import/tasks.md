@@ -44,7 +44,7 @@
 ## Follow-ups (not in this spec)
 
 - ~~arXiv titles can contain LaTeX, shown raw.~~ Done (2026-10-05): `app/ingestion/latex.py` turns title TeX into readable Unicode when the title is fetched: Greek, arrows and relations, superscripts and subscripts, math accents, font commands, text accents, escapes, quotes and dashes. Titles without TeX are unchanged. Live: 2407.05117 → "…decays τ⁻ → Λπ⁻ and τ⁻ → Λ̄π⁻ at Belle II".
-- Publisher links that contain a DOI (`onlinelibrary.wiley.com/doi/10.…`) are rejected per FR-002. Accepting them would be safe (only the path is read).
+- ~~Publisher links that contain a DOI are rejected.~~ Done (2026-10-05): the DOI is taken from a publisher link's path or query, never fetching the link. View suffixes (`/full`, `/abstract`, `/html`, `.pdf`, `.full.pdf`, …) are stripped, bioRxiv/medRxiv versions (`v2`) dropped, and a second DOI later in the path (a supplement's) ends the first. Validated on real publisher landing pages from a 300-work CrossRef sample: **139/140** of those that contain their DOI give exactly it (the one exception is a supplement page, which gives its article's DOI). The 300 bare/doi.org DOIs are unchanged. Live: Wiley, Springer, Taylor & Francis, a `?doi=` link and APS all resolve via CrossRef. FR-002 updated.
 - Old-style arXiv ids (`hep-th/9901001`) still get no title: arXiv's query API rejects them.
 - A slow DOI import can take a while in the worst case (several candidates, each with a 30s timeout), and the dialog only says "Adding…".
 - Existing contract tests write fixture PDFs into the real `apps/api/data/documents/` on every run: 78 leftover folders found. Unrelated to this spec.

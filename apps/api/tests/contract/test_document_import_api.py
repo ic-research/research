@@ -333,3 +333,24 @@ async def test_an_imported_pdf_over_the_page_limit_is_rejected(
     assert response.status_code == 422
     assert response.json()["error"] == "too_many_pages"
     assert documents_in(fake_session, project) == []
+
+
+async def test_a_publisher_link_imports_the_doi_it_contains(client, fake_session, network):
+    # Follow-up: the link is only read for its DOI; the lookup and download
+    # go through the DOI as usual, never through the pasted link.
+    net = network(
+        resolution=DoiResolution(
+            title="AlphaFold", candidates=[PdfCandidate("https://pmc/pdf", "unpaywall")]
+        )
+    )
+    project = make_project(fake_session)
+
+    response = await add(
+        client, project, "https://onlinelibrary.wiley.com/doi/full/10.1038/s41586-021-03819-2?af=R"
+    )
+
+    assert response.status_code == 201
+    assert net.lookups == ["10.1038/s41586-021-03819-2"]
+    assert net.downloads == ["https://pmc/pdf"]  # never the pasted link
+    [document] = documents_in(fake_session, project)
+    assert document.doi == "10.1038/s41586-021-03819-2"

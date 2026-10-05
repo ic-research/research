@@ -39,6 +39,16 @@ _DOI = re.compile(r"^10\.\d{4,9}(?:\.\d+)*/\S+$")
 _DOI_HOSTS = {"doi.org", "dx.doi.org"}
 _DOI_PREFIX = re.compile(r"^doi\s*:\s*", re.IGNORECASE)
 _TRAILING_PUNCTUATION = ".,;:"
+# Where a DOI starts inside a publisher link's path (".../doi/full/10.1002/...").
+_DOI_IN_PATH = re.compile(r"10\.\d{4,9}(?:\.\d+)*/")
+# Views publishers append after the DOI in their links; a DOI suffix can
+# contain "/" and ".", so only these known endings are removed.
+_VIEW_SUFFIX = re.compile(
+    r"(?:/(?:full|abstract|abs|html|pdf|epdf|pdfdirect|fulltext|summary|references|figures|"
+    r"metrics|citedby|suppl|supplementary-material|reader|epub|meta|info|tab-article-info)"
+    r"|\.(?:full|abstract|full\.pdf|pdf|html))$",
+    re.IGNORECASE,
+)
 
 
 def _strip_copy_punctuation(text: str) -> str:
@@ -76,11 +86,38 @@ def split_doi(raw: str) -> str | None:
         if parts.scheme.lower() not in {"http", "https"}:
             return None
         host = (parts.hostname or "").lower().removeprefix("www.")
-        if host not in _DOI_HOSTS:
-            return None
         # Only the path is read; tracking parameters or a #fragment copied
-        # along with the link are ignored.
-        text = unquote(parts.path.lstrip("/"))
+        # along with the link are ignored. The link itself is never fetched.
+        path = unquote(parts.path.lstrip("/"))
+        if host in _DOI_HOSTS:
+            text = path
+        else:
+            # A publisher's page for the paper: many carry the DOI in their
+            # path (onlinelibrary.wiley.com/doi/10.1002/..., journals.aps.org/
+            # prd/abstract/10.1103/...), some in the query (?doi=10.5771/...).
+            start = _DOI_IN_PATH.search(path)
+            if start is not None:
+                text = path[start.start() :]
+                # A second DOI later in the path (a supplement's) ends the first.
+                second = _DOI_IN_PATH.search(text, 1)
+                if second is not None:
+                    text = text[: second.start()].rstrip("/")
+            else:
+                query = unquote(parts.query)
+                start = _DOI_IN_PATH.search(query)
+                if start is None:
+                    return None
+                text = re.split(r"[&\s#]", query[start.start() :], maxsplit=1)[0]
+            while True:
+                trimmed = _VIEW_SUFFIX.sub("", text)
+                if trimmed == text:
+                    break
+                text = trimmed
+            # bioRxiv and medRxiv (10.1101) links add the preprint version
+            # ("...123456v2"); the DOI itself has none. Other DOIs may
+            # really end in "v2", so this is for 10.1101 only.
+            if text.lower().startswith("10.1101/"):
+                text = re.sub(r"v\d+$", "", text)
 
     text = _strip_copy_punctuation(text)
     return text if _DOI.fullmatch(text) else None

@@ -213,8 +213,8 @@ async def _import_from_reference(
             status_code=422,
             content={
                 "error": "unsupported_url",
-                "message": "Paste an arXiv link or ID, or a DOI such as "
-                "10.1038/s41586-021-03819-2.",
+                "message": "Paste an arXiv link or ID, a DOI such as "
+                "10.1038/s41586-021-03819-2, or a publisher's link that contains its DOI.",
             },
         )
 
