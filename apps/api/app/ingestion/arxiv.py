@@ -13,6 +13,7 @@ from urllib.parse import urlparse
 
 import httpx
 
+from app.ingestion.latex import latex_title_to_text
 from app.ingestion.pdf_fetch import PdfFetchError, Resolver, fetch_pdf
 
 logger = logging.getLogger("ic_research.arxiv")
@@ -143,5 +144,6 @@ async def _fetch_title(client: httpx.AsyncClient, arxiv_id: str) -> str | None:
     if entry is None:
         return None
     raw = entry.findtext("atom:title", default="", namespaces=ns) or ""
-    title = " ".join(raw.split()).strip()
+    # arXiv returns titles with their TeX ("$τ^-\\to Λπ^-$"): make it readable.
+    title = latex_title_to_text(" ".join(raw.split()).strip())
     return title or None

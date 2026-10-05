@@ -43,7 +43,7 @@
 
 ## Follow-ups (not in this spec)
 
-- arXiv titles can contain LaTeX (`$τ^-\to Λπ^-$`), shown raw. arXiv imports have always behaved this way.
+- ~~arXiv titles can contain LaTeX, shown raw.~~ Done (2026-10-05): `app/ingestion/latex.py` turns title TeX into readable Unicode when the title is fetched: Greek, arrows and relations, superscripts and subscripts, math accents, font commands, text accents, escapes, quotes and dashes. Titles without TeX are unchanged. Live: 2407.05117 → "…decays τ⁻ → Λπ⁻ and τ⁻ → Λ̄π⁻ at Belle II".
 - Publisher links that contain a DOI (`onlinelibrary.wiley.com/doi/10.…`) are rejected per FR-002. Accepting them would be safe (only the path is read).
 - Old-style arXiv ids (`hep-th/9901001`) still get no title: arXiv's query API rejects them.
 - A slow DOI import can take a while in the worst case (several candidates, each with a 30s timeout), and the dialog only says "Adding…".

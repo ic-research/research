@@ -181,3 +181,14 @@ async def test_arxiv_errors_say_whether_arxiv_answered():
             await fetch_arxiv_pdf("1706.03762", client=c, resolve=public)
     assert unreachable.value.answered is False
     assert missing.value.answered is True
+
+
+async def test_tex_in_the_arxiv_title_is_made_readable():
+    atom = b"""<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>Search for the decays
+  $\\tau^-\\to \\Lambda\\pi^-$ at Belle II</title></entry></feed>"""
+    async with arxiv_client(
+        lambda r: httpx.Response(200, content=PDF), atom_response=httpx.Response(200, content=atom)
+    ) as c:
+        _, title = await fetch_arxiv_pdf("2407.05117", client=c, resolve=public)
+    assert title == "Search for the decays τ⁻ → Λπ⁻ at Belle II"
