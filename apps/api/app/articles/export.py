@@ -8,9 +8,72 @@ from __future__ import annotations
 
 import io
 import re
+import uuid
 from html.parser import HTMLParser
 
 from docx import Document as DocxDocument
+from docx.opc.constants import RELATIONSHIP_TYPE
+from docx.oxml import OxmlElement
+from docx.oxml.ns import qn
+
+from app.articles.citation_style import (
+    CitationDisplay,
+    CitationStyle,
+    Entry,
+    citation_label,
+)
+
+REFERENCES_HEADING = "References"
+
+
+class _Citations:
+    """Swaps each citation marker (<span class="citation" data-citation=N
+    data-doc=… data-page=…>[N]</span>) for its label in the article's style
+    (specs/011-author-year-citations, FR-010). A marker whose attributes
+    don't parse keeps its own text."""
+
+    def __init__(self, style: CitationStyle, display: CitationDisplay | None) -> None:
+        self.style = style
+        self.names = (display or {}).get("names", {})
+        self._depth = 0  # inside a replaced marker: its own text is skipped
+
+    @property
+    def skipping(self) -> bool:
+        return self._depth > 0
+
+    def start(self, tag: str, attrs: list[tuple[str, str | None]]) -> str | None:
+        """The label to write when `tag` opens a citation marker."""
+        if self._depth:
+            if tag == "span":
+                self._depth += 1
+            return None
+        values = dict(attrs)
+        if tag != "span" or "citation" not in (values.get("class") or "").split():
+            return None
+        try:
+            number = int(values.get("data-citation") or "")
+            document_id = str(uuid.UUID(values.get("data-doc") or ""))
+            page = int(values.get("data-page") or "")
+        except ValueError:
+            return None
+        self._depth = 1
+        return citation_label(self.style, self.names, number, document_id, page)
+
+    def end(self, tag: str) -> bool:
+        """True when `tag` closes (or is inside) a replaced marker."""
+        if not self._depth:
+            return False
+        if tag == "span":
+            self._depth -= 1
+        return True
+
+
+def _spaced(label: str, before: str) -> str:
+    """An author-year label reads as its own words: "…suffices (Vaswani et
+    al., 2017, p. 3)", not "suffices(Vaswani…". "[1]" stays attached."""
+    if label.startswith("(") and before and not before[-1].isspace() and before[-1] not in "([":
+        return " " + label
+    return label
 
 
 # ---------------------------------------------------------------------------
@@ -25,8 +88,9 @@ _BLOCK_TAGS = frozenset(
 class _MarkdownConverter(HTMLParser):
     """Best-effort HTML → Markdown for Tiptap editor output."""
 
-    def __init__(self) -> None:
+    def __init__(self, citations: _Citations) -> None:
         super().__init__()
+        self.citations = citations
         self.out: list[str] = []
         self._tag_stack: list[str] = []
         self._in_pre = False
@@ -35,6 +99,13 @@ class _MarkdownConverter(HTMLParser):
         self._href: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        was_skipping = self.citations.skipping
+        label = self.citations.start(tag, attrs)
+        if label is not None:
+            self.out.append(_spaced(_escape_markdown(label), "".join(self.out[-1:])))
+            return
+        if was_skipping:
+            return
         attr_dict = dict(attrs)
         self._tag_stack.append(tag)
 
@@ -91,6 +162,8 @@ class _MarkdownConverter(HTMLParser):
             self.out.append("\n")
 
     def handle_endtag(self, tag: str) -> None:
+        if self.citations.end(tag):
+            return
         if self._tag_stack and self._tag_stack[-1] == tag:
             self._tag_stack.pop()
 
@@ -135,14 +208,43 @@ class _MarkdownConverter(HTMLParser):
             self.out.append(" | ")
 
     def handle_data(self, data: str) -> None:
-        self.out.append(data)
+        if not self.citations.skipping:
+            self.out.append(data)
 
 
-def html_to_markdown(html_content: str, title: str = "") -> str:
-    """Convert Tiptap HTML article content to Markdown."""
-    converter = _MarkdownConverter()
+_MARKDOWN_SPECIAL = re.compile(r"([\\`*_\[\]<>])")
+
+
+def _escape_markdown(text: str) -> str:
+    return _MARKDOWN_SPECIAL.sub(r"\\\1", text)
+
+
+def _markdown_entry(entry: Entry) -> str:
+    parts = [_escape_markdown(entry["label"] or ""), _escape_markdown(entry["text"])]
+    if entry["link"]:
+        # <…> keeps a DOI's own parentheses inside the link (CommonMark).
+        parts.append(f"[{_escape_markdown(entry['link']['label'])}](<{entry['link']['url']}>)")
+    if entry["page"] is not None:
+        parts.append(f"(p. {entry['page']})")
+    return " ".join(part for part in parts if part)
+
+
+def html_to_markdown(
+    html_content: str,
+    title: str = "",
+    *,
+    style: CitationStyle = "numbered",
+    display: CitationDisplay | None = None,
+) -> str:
+    """Convert Tiptap HTML article content to Markdown, with citations in
+    `style` and, when there are any, a References section (FR-010)."""
+    converter = _MarkdownConverter(_Citations(style, display))
     converter.feed(html_content or "")
     body = re.sub(r"\n{3,}", "\n\n", "".join(converter.out)).strip()
+    entries = (display or {}).get("entries") or []
+    if entries:
+        references = "\n\n".join(_markdown_entry(entry) for entry in entries)
+        body = f"{body}\n\n## {REFERENCES_HEADING}\n\n{references}"
     if title:
         return f"# {title}\n\n{body}"
     return body
@@ -155,8 +257,9 @@ def html_to_markdown(html_content: str, title: str = "") -> str:
 class _DocxBuilder(HTMLParser):
     """Converts Tiptap HTML into a python-docx Document."""
 
-    def __init__(self, doc: DocxDocument) -> None:
+    def __init__(self, doc: DocxDocument, citations: _Citations) -> None:
         super().__init__()
+        self.citations = citations
         self.doc = doc
         self._tag_stack: list[str] = []
         self._current_para = doc.add_paragraph()
@@ -183,6 +286,13 @@ class _DocxBuilder(HTMLParser):
             run.font.strike = True
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        was_skipping = self.citations.skipping
+        label = self.citations.start(tag, attrs)
+        if label is not None:
+            self._add_run(_spaced(label, self._current_para.text))
+            return
+        if was_skipping:
+            return
         self._tag_stack.append(tag)
 
         if tag == "h1":
@@ -227,6 +337,8 @@ class _DocxBuilder(HTMLParser):
             self._add_run(f"[Image: {alt}]" if alt else "[Image]")
 
     def handle_endtag(self, tag: str) -> None:
+        if self.citations.end(tag):
+            return
         if self._tag_stack and self._tag_stack[-1] == tag:
             self._tag_stack.pop()
 
@@ -250,18 +362,65 @@ class _DocxBuilder(HTMLParser):
                 self._ol_counter.pop()
 
     def handle_data(self, data: str) -> None:
-        self._add_run(data)
+        if not self.citations.skipping:
+            self._add_run(data)
 
 
-def html_to_docx(html_content: str, title: str = "") -> bytes:
-    """Convert Tiptap HTML article content to a .docx file (bytes)."""
+def _add_hyperlink(paragraph, url: str, text: str) -> None:
+    """python-docx has no hyperlink API: add the relationship and the
+    w:hyperlink run by hand, styled like a link."""
+    part = paragraph.part
+    relationship = part.relate_to(url, RELATIONSHIP_TYPE.HYPERLINK, is_external=True)
+    hyperlink = OxmlElement("w:hyperlink")
+    hyperlink.set(qn("r:id"), relationship)
+    run = OxmlElement("w:r")
+    properties = OxmlElement("w:rPr")
+    color = OxmlElement("w:color")
+    color.set(qn("w:val"), "0563C1")
+    underline = OxmlElement("w:u")
+    underline.set(qn("w:val"), "single")
+    properties.append(color)
+    properties.append(underline)
+    run.append(properties)
+    text_element = OxmlElement("w:t")
+    text_element.text = text
+    text_element.set(qn("xml:space"), "preserve")
+    run.append(text_element)
+    hyperlink.append(run)
+    paragraph._p.append(hyperlink)
+
+
+def _add_references(doc: DocxDocument, entries: list[Entry]) -> None:
+    doc.add_heading(REFERENCES_HEADING, level=2)
+    for entry in entries:
+        paragraph = doc.add_paragraph()
+        paragraph.add_run(" ".join(p for p in (entry["label"], entry["text"]) if p))
+        if entry["link"]:
+            paragraph.add_run(" ")
+            _add_hyperlink(paragraph, entry["link"]["url"], entry["link"]["label"])
+        if entry["page"] is not None:
+            paragraph.add_run(f" (p. {entry['page']})")
+
+
+def html_to_docx(
+    html_content: str,
+    title: str = "",
+    *,
+    style: CitationStyle = "numbered",
+    display: CitationDisplay | None = None,
+) -> bytes:
+    """Convert Tiptap HTML article content to a .docx file (bytes), with
+    citations in `style` and, when there are any, a References section."""
     doc = DocxDocument()
 
     if title:
         doc.add_heading(title, level=0)
 
-    builder = _DocxBuilder(doc)
+    builder = _DocxBuilder(doc, _Citations(style, display))
     builder.feed(html_content or "")
+    entries = (display or {}).get("entries") or []
+    if entries:
+        _add_references(doc, entries)
 
     buf = io.BytesIO()
     doc.save(buf)

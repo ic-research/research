@@ -100,6 +100,18 @@ def citation_display(
     return {"names": names, "entries": entries}
 
 
+def citation_label(
+    style: CitationStyle, names: dict[str, str], number: int, document_id: str, page: int
+) -> str:
+    """How one citation reads in the text: "[1]", or "(Vaswani et al., 2017,
+    p. 3)", or "(source removed, p. 3)" for a paper no longer in the project.
+    The editor joins the same pieces from `names` (T010)."""
+    if style == "numbered":
+        return f"[{number}]"
+    name = names.get(document_id)
+    return f"({name}, p. {page})" if name else f"(source removed, p. {page})"
+
+
 def entry_text(entry: Entry) -> str:
     """The entry as one line of plain text, for exports."""
     parts = [entry["label"], entry["text"]]

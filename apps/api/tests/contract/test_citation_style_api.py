@@ -318,3 +318,34 @@ async def test_switching_to_numbered_looks_nothing_up(client, fake_session, look
     await patch_style(client, article, "numbered")
 
     assert lookups.arxiv_calls == []
+
+
+# Exports read like the editor (T009) -------------------------------------------
+
+
+async def test_exports_use_the_articles_style_and_end_with_references(client, fake_session):
+    import io as _io
+
+    from docx import Document as DocxDocument
+
+    project = make_project(fake_session)
+    a = make_document(fake_session, project, title="Attention", authors=VASWANI, year=2017)
+    b = make_document(fake_session, project, title="Uploaded paper")
+    article = article_citing(fake_session, project, a, b, style="author_year")
+
+    md = (await client.get(f"/api/articles/{article.id}/export?format=md")).text
+    assert "Attention suffices. (Vaswani & Shazeer, 2017, p. 3)" in md
+    assert 'Heads differ. ("Uploaded paper," n.d., p. 5)' in md
+    references = md.split("## References\n\n")[1].split("\n\n")
+    assert references[0] == "Uploaded paper. (n.d.)."
+    assert references[1].startswith("Vaswani, A., & Shazeer, N. (2017). Attention.")
+
+    response = await client.get(f"/api/articles/{article.id}/export?format=docx")
+    texts = [p.text for p in DocxDocument(_io.BytesIO(response.content)).paragraphs]
+    assert any("(Vaswani & Shazeer, 2017, p. 3)" in t for t in texts)
+    assert "References" in texts
+
+    await patch_style(client, article, "numbered")
+    md = (await client.get(f"/api/articles/{article.id}/export?format=md")).text
+    assert "Attention suffices.\\[1\\]" in md
+    assert md.split("## References\n\n")[1].startswith("\\[1\\] Vaswani")

@@ -17,7 +17,7 @@ from app.api.lookups import (
     get_project_or_404,
 )
 from app.api.notes import get_or_create_note
-from app.articles.citation_style import Paper, citation_display
+from app.articles.citation_style import CitationDisplay, CitationStyle, Paper, citation_display
 from app.articles.citations import attach_citations, sync_references, uncited_claims
 from app.articles.details_lookup import fill_missing_details
 from app.articles.markdown import (
@@ -69,6 +69,26 @@ async def get_or_create_article(session: AsyncSession, project_id: uuid.UUID) ->
     return article
 
 
+async def _citations(
+    session: AsyncSession, article: Article
+) -> tuple[CitationStyle, CitationDisplay]:
+    """The article's style and how its citations read in it, for the
+    article response and the exports alike (specs/011, T006)."""
+    style = article.citation_style or "numbered"
+    papers = [
+        Paper(
+            id=str(document.id),
+            title=document.title,
+            authors=document.authors,
+            year=document.year,
+            arxiv_id=document.arxiv_id,
+            doi=document.doi,
+        )
+        for document in await documents_for_project(session, article.project_id)
+    ]
+    return style, citation_display(style, article.references or [], papers)
+
+
 async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRead:
     report = await session.get(EvaluationReport, article.id)
     evaluation = None
@@ -83,18 +103,7 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
             stale=report.evaluated_article_version != article.updated_at,
         )
     proposal = await session.get(ArticleProposal, article.id)
-    style = article.citation_style or "numbered"
-    papers = [
-        Paper(
-            id=str(document.id),
-            title=document.title,
-            authors=document.authors,
-            year=document.year,
-            arxiv_id=document.arxiv_id,
-            doi=document.doi,
-        )
-        for document in await documents_for_project(session, article.project_id)
-    ]
+    style, display = await _citations(session, article)
     return ArticleRead(
         id=article.id,
         title=article.title,
@@ -104,7 +113,7 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
         # yet — the column default only applies at INSERT — so coalesce.
         references=article.references or [],
         citation_style=style,
-        citation_display=citation_display(style, article.references or [], papers),
+        citation_display=display,
         evaluation=evaluation,
         pending_proposal=(
             NoteProposalRead(selected_passage=proposal.selected_passage, suggestion=proposal.suggestion)
@@ -355,9 +364,14 @@ async def export_article(
     from app.articles.export import html_to_docx, html_to_markdown
 
     article = await _get_article_or_404(session, article_id)
+    # Citations read as they do in the editor, and a References section
+    # follows when there are any (specs/011-author-year-citations, FR-010).
+    style, display = await _citations(session, article)
 
     if format == "docx":
-        content_bytes = html_to_docx(article.content, title=article.title)
+        content_bytes = html_to_docx(
+            article.content, title=article.title, style=style, display=display
+        )
         filename = _safe_filename(article.title or "article") + ".docx"
         return Response(
             content=content_bytes,
@@ -366,7 +380,7 @@ async def export_article(
         )
 
     # Default to markdown
-    md_text = html_to_markdown(article.content, title=article.title)
+    md_text = html_to_markdown(article.content, title=article.title, style=style, display=display)
     filename = _safe_filename(article.title or "article") + ".md"
     return Response(
         content=md_text.encode("utf-8"),
