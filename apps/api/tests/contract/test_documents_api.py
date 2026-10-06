@@ -2,6 +2,7 @@
 import io
 import uuid
 
+from app.ingestion.arxiv import ArxivDetails
 from tests.factories import make_document, make_project
 
 
@@ -55,7 +56,7 @@ async def test_upload_from_arxiv_url_returns_processing(client, fake_session, mo
 
     async def fake_fetch(arxiv_id: str):
         assert arxiv_id == "1706.03762"
-        return b"%PDF-1.4 attention", "Attention Is All You Need"
+        return b"%PDF-1.4 attention", ArxivDetails(title="Attention Is All You Need")
 
     monkeypatch.setattr(documents_module, "enqueue_ingestion_job", fake_enqueue)
     monkeypatch.setattr(importer_module, "fetch_arxiv_pdf", fake_fetch)

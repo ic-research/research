@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.ingestion import importer
-from app.ingestion.arxiv import ArxivError
+from app.ingestion.arxiv import ArxivDetails, ArxivError
 from app.ingestion.doi import DoiLookupUnreachable, DoiNotFound, DoiResolution, PdfCandidate
 from app.ingestion.importer import (
     PREPRINT_NOTE,
@@ -61,7 +61,8 @@ class Sources:
             raise AssertionError("arXiv should not have been contacted")
         if isinstance(self.arxiv, Exception):
             raise self.arxiv
-        return self.arxiv
+        data, title = self.arxiv
+        return data, ArxivDetails(title=title)
 
 
 def doi_with(*candidates, title="AlphaFold", preprint=None):

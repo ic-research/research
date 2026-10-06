@@ -10,7 +10,7 @@ import io
 
 import pytest
 
-from app.ingestion.arxiv import ArxivError
+from app.ingestion.arxiv import ArxivDetails, ArxivError
 from app.ingestion.doi import DoiLookupUnreachable, DoiNotFound, DoiResolution, PdfCandidate
 from app.ingestion.pdf_fetch import PdfFetchError
 from app.models.document import Document
@@ -62,7 +62,7 @@ class Network:
             await asyncio.sleep(download_seconds)
             if arxiv is not None:
                 raise arxiv
-            return PDF, f"arXiv paper {arxiv_id}"
+            return PDF, ArxivDetails(title=f"arXiv paper {arxiv_id}")
 
         async def enqueue(document_id, file_bytes, filename):
             self.enqueued.append(filename)

@@ -171,10 +171,10 @@ async def within[T](deadline: float, step: Awaitable[T]) -> T:
 
 async def _download_arxiv(arxiv_id: str, doi: str | None) -> ImportedPaper:
     try:
-        data, title = await fetch_arxiv_pdf(arxiv_id)
+        data, details = await fetch_arxiv_pdf(arxiv_id)
     except ArxivError as exc:
         raise _from_arxiv_error(exc) from exc
-    name = title or arxiv_id.replace("/", "_")
+    name = details.title or arxiv_id.replace("/", "_")
     return ImportedPaper(data, name, _arxiv_filename(arxiv_id), arxiv_id, doi)
 
 
@@ -202,7 +202,7 @@ async def _download_doi(plan: ImportPlan) -> ImportedPaper:
 
     if plan.arxiv_id is not None:
         try:
-            data, title = await fetch_arxiv_pdf(plan.arxiv_id)
+            data, details = await fetch_arxiv_pdf(plan.arxiv_id)
         except ArxivError as exc:
             answered = answered or exc.answered
             too_large = too_large or exc.error == "file_too_large"
@@ -210,7 +210,7 @@ async def _download_doi(plan: ImportPlan) -> ImportedPaper:
             # The preprint's own title (FR-007): it may differ from the
             # published one. When arXiv won't say (throttling), the published
             # title beats a bare arXiv id.
-            name = title or plan.title or plan.doi
+            name = details.title or plan.title or plan.doi
             return ImportedPaper(
                 data, name, _doi_filename(plan.doi), plan.arxiv_id, plan.doi, note=PREPRINT_NOTE
             )
