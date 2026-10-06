@@ -27,6 +27,12 @@ class Article(Base):
     # generate/revise (specs/007-citations-references) — [{number,
     # document_id, page, snippet, source_excerpt_id}, ...].
     references: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    # How citations are displayed: "numbered" ([1]) or "author_year"
+    # ((Vaswani et al., 2017, p. 3)). Presentation only: content and
+    # references are the same either way (specs/011-author-year-citations).
+    citation_style: Mapped[str] = mapped_column(
+        String, nullable=False, default="numbered", server_default="numbered"
+    )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now(), nullable=False
     )

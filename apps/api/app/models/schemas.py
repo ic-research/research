@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
 
 from app.models.chat_turn import ChatTurnStatus
 from app.models.document import IngestionStatus
@@ -29,6 +29,26 @@ class ProjectSummary(BaseModel):
     last_opened_at: datetime | None = None
 
 
+CitationStyle = Literal["numbered", "author_year"]
+
+
+class Author(BaseModel):
+    """One of a paper's authors (specs/011-author-year-citations): a person,
+    by family name and given names, or an organization, by its `name`."""
+
+    family: str | None = None
+    given: str | None = None
+    name: str | None = None
+
+    @model_validator(mode="after")
+    def _person_or_organization(self) -> "Author":
+        if bool(self.family) == bool(self.name):
+            raise ValueError("an author has either a family name or an organization name")
+        if self.name and self.given:
+            raise ValueError("an organization has no given names")
+        return self
+
+
 class DocumentSummary(BaseModel):
     """GET /api/documents list item and the POST .../documents response body."""
 
@@ -37,6 +57,9 @@ class DocumentSummary(BaseModel):
     title: str
     ingestion_status: IngestionStatus
     last_opened_at: datetime | None = None
+    # None until known (never looked up or entered); [] when none are listed.
+    authors: list[Author] | None = None
+    year: int | None = None
     # Only on the response to an arXiv/DOI import, and only when there's
     # something to tell the researcher once — e.g. that a preprint was added
     # instead of the published version (specs/009-arxiv-doi-import, FR-009).
@@ -229,6 +252,7 @@ class ArticleRead(BaseModel):
     content: str
     updated_at: datetime
     references: list[CitationReference] = []
+    citation_style: CitationStyle = "numbered"
     evaluation: EvaluationRead | None = None
     pending_proposal: NoteProposalRead | None = None
 

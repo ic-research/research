@@ -63,6 +63,8 @@ def to_summary(document: Document) -> DocumentSummary:
         title=document.title,
         ingestion_status=document.ingestion_status,
         last_opened_at=document.last_opened_at,
+        authors=document.authors,
+        year=document.year,
     )
 
 

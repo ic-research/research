@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import BigInteger, DateTime, Enum, ForeignKey, Integer, String, Text, func
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -54,3 +54,8 @@ class Document(Base):
     # known) or neither (an uploaded file) may be set.
     arxiv_id: Mapped[str | None] = mapped_column(String, nullable=True)
     doi: Mapped[str | None] = mapped_column(String, nullable=True)
+    # For author-year citations (specs/011-author-year-citations, FR-005):
+    # [{"family", "given"} | {"name"}, ...] in the paper's order. NULL until
+    # known (never looked up or entered); [] when looked up with none listed.
+    authors: Mapped[list | None] = mapped_column(JSONB, nullable=True)
+    year: Mapped[int | None] = mapped_column(Integer, nullable=True)
