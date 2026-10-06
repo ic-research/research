@@ -1,0 +1,522 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1038/s41586-021-03819-2",
+  "title": [
+   "Highly accurate protein structure prediction with AlphaFold"
+  ],
+  "author": [
+   {
+    "given": "John",
+    "family": "Jumper",
+    "sequence": "first",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Richard",
+    "family": "Evans",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Alexander",
+    "family": "Pritzel",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Tim",
+    "family": "Green",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Michael",
+    "family": "Figurnov",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Olaf",
+    "family": "Ronneberger",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Kathryn",
+    "family": "Tunyasuvunakool",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Russ",
+    "family": "Bates",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Augustin",
+    "family": "Žídek",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Anna",
+    "family": "Potapenko",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Alex",
+    "family": "Bridgland",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Clemens",
+    "family": "Meyer",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Simon A. A.",
+    "family": "Kohl",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andrew J.",
+    "family": "Ballard",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andrew",
+    "family": "Cowie",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Bernardino",
+    "family": "Romera-Paredes",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Stanislav",
+    "family": "Nikolov",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Rishub",
+    "family": "Jain",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Jonas",
+    "family": "Adler",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Trevor",
+    "family": "Back",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Stig",
+    "family": "Petersen",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "David",
+    "family": "Reiman",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Ellen",
+    "family": "Clancy",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Michal",
+    "family": "Zielinski",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Martin",
+    "family": "Steinegger",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Michalina",
+    "family": "Pacholska",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Tamas",
+    "family": "Berghammer",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Sebastian",
+    "family": "Bodenstein",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "David",
+    "family": "Silver",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Oriol",
+    "family": "Vinyals",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Andrew W.",
+    "family": "Senior",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Koray",
+    "family": "Kavukcuoglu",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Pushmeet",
+    "family": "Kohli",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   },
+   {
+    "given": "Demis",
+    "family": "Hassabis",
+    "sequence": "additional",
+    "role": [
+     {
+      "vocabulary": "crossref",
+      "role": "author"
+     }
+    ]
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2021,
+     7,
+     15
+    ]
+   ]
+  },
+  "published-print": {
+   "date-parts": [
+    [
+     2021,
+     8,
+     26
+    ]
+   ]
+  },
+  "published-online": {
+   "date-parts": [
+    [
+     2021,
+     7,
+     15
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2021,
+     7,
+     15
+    ]
+   ]
+  },
+  "link": [
+   {
+    "URL": "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+    "content-type": "application/pdf",
+    "content-version": "vor",
+    "intended-application": "text-mining"
+   },
+   {
+    "URL": "https://www.nature.com/articles/s41586-021-03819-2",
+    "content-type": "text/html",
+    "content-version": "vor",
+    "intended-application": "text-mining"
+   },
+   {
+    "URL": "https://www.nature.com/articles/s41586-021-03819-2.pdf",
+    "content-type": "application/pdf",
+    "content-version": "vor",
+    "intended-application": "similarity-checking"
+   }
+  ],
+  "relation": {
+   "has-review": [
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587441",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793588825",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587548",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793590095",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587546",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587468",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793588050",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793590709",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587507",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587439",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587538",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587604",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793588722",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793596551",
+     "asserted-by": "object"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.3410/f.740477161.793587947",
+     "asserted-by": "object"
+    }
+   ]
+  },
+  "type": "journal-article"
+ }
+}

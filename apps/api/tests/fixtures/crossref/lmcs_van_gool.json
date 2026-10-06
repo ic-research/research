@@ -1,0 +1,124 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.46298/lmcs-20(1:8)2024",
+  "title": [
+   "Deciding Equations in the Time Warp Algebra"
+  ],
+  "author": [
+   {
+    "given": "Sam",
+    "family": "van Gool",
+    "sequence": "first",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Adrien",
+    "family": "Guatto",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "George",
+    "family": "Metcalfe",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Simon",
+    "family": "Santschi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     1,
+     26
+    ]
+   ]
+  },
+  "published-online": {
+   "date-parts": [
+    [
+     2024,
+     1,
+     26
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     1,
+     26
+    ]
+   ]
+  },
+  "link": [
+   {
+    "URL": "https://lmcs.episciences.org/12948/pdf",
+    "content-type": "application/pdf",
+    "content-version": "vor",
+    "intended-application": "text-mining"
+   },
+   {
+    "URL": "https://lmcs.episciences.org/12948/pdf",
+    "content-type": "unspecified",
+    "content-version": "vor",
+    "intended-application": "similarity-checking"
+   }
+  ],
+  "relation": {
+   "has-preprint": [
+    {
+     "id-type": "arxiv",
+     "id": "2302.04668v2",
+     "asserted-by": "subject"
+    },
+    {
+     "id-type": "arxiv",
+     "id": "2302.04668v1",
+     "asserted-by": "subject"
+    }
+   ],
+   "is-same-as": [
+    {
+     "id-type": "arxiv",
+     "id": "2302.04668",
+     "asserted-by": "subject"
+    },
+    {
+     "id-type": "doi",
+     "id": "10.48550/arXiv.2302.04668",
+     "asserted-by": "subject"
+    }
+   ]
+  },
+  "type": "journal-article"
+ }
+}

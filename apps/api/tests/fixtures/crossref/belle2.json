@@ -1,0 +1,4187 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1103/physrevd.110.112003",
+  "title": [
+   "Search for the baryon number and lepton number violating decays \n<mml:math xmlns:mml=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\"><mml:mrow><mml:msup><mml:mrow><mml:mi>τ</mml:mi></mml:mrow><mml:mrow><mml:mo>−</mml:mo></mml:mrow></mml:msup><mml:mo stretchy=\"false\">→</mml:mo><mml:mi mathvariant=\"normal\">Λ</mml:mi><mml:msup><mml:mrow><mml:mi>π</mml:mi></mml:mrow><mml:mrow><mml:mo>−</mml:mo></mml:mrow></mml:msup></mml:mrow></mml:math>\n and \n<mml:math xmlns:mml=\"http://www.w3.org/1998/Math/MathML\" display=\"inline\"><mml:mrow><mml:msup><mml:mrow><mml:mi>τ</mml:mi></mml:mrow><mml:mrow><mml:mo>−</mml:mo></mml:mrow></mml:msup><mml:mo stretchy=\"false\">→</mml:mo><mml:mover accent=\"true\"><mml:mrow><mml:mi mathvariant=\"normal\">Λ</mml:mi></mml:mrow><mml:mrow><mml:mo stretchy=\"false\">¯</mml:mo></mml:mrow></mml:mover><mml:msup><mml:mrow><mml:mi>π</mml:mi></mml:mrow><mml:mrow><mml:mo>−</mml:mo></mml:mrow></mml:msup></mml:mrow></mml:math>\n at Belle II"
+  ],
+  "author": [
+   {
+    "given": "I.",
+    "family": "Adachi",
+    "sequence": "first",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Aggarwal",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Ahmed",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Aihara",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "N.",
+    "family": "Akopov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Aloisio",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "N.",
+    "family": "Althubiti",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "N.",
+    "family": "Anh Ky",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D. M.",
+    "family": "Asner",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Atmacan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Aushev",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V.",
+    "family": "Aushev",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Aversano",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Ayad",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V.",
+    "family": "Babu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Bae",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Bahinipati",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Bambade",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Sw.",
+    "family": "Banerjee",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Bansal",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Barrett",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Baudot",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Baur",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Beaubien",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Becherer",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Becker",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. V.",
+    "family": "Bennett",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F. U.",
+    "family": "Bernlochner",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V.",
+    "family": "Bertacchi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Bertemes",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Bertholet",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Bessner",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Bettarini",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B.",
+    "family": "Bhuyan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Bianchi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Bierwirth",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Bilka",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Biswas",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Bobrov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Bodrov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Borah",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Boschetti",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Bozek",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Branchini",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T. E.",
+    "family": "Browder",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Budano",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Bussino",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Q.",
+    "family": "Campagna",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Campajola",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Casarosa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Cecchi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Cerasoli",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.-C.",
+    "family": "Chang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Cheaib",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Cheema",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B. G.",
+    "family": "Cheon",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Chilikin",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Chirapatpimol",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.-E.",
+    "family": "Cho",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Cho",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.-J.",
+    "family": "Cho",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.-K.",
+    "family": "Choi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Choudhury",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Cochran",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Corona",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. X.",
+    "family": "Cui",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "De La Cruz-Burelo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S. A.",
+    "family": "De La Motte",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "De Nardo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "De Pietro",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "de Sangro",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Destefanis",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Dey",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Dhamija",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Di Canto",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Di Capua",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Dingfelder",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Z.",
+    "family": "Doležal",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "I.",
+    "family": "Domínguez Jiménez",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T. V.",
+    "family": "Dong",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Dorigo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Dort",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Dossett",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Dubey",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Dujany",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Ecker",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Epifanov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Eppelt",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Feichtinger",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Ferber",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Fillinger",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Finck",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Finocchiaro",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Fodor",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Forti",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Frey",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B. G.",
+    "family": "Fulsom",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Gabrielli",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Ganiev",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Garcia-Hernandez",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Gaudino",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V.",
+    "family": "Gaur",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Gaz",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Gellrich",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Ghevondyan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Ghosh",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Ghumaryan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Giakoustidis",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Giordano",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Gironella",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Glazov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B.",
+    "family": "Gobbo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Godang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Goldenzweig",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "W.",
+    "family": "Gradl",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Graziani",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Greenwald",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Z.",
+    "family": "Gruberová",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Gudkova",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "I.",
+    "family": "Haide",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Halder",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Hara",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Harris",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Hayashii",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Hazra",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Hearty",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M. T.",
+    "family": "Hedges",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Heidelbach",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "I.",
+    "family": "Heredia de la Cruz",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Hernández Villanueva",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Higuchi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Hoek",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Hohmann",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Hoppe",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Horak",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.-L.",
+    "family": "Hsu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Humair",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Iijima",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Inami",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "N.",
+    "family": "Ipsita",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Ishikawa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Itoh",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Iwasaki",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "W. W.",
+    "family": "Jacobs",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D. E.",
+    "family": "Jaffe",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.-J.",
+    "family": "Jang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Q. P.",
+    "family": "Ji",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Jia",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.",
+    "family": "Jin",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Junkerkalefeld",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Kandra",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K. H.",
+    "family": "Kang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Karyan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Kawasaki",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Keil",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Kiesling",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D. Y.",
+    "family": "Kim",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.-Y.",
+    "family": "Kim",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.-H.",
+    "family": "Kim",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.-K.",
+    "family": "Kim",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Kinoshita",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Kodyš",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Koga",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Kohani",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Kojima",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Korobov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Korpar",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Kovalenko",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Kowalewski",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Križan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Krokovny",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Kuhr",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Kumar",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Kumara",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Kuzmin",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.-J.",
+    "family": "Kwon",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Lacaprara",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.-T.",
+    "family": "Lai",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Lalwani",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Lam",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Lanceri",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. S.",
+    "family": "Lange",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Laurenza",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Lautenbach",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Leboucher",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M. J.",
+    "family": "Lee",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Leo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Levit",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P. M.",
+    "family": "Lewis",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Li",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L. K.",
+    "family": "Li",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "W. Z.",
+    "family": "Li",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.",
+    "family": "Li",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y. B.",
+    "family": "Li",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Libby",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Lin",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M. H.",
+    "family": "Liu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Q. Y.",
+    "family": "Liu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Z. Q.",
+    "family": "Liu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Liventsev",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Longo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Lueck",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Lyu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.",
+    "family": "Ma",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Maggiora",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S. P.",
+    "family": "Maharana",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Maiti",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Maity",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Mancinelli",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Manfredi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Manoni",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Mantovano",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Marcantonio",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Marcello",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Marinas",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Martellini",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Martens",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Martini",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Martinov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Massaccesi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Masuda",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Matsuda",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Matvienko",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S. K.",
+    "family": "Maurya",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. A.",
+    "family": "McKenna",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Mehta",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Meier",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Merola",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Miller",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Mirra",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Mitra",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Mondal",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Moneta",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.-G.",
+    "family": "Moser",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Mussa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "I.",
+    "family": "Nakamura",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Nakao",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.",
+    "family": "Nakazawa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Naruki",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Narwal",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Z.",
+    "family": "Natkaniec",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Natochii",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Nayak",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Nazaryan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Neu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Niebuhr",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Nishida",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Ogawa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Ono",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Pakhlov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Paoloni",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Pardi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Park",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Park",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.-H.",
+    "family": "Park",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B.",
+    "family": "Paschen",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Passeri",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Patra",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T. K.",
+    "family": "Pedlar",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Peschke",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Pestotnik",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Piccolo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L. E.",
+    "family": "Piilonen",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P. L. M.",
+    "family": "Podesta-Lerma",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Podobnik",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Pokharel",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Praz",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Prell",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Prencipe",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M. T.",
+    "family": "Prim",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Purwar",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Raeuber",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Raiz",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "N.",
+    "family": "Rauls",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Reif",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Reiter",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Remnev",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Reuter",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "I.",
+    "family": "Ripp-Baudot",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "G.",
+    "family": "Rizzo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. M.",
+    "family": "Roney",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Rostomyan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "N.",
+    "family": "Rout",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Sandilya",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Santelj",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V.",
+    "family": "Savinov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B.",
+    "family": "Scavino",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Schnepf",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Schwanda",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.",
+    "family": "Seino",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Selce",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Senyo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Serrano",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M. E.",
+    "family": "Sevior",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Sfienti",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "W.",
+    "family": "Shan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Sharma",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C. P.",
+    "family": "Shen",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "X. D.",
+    "family": "Shi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Shillington",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "T.",
+    "family": "Shimasaki",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.-G.",
+    "family": "Shiu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Shtol",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B.",
+    "family": "Shwartz",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Sibidanov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Simon",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. B.",
+    "family": "Singh",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Skorupa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R. J.",
+    "family": "Sobie",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Sobotzik",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Soffer",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Sokolov",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Solovieva",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "W.",
+    "family": "Song",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Spataro",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B.",
+    "family": "Spruck",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Starič",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Stavroulakis",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Stefkova",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Stroili",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.",
+    "family": "Sue",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Sumihama",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Sumisawa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "W.",
+    "family": "Sutcliffe",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "N.",
+    "family": "Suwonjandee",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "H.",
+    "family": "Svidras",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Takahashi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Takizawa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "U.",
+    "family": "Tamponi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Tanida",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "F.",
+    "family": "Tenchini",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "O.",
+    "family": "Tittel",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Tiwary",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "D.",
+    "family": "Tonelli",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Torassa",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Trabelsi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "I.",
+    "family": "Ueda",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Unger",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Y.",
+    "family": "Unno",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Uno",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Uno",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "P.",
+    "family": "Urquijo",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S. E.",
+    "family": "Vahsen",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "van Tonder",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K. E.",
+    "family": "Varvell",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Veronesi",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V. S.",
+    "family": "Vismaya",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Vitale",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V.",
+    "family": "Vobbilisetti",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Volpe",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.",
+    "family": "Wakai",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Wallner",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Wang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "M.-Z.",
+    "family": "Wang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Z.",
+    "family": "Wang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "A.",
+    "family": "Warburton",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Watanuki",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C.",
+    "family": "Wessel",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "E.",
+    "family": "Won",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "X. P.",
+    "family": "Xu",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B. D.",
+    "family": "Yabsley",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S.",
+    "family": "Yamada",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "W.",
+    "family": "Yan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "S. B.",
+    "family": "Yang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J.",
+    "family": "Yelton",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. H.",
+    "family": "Yin",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "K.",
+    "family": "Yoshihara",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "C. Z.",
+    "family": "Yuan",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "L.",
+    "family": "Zani",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "B.",
+    "family": "Zhang",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "J. S.",
+    "family": "Zhou",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Q. D.",
+    "family": "Zhou",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "V. I.",
+    "family": "Zhukova",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "R.",
+    "family": "Žlebčík",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "name": "Belle II Collaboration",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     12,
+     3
+    ]
+   ]
+  },
+  "published-online": {
+   "date-parts": [
+    [
+     2024,
+     12,
+     3
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     12,
+     3
+    ]
+   ]
+  },
+  "link": [
+   {
+    "URL": "https://link.aps.org/article/10.1103/PhysRevD.110.112003",
+    "content-type": "unspecified",
+    "content-version": "vor",
+    "intended-application": "syndication"
+   },
+   {
+    "URL": "http://harvest.aps.org/v2/journals/articles/10.1103/PhysRevD.110.112003/fulltext",
+    "content-type": "unspecified",
+    "content-version": "vor",
+    "intended-application": "similarity-checking"
+   }
+  ],
+  "relation": {
+   "has-preprint": [
+    {
+     "id-type": "doi",
+     "id": "10.48550/arXiv.2407.05117",
+     "asserted-by": "subject"
+    }
+   ]
+  },
+  "type": "journal-article"
+ }
+}

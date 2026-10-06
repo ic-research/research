@@ -22,6 +22,7 @@ import httpx
 
 from app.config import get_settings
 from app.ingestion.arxiv import parse_arxiv_id
+from app.ingestion.names import split_name
 
 logger = logging.getLogger("ic_research.doi")
 
@@ -142,9 +143,13 @@ class PdfCandidate:
 class DoiResolution:
     """What the metadata services know about a DOI that exists. `candidates`
     are in the order to try them: published versions before preprints.
-    `preprint_arxiv_id` is an arXiv preprint to fall back on last."""
+    `preprint_arxiv_id` is an arXiv preprint to fall back on last.
+    `authors` and `year` are CrossRef's (specs/011-author-year-citations):
+    None when CrossRef had no record, `authors` [] when it lists none."""
 
     title: str | None = None
+    authors: list[dict[str, str]] | None = None
+    year: int | None = None
     candidates: list[PdfCandidate] = field(default_factory=list)
     preprint_arxiv_id: str | None = None
 
@@ -205,6 +210,39 @@ def _arxiv_preprint(message: dict) -> str | None:
             arxiv_id = None
         if arxiv_id:
             return arxiv_id
+    return None
+
+
+def _crossref_author(raw: dict) -> dict[str, str] | None:
+    """One CrossRef author as an Author: {"family", "given"} for a person,
+    {"name"} for an organization."""
+    family, given, name = (
+        " ".join((raw.get(key) or "").split()) for key in ("family", "given", "name")
+    )
+    if family.strip("-.\u2010 "):
+        return {"family": family, "given": given} if given else {"family": family}
+    if given:
+        # Some records put the whole name under given names with family "-"
+        # (seen while checking names against CrossRef, spec 011 T003).
+        return split_name(given)
+    return {"name": name} if name else None
+
+
+def _crossref_authors(message: dict) -> list[dict[str, str]]:
+    return [
+        author
+        for raw in message.get("author") or []
+        if isinstance(raw, dict) and (author := _crossref_author(raw)) is not None
+    ]
+
+
+def _crossref_year(message: dict) -> int | None:
+    """`issued` is CrossRef's earliest publication date, print or online;
+    the others are only consulted when it's missing."""
+    for key in ("issued", "published", "published-print", "published-online"):
+        parts = (message.get(key) or {}).get("date-parts") or []
+        if parts and parts[0] and isinstance(parts[0][0], int):
+            return parts[0][0]
     return None
 
 
@@ -279,6 +317,8 @@ async def _resolve(doi: str, client: httpx.AsyncClient, email: str | None) -> Do
         title=_clean_title(((message or {}).get("title") or [None])[0])
         or _clean_title((record or {}).get("title")),
         preprint_arxiv_id=_arxiv_preprint(message) if message else None,
+        authors=_crossref_authors(message) if message else None,
+        year=_crossref_year(message) if message else None,
     )
     unpaywall_locations = _unpaywall_locations(record) if record else []
     published = [

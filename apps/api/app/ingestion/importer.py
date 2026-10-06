@@ -77,6 +77,9 @@ class ImportPlan:
     doi: str | None
     title: str | None = None
     candidates: list[PdfCandidate] = field(default_factory=list)
+    # The published version's, from CrossRef (specs/011, FR-006).
+    authors: list[dict[str, str]] | None = None
+    year: int | None = None
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,9 @@ class ImportedPaper:
     doi: str | None
     # Shown to the researcher once, e.g. that a preprint was used (FR-009).
     note: str | None = None
+    # For author-year citations (specs/011, FR-006): None when unknown.
+    authors: list[dict[str, str]] | None = None
+    year: int | None = None
 
 
 def parse_import_reference(raw: str) -> ImportReference | None:
@@ -131,6 +137,8 @@ async def resolve_import(reference: ImportReference) -> ImportPlan:
         doi=reference.doi,
         title=resolution.title,
         candidates=resolution.candidates,
+        authors=resolution.authors,
+        year=resolution.year,
     )
 
 
@@ -175,7 +183,15 @@ async def _download_arxiv(arxiv_id: str, doi: str | None) -> ImportedPaper:
     except ArxivError as exc:
         raise _from_arxiv_error(exc) from exc
     name = details.title or arxiv_id.replace("/", "_")
-    return ImportedPaper(data, name, _arxiv_filename(arxiv_id), arxiv_id, doi)
+    return ImportedPaper(
+        data,
+        name,
+        _arxiv_filename(arxiv_id),
+        arxiv_id,
+        doi,
+        authors=details.authors,
+        year=details.year,
+    )
 
 
 async def _download_doi(plan: ImportPlan) -> ImportedPaper:
@@ -198,6 +214,8 @@ async def _download_doi(plan: ImportPlan) -> ImportedPaper:
             plan.arxiv_id,
             plan.doi,
             note=PREPRINT_NOTE if candidate.preprint else None,
+            authors=plan.authors,
+            year=plan.year,
         )
 
     if plan.arxiv_id is not None:
@@ -211,8 +229,19 @@ async def _download_doi(plan: ImportPlan) -> ImportedPaper:
             # published one. When arXiv won't say (throttling), the published
             # title beats a bare arXiv id.
             name = details.title or plan.title or plan.doi
+            # Likewise the preprint's own authors and year (spec 011, User
+            # Story 2.3), falling back on the published version's when arXiv
+            # didn't answer.
+            preprint = details.authors is not None
             return ImportedPaper(
-                data, name, _doi_filename(plan.doi), plan.arxiv_id, plan.doi, note=PREPRINT_NOTE
+                data,
+                name,
+                _doi_filename(plan.doi),
+                plan.arxiv_id,
+                plan.doi,
+                note=PREPRINT_NOTE,
+                authors=details.authors if preprint else plan.authors,
+                year=details.year if preprint else plan.year,
             )
 
     nothing_tried = not plan.candidates and plan.arxiv_id is None

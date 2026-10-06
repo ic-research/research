@@ -30,6 +30,7 @@ class Network:
         arxiv=None,
         lookup_seconds=0.0,
         download_seconds=0.0,
+        arxiv_details=None,
     ):
         """`resolution` may be an exception to raise; `pdfs` maps a URL to a
         PdfFetchError kind (default: every URL is a PDF); `arxiv` may be an
@@ -62,7 +63,7 @@ class Network:
             await asyncio.sleep(download_seconds)
             if arxiv is not None:
                 raise arxiv
-            return PDF, ArxivDetails(title=f"arXiv paper {arxiv_id}")
+            return PDF, arxiv_details or ArxivDetails(title=f"arXiv paper {arxiv_id}")
 
         async def enqueue(document_id, file_bytes, filename):
             self.enqueued.append(filename)
@@ -437,3 +438,142 @@ async def test_a_slow_import_inside_the_deadline_is_added(
     assert response.status_code == 201
     assert len(documents_in(fake_session, project)) == 1
     assert len(net.enqueued) == 1
+
+
+# Authors and year are stored at import (specs/011-author-year-citations,
+# T005): from arXiv for an arXiv import or a preprint, from CrossRef for a
+# published version, and never looked up for an uploaded file.
+
+VASWANI = [{"family": "Vaswani", "given": "Ashish"}, {"family": "Shazeer", "given": "Noam"}]
+PUBLISHED = [{"family": "van Gool", "given": "Sam"}, {"name": "LMCS Editorial Board"}]
+PREPRINT = [{"family": "van Gool", "given": "Sam"}, {"family": "Guatto", "given": "Adrien"}]
+
+
+def stored(fake_session, project):
+    [document] = documents_in(fake_session, project)
+    return document
+
+
+async def test_an_arxiv_import_stores_arxivs_authors_and_year(client, fake_session, network):
+    network(
+        arxiv_details=ArxivDetails(title="Attention Is All You Need", authors=VASWANI, year=2017)
+    )
+    project = make_project(fake_session)
+
+    response = await add(client, project, "https://arxiv.org/abs/1706.03762v5")
+
+    assert response.status_code == 201
+    assert response.json()["authors"] == [{**a, "name": None} for a in VASWANI]
+    assert response.json()["year"] == 2017
+    document = stored(fake_session, project)
+    assert (document.authors, document.year) == (VASWANI, 2017)
+
+
+async def test_a_doi_import_stores_the_published_versions_authors_and_year(
+    client, fake_session, network
+):
+    net = network(
+        resolution=DoiResolution(
+            title="Published title",
+            candidates=[PdfCandidate("https://p/pdf", "crossref")],
+            authors=PUBLISHED,
+            year=2024,
+        )
+    )
+    project = make_project(fake_session)
+
+    response = await add(client, project, DOI)
+
+    assert response.status_code == 201
+    assert net.downloads == ["https://p/pdf"]
+    assert (stored(fake_session, project).authors, stored(fake_session, project).year) == (
+        PUBLISHED,
+        2024,
+    )
+
+
+async def test_a_preprint_import_stores_the_preprints_authors_and_year(
+    client, fake_session, network
+):
+    net = network(
+        resolution=DoiResolution(
+            title="Published title", preprint_arxiv_id="2302.04668", authors=PUBLISHED, year=2024
+        ),
+        arxiv_details=ArxivDetails(title="Preprint title", authors=PREPRINT, year=2023),
+    )
+    project = make_project(fake_session)
+
+    response = await add(client, project, DOI)
+
+    assert response.status_code == 201
+    assert net.downloads == ["arxiv:2302.04668"]
+    document = stored(fake_session, project)
+    # Like its title (spec 009, FR-007): the version the researcher has.
+    assert (document.title, document.authors, document.year) == (
+        "Preprint title",
+        PREPRINT,
+        2023,
+    )
+
+
+async def test_a_preprint_falls_back_on_the_published_details_when_arxiv_wont_say(
+    client, fake_session, network
+):
+    network(
+        resolution=DoiResolution(
+            title="Published title", preprint_arxiv_id="2302.04668", authors=PUBLISHED, year=2024
+        ),
+        arxiv_details=ArxivDetails(),  # arXiv throttling: nothing known
+    )
+    project = make_project(fake_session)
+
+    response = await add(client, project, DOI)
+
+    assert response.status_code == 201
+    document = stored(fake_session, project)
+    assert (document.title, document.authors, document.year) == ("Published title", PUBLISHED, 2024)
+
+
+@pytest.mark.parametrize(
+    "pasted, setup",
+    [
+        ("1706.03762", {"arxiv_details": ArxivDetails()}),
+        (
+            DOI,
+            {
+                "resolution": DoiResolution(
+                    title="T", candidates=[PdfCandidate("https://p/pdf", "crossref")]
+                )
+            },
+        ),
+    ],
+    ids=["arxiv", "doi"],
+)
+async def test_missing_details_never_fail_an_import(client, fake_session, network, pasted, setup):
+    network(**setup)
+    project = make_project(fake_session)
+
+    response = await add(client, project, pasted)
+
+    assert response.status_code == 201
+    # Unknown, so an author-year switch can look the paper up later (T007).
+    assert (response.json()["authors"], response.json()["year"]) == (None, None)
+    document = stored(fake_session, project)
+    assert (document.authors, document.year) == (None, None)
+
+
+async def test_an_uploaded_file_stores_no_details_and_looks_nothing_up(
+    client, fake_session, network
+):
+    net = network()
+    project = make_project(fake_session)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/documents",
+        files={"file": ("attention.pdf", io.BytesIO(PDF), "application/pdf")},
+    )
+
+    assert response.status_code == 201
+    assert (net.lookups, net.downloads) == ([], [])
+    document = stored(fake_session, project)
+    assert (document.authors, document.year) == (None, None)

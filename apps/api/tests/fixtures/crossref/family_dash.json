@@ -1,0 +1,93 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.36948/ijfmr.2024.v06i02.14927",
+  "title": [
+   "Fine-tuning Pre-trained Language Models to Detect In-game Trash Talks"
+  ],
+  "author": [
+   {
+    "given": "Daniel Fesalbon",
+    "family": "-",
+    "sequence": "first",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Arvin De La Cruz",
+    "family": "-",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Marvin Mallari",
+    "family": "-",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   },
+   {
+    "given": "Nelson Rodelas",
+    "family": "-",
+    "sequence": "additional",
+    "role": [
+     {
+      "role": "author",
+      "vocabulary": "crossref"
+     }
+    ]
+   }
+  ],
+  "issued": {
+   "date-parts": [
+    [
+     2024,
+     3,
+     13
+    ]
+   ]
+  },
+  "published-online": {
+   "date-parts": [
+    [
+     2024,
+     3,
+     13
+    ]
+   ]
+  },
+  "published": {
+   "date-parts": [
+    [
+     2024,
+     3,
+     13
+    ]
+   ]
+  },
+  "link": [
+   {
+    "URL": "https://www.ijfmr.com/papers/2024/2/14927.pdf",
+    "content-type": "unspecified",
+    "content-version": "vor",
+    "intended-application": "similarity-checking"
+   }
+  ],
+  "relation": {},
+  "type": "journal-article"
+ }
+}

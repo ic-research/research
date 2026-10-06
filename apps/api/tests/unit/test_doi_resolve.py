@@ -4,6 +4,8 @@ T007/T008). CrossRef payloads mirror the live API's shape (checked
 records which services were contacted, so "Unpaywall is never called
 without an email" is asserted, not assumed."""
 
+import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import httpx
@@ -230,3 +232,126 @@ async def test_special_characters_in_the_doi_are_encoded_in_the_lookup_path():
     services = Services(crossref=crossref_message())
     await services.resolve(doi="10.46298/lmcs-20(1:8)2024")
     assert services.requests[0].url.raw_path == b"/works/10.46298/lmcs-20%281%3A8%292024"
+
+
+# Authors and year (specs/011-author-year-citations, T005), from CrossRef
+# records recorded on 2026-10-06 (tests/fixtures/crossref; affiliations,
+# ORCIDs and reference lists removed).
+
+CROSSREF_FIXTURES = Path(__file__).parents[1] / "fixtures" / "crossref"
+
+
+def recorded(name: str) -> dict:
+    return json.loads((CROSSREF_FIXTURES / name).read_text())
+
+
+async def test_crossref_gives_the_authors_in_order_and_the_year():
+    result = await Services(crossref=recorded("alphafold.json")).resolve()
+    assert len(result.authors) == 34
+    assert result.authors[:2] == [
+        {"family": "Jumper", "given": "John"},
+        {"family": "Evans", "given": "Richard"},
+    ]
+    assert result.authors[-1] == {"family": "Hassabis", "given": "Demis"}
+
+
+async def test_the_year_is_the_earliest_publication_online_or_in_print():
+    record = recorded("alphafold.json")
+    message = record["message"]
+    # Online 15 July 2021, in print 26 August 2021: CrossRef's `issued`.
+    assert message["published-online"]["date-parts"][0][:2] == [2021, 7]
+    assert message["published-print"]["date-parts"][0][:2] == [2021, 8]
+    assert (await Services(crossref=record).resolve()).year == 2021
+
+
+async def test_organizations_are_kept_whole_among_hundreds_of_authors():
+    result = await Services(crossref=recorded("belle2.json")).resolve(
+        doi="10.1103/physrevd.110.112003"
+    )
+    assert len(result.authors) == 375
+    assert result.authors[0] == {"family": "Adachi", "given": "I."}
+    assert {"name": "Belle II Collaboration"} in result.authors
+    assert result.year == 2024
+
+
+async def test_particles_stay_in_crossrefs_family_name():
+    result = await Services(crossref=recorded("lmcs_van_gool.json")).resolve(
+        doi="10.46298/lmcs-20(1:8)2024"
+    )
+    assert result.authors[0] == {"family": "van Gool", "given": "Sam"}
+    assert result.year == 2024
+
+
+async def test_a_whole_name_filed_under_given_names_is_split():
+    # Recorded: four authors with family "-" and the full name as given.
+    record = recorded("family_dash.json")
+    assert record["message"]["author"][0] == {
+        "given": "Daniel Fesalbon",
+        "family": "-",
+        "sequence": "first",
+        "role": [{"role": "author", "vocabulary": "crossref"}],
+    }
+    result = await Services(crossref=record).resolve(doi="10.36948/ijfmr.2024.v06i02.14927")
+    assert result.authors[0] == {"family": "Fesalbon", "given": "Daniel"}
+    assert all("-" not in author.get("family", "") for author in result.authors)
+
+
+@pytest.mark.parametrize(
+    "raw, expected",
+    [
+        ({"family": "Plato"}, {"family": "Plato"}),  # no given names
+        ({"family": "  van  Gool ", "given": " Sam "}, {"family": "van Gool", "given": "Sam"}),
+        ({"name": "World Health Organization"}, {"name": "World Health Organization"}),
+        ({"family": "", "given": "Daniel Fesalbon"}, {"family": "Fesalbon", "given": "Daniel"}),
+        ({"family": "‐", "given": "Ada Lovelace"}, {"family": "Lovelace", "given": "Ada"}),
+        ({"family": "-", "given": "ATLAS Collaboration"}, {"name": "ATLAS Collaboration"}),
+    ],
+)
+async def test_each_kind_of_crossref_author(raw, expected):
+    result = await Services(crossref=crossref_message(author=[raw])).resolve()
+    assert result.authors == [expected]
+
+
+async def test_entries_with_no_name_at_all_are_skipped():
+    message = crossref_message(
+        author=[{"family": "-"}, {"sequence": "additional"}, "junk", {"family": "Ng"}]
+    )
+    result = await Services(crossref=message).resolve()
+    assert result.authors == [{"family": "Ng"}]
+
+
+@pytest.mark.parametrize(
+    "dates, expected",
+    [
+        (
+            {"issued": {"date-parts": [[2019, 5]]}, "published-print": {"date-parts": [[2020]]}},
+            2019,
+        ),
+        (
+            {
+                "issued": {"date-parts": [[None]]},
+                "published-online": {"date-parts": [[2018, 1, 2]]},
+            },
+            2018,
+        ),
+        ({"published-print": {"date-parts": [[2017]]}}, 2017),
+        ({}, None),
+        ({"issued": {"date-parts": [[]]}}, None),
+    ],
+)
+async def test_the_year_falls_back_when_issued_is_missing(dates, expected):
+    result = await Services(crossref=crossref_message(**dates)).resolve()
+    assert result.year == expected
+
+
+async def test_a_record_with_no_authors_is_answered_but_empty():
+    result = await Services(crossref=crossref_message()).resolve()
+    # [] (CrossRef answered, lists none), not None (unknown).
+    assert result.authors == []
+
+
+async def test_without_a_crossref_record_authors_are_unknown():
+    # Unpaywall alone found it; its record isn't used for details.
+    services = Services(crossref=503, unpaywall=unpaywall_record(location(PMC_PDF)))
+    result = await services.resolve(email="owner@lab.example")
+    assert result.authors is None and result.year is None

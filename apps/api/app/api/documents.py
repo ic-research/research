@@ -89,6 +89,8 @@ async def store_and_enqueue(
     *,
     arxiv_id: str | None = None,
     doi: str | None = None,
+    authors: list[dict[str, str]] | None = None,
+    year: int | None = None,
 ) -> DocumentSummary | JSONResponse:
     settings = get_settings()
     if not filename.lower().endswith(_SUPPORTED_EXTENSIONS):
@@ -130,6 +132,8 @@ async def store_and_enqueue(
         ingestion_status=IngestionStatus.PROCESSING,
         arxiv_id=unversioned(arxiv_id) if arxiv_id else None,
         doi=doi,
+        authors=authors,
+        year=year,
     )
     session.add(document)
     await session.commit()
@@ -247,6 +251,8 @@ async def _import_from_reference(
         project.id,
         arxiv_id=paper.arxiv_id,
         doi=paper.doi,
+        authors=paper.authors,
+        year=paper.year,
     )
     if isinstance(stored, DocumentSummary) and paper.note:
         return stored.model_copy(update={"import_note": paper.note})
