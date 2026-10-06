@@ -1,11 +1,12 @@
 import logging
 import shutil
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime, timezone
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.lookups import documents_for_project, get_document_or_404, rows_for
@@ -28,8 +29,9 @@ from app.models.document import Document, IngestionStatus
 from app.models.pdf_highlight import PdfHighlight
 from app.models.project import Project
 from app.models.schemas import (
+    Author,
     DocumentDetail,
-    DocumentRename,
+    DocumentDetailsPatch,
     DocumentStatus,
     DocumentSummary,
     HighlightMark,
@@ -349,25 +351,79 @@ async def put_highlights(
     return HighlightsRead(highlights=body.highlights)
 
 
+# Edit details limits (specs/011-author-year-citations, plan.md decision 7).
+MAX_AUTHORS = 2000
+MAX_AUTHOR_NAME = 300
+EARLIEST_YEAR = 1000
+
+
+def _invalid(error: str, message: str) -> JSONResponse:
+    return JSONResponse(status_code=422, content={"error": error, "message": message})
+
+
+def _clean_authors(raw: list) -> list[dict[str, str]] | JSONResponse:
+    if len(raw) > MAX_AUTHORS:
+        return _invalid("invalid_authors", f"A paper can have at most {MAX_AUTHORS} authors.")
+    authors = []
+    for entry in raw:
+        if not isinstance(entry, dict):
+            return _invalid("invalid_authors", "Each author must be a person or an organization.")
+        fields = {
+            key: " ".join(str(entry.get(key) or "").split()) for key in ("family", "given", "name")
+        }
+        if any(len(value) > MAX_AUTHOR_NAME for value in fields.values()):
+            return _invalid(
+                "invalid_authors", f"Author names must be {MAX_AUTHOR_NAME} characters or fewer."
+            )
+        try:
+            author = Author(**{key: value for key, value in fields.items() if value})
+        except ValidationError:
+            return _invalid(
+                "invalid_authors",
+                "Each author needs a family name, or the name of an organization.",
+            )
+        authors.append(author.model_dump(exclude_none=True))
+    return authors
+
+
 @router.patch("/{document_id}", response_model=DocumentSummary)
-async def rename_document(
+async def update_document_details(
     document_id: uuid.UUID,
-    body: DocumentRename,
+    body: DocumentDetailsPatch,
     session: AsyncSession = Depends(get_session),
 ):
+    """Rename a paper, or set its authors and year by hand (FR-008)."""
     document = await get_document_or_404(session, document_id)
-    title = body.title.strip()
-    if not title:
-        return JSONResponse(
-            status_code=422,
-            content={"error": "invalid_title", "message": "Name cannot be empty."},
-        )
-    if len(title) > 200:
-        return JSONResponse(
-            status_code=422,
-            content={"error": "invalid_title", "message": "Name must be 200 characters or fewer."},
-        )
-    document.title = title
+    sent = body.model_fields_set
+
+    title = None
+    if "title" in sent:
+        title = (body.title or "").strip()
+        if not title:
+            return _invalid("invalid_title", "Name cannot be empty.")
+        if len(title) > 200:
+            return _invalid("invalid_title", "Name must be 200 characters or fewer.")
+
+    authors = None
+    if "authors" in sent:
+        # Cleared by hand is "none listed" ([]), never "unknown" (None): an
+        # automatic lookup must not overwrite what the researcher set.
+        authors = _clean_authors(body.authors or [])
+        if isinstance(authors, JSONResponse):
+            return authors
+
+    latest_year = datetime.now(UTC).year + 1
+    if "year" in sent and body.year is not None and not (
+        EARLIEST_YEAR <= body.year <= latest_year
+    ):
+        return _invalid("invalid_year", f"Year must be between {EARLIEST_YEAR} and {latest_year}.")
+
+    if title is not None:
+        document.title = title
+    if authors is not None:
+        document.authors = authors
+    if "year" in sent:
+        document.year = body.year
     await session.commit()
     await session.refresh(document)
     return to_summary(document)

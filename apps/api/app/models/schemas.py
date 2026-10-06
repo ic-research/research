@@ -1,6 +1,6 @@
 import uuid
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, model_validator
 
@@ -111,10 +111,15 @@ class NotReadyError(BaseModel):
     ingestion_status: IngestionStatus | None = None
 
 
-class DocumentRename(BaseModel):
-    """PATCH /api/documents/{id} — display title only; the original filename is unchanged."""
+class DocumentDetailsPatch(BaseModel):
+    """PATCH /api/documents/{id}: the paper's title, authors and year
+    (specs/011-author-year-citations, FR-008). Only the fields sent change;
+    the original filename never does. `authors` are validated by the
+    endpoint (as Author), so a mistake gets the usual error message."""
 
-    title: str
+    title: str | None = None
+    authors: list[Any] | None = None
+    year: int | None = None
 
 
 class ChatImagePayload(BaseModel):
