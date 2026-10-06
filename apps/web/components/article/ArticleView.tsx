@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/react";
 import { ArrowRightToLine, ClipboardCheck, RefreshCw, Wand2 } from "lucide-react";
 
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
+import { CitationStyleSelect } from "@/components/article/CitationStyleSelect";
 import { ExportMenu } from "@/components/article/ExportMenu";
 import { ReferencesPanel } from "@/components/article/ReferencesPanel";
 import { useArticle } from "@/components/article/useArticle";
@@ -50,6 +51,8 @@ export function ArticleCanvas({
     loaded,
     busy,
     proposal,
+    stylePending,
+    changeCitationStyle,
     updateTitle,
     updateContent,
     generate,
@@ -122,6 +125,12 @@ export function ArticleCanvas({
             disabled={locked || !hasDraft}
           />
           <ExportMenu disabled={!hasDraft} onExport={(format) => void handleExport(format)} />
+          <CitationStyleSelect
+            value={article.citation_style ?? "numbered"}
+            onChange={(style) => void changeCitationStyle(style)}
+            disabled={locked}
+            pending={stylePending}
+          />
         </div>
       </div>
 

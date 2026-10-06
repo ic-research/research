@@ -6,6 +6,7 @@ import { useToast } from "@/components/toast/ToastProvider";
 import {
   ArticleActionError,
   ArticleRead,
+  CitationStyle,
   NoteProposalRead,
   acceptArticleProposal,
   discardArticleProposal,
@@ -32,6 +33,25 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
   onEvaluatedRef.current = onEvaluated;
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const loadedRef = useRef(false);
+  const [stylePending, setStylePending] = useState(false);
+  // Autosaves and style changes both PATCH the article and get the whole
+  // article back. Responses can arrive out of order, so one sent earlier is
+  // never applied over a later one (an autosave answered after a style
+  // change would otherwise bring the old style back).
+  const sentRef = useRef(0);
+  const appliedRef = useRef(0);
+
+  function patchAndApply(body: Parameters<typeof patchArticle>[1]): Promise<ArticleRead> {
+    if (!article) return Promise.reject(new Error("no_article"));
+    const sequence = ++sentRef.current;
+    return patchArticle(article.id, body).then((saved) => {
+      if (sequence > appliedRef.current) {
+        appliedRef.current = sequence;
+        setArticle(saved);
+      }
+      return saved;
+    });
+  }
 
   useEffect(() => {
     getArticle(projectId).then((result) => {
@@ -48,10 +68,26 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
     if (!loadedRef.current || !article) return;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      patchArticle(article.id, { title: nextTitle, content: nextContent })
-        .then((saved) => setArticle(saved))
-        .catch(() => showToast("Not saved — will retry on your next edit.", "error"));
+      patchAndApply({ title: nextTitle, content: nextContent }).catch(() =>
+        showToast("Not saved — will retry on your next edit.", "error"),
+      );
     }, AUTOSAVE_DEBOUNCE_MS);
+  }
+
+  /** Switch how citations read (specs/011-author-year-citations). Only the
+   * article's style and display data change; the text being edited is the
+   * editor's own. Switching to author-year may look up older imports'
+   * authors on the server, which can take a few seconds. */
+  async function changeCitationStyle(style: CitationStyle) {
+    if (!article || style === article.citation_style) return;
+    setStylePending(true);
+    try {
+      await patchAndApply({ citation_style: style });
+    } catch {
+      showToast("Couldn't change the citation style. Try again.", "error");
+    } finally {
+      setStylePending(false);
+    }
   }
 
   function updateTitle(value: string) {
@@ -147,6 +183,8 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
     loaded,
     busy,
     proposal,
+    stylePending,
+    changeCitationStyle,
     updateTitle,
     updateContent,
     generate,
