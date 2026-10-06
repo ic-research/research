@@ -69,9 +69,7 @@ def _strip_copy_punctuation(text: str) -> str:
 
 def split_doi(raw: str) -> str | None:
     """The DOI in `raw`, with its original case, or None. Use parse_doi()
-    for the canonical (lower-cased) form; the original case matters only
-    when part of the DOI is itself a case-sensitive id (arXiv's
-    10.48550/arXiv.math.GT/0309136)."""
+    for the canonical (lower-cased) form."""
     text = (raw or "").strip()
     if not text:
         return None

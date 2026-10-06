@@ -23,7 +23,9 @@ PDF_URL = "https://arxiv.org/pdf/{arxiv_id}"
 ATOM_URL = "https://export.arxiv.org/api/query"
 
 _NEW_ID = re.compile(r"^\d{4}\.\d{4,5}(?:v\d+)?$")
-_OLD_ID = re.compile(r"^[a-z\-]+(?:\.[A-Za-z]{2})?/\d{7}(?:v\d+)?$", re.IGNORECASE)
+# archive[.subject-class]/YYMMNNN[vN], e.g. hep-th/9901001, math.GT/0309136,
+# cond-mat.mes-hall/0101001 (the identifiers arXiv used until March 2007).
+_OLD_ID = re.compile(r"^([a-z\-]+)(?:\.[a-z\-]+)?/(\d{7}(?:v\d+)?)$", re.IGNORECASE)
 _VERSION_SUFFIX = re.compile(r"v\d+$")
 _ARXIV_HOSTS = {
     "arxiv.org",
@@ -78,8 +80,15 @@ def parse_arxiv_id(raw: str) -> str | None:
         path = path.removesuffix(".pdf")
         text = path.strip().strip("/")
 
-    if _NEW_ID.fullmatch(text) or _OLD_ID.fullmatch(text):
+    if _NEW_ID.fullmatch(text):
         return text
+    old = _OLD_ID.fullmatch(text)
+    if old:
+        # The subject class isn't part of an old-style id: math.GT/0309136 is
+        # math/0309136, the only form arXiv's query API and DOIs know (the
+        # PDF is the same either way). Dropping it gets the title, and makes
+        # both forms one paper for the duplicate check.
+        return f"{old.group(1)}/{old.group(2)}".lower()
     return None
 
 

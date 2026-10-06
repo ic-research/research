@@ -95,11 +95,11 @@ def parse_import_reference(raw: str) -> ImportReference | None:
         return None
     canonical = doi.lower()
     if canonical.startswith(ARXIV_DOI_PREFIX):
-        # Take the id from the original text: old-style ids keep their case
-        # ("math.GT/0309136"), which lower-casing the DOI would lose.
         arxiv_id = parse_arxiv_id(doi[len(ARXIV_DOI_PREFIX) :])
         if arxiv_id is not None:
-            return ImportReference(arxiv_id=arxiv_id, doi=canonical)
+            # From the canonical id, so 10.48550/arXiv.math.GT/0309136 is
+            # stored as the DOI arXiv really issued (…arxiv.math/0309136).
+            return ImportReference(arxiv_id=arxiv_id, doi=ARXIV_DOI_PREFIX + arxiv_id)
         # Still a well-formed DOI; let the lookup say whether it exists.
     return ImportReference(doi=canonical)
 

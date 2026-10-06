@@ -28,6 +28,32 @@ def test_parse_arxiv_id_from_old_style_id():
     assert parse_arxiv_id("https://arxiv.org/abs/hep-th/9901001") == "hep-th/9901001"
 
 
+@pytest.mark.parametrize(
+    "pasted, expected",
+    [
+        # The subject class isn't part of the id; arXiv's query API finds
+        # no paper for math.GT/0309136, only for math/0309136.
+        ("math.GT/0309136", "math/0309136"),
+        ("arXiv:math.GT/0309136v2", "math/0309136v2"),
+        ("https://arxiv.org/abs/math.GT/0309136", "math/0309136"),
+        ("https://arxiv.org/pdf/cond-mat.mes-hall/0101001v1.pdf", "cond-mat/0101001v1"),
+        ("q-bio.NC/0401001", "q-bio/0401001"),
+        # Archives are lower-case; a shouted copy is the same paper.
+        ("HEP-TH/9901001V2", "hep-th/9901001v2"),
+    ],
+)
+def test_an_old_style_id_drops_its_subject_class(pasted, expected):
+    assert parse_arxiv_id(pasted) == expected
+
+
+@pytest.mark.parametrize(
+    "pasted",
+    ["math./0309136", "math.GT/030913", "math.G7/0309136", "math.GT.extra/0309136"],
+)
+def test_malformed_old_style_ids_are_rejected(pasted):
+    assert parse_arxiv_id(pasted) is None
+
+
 def test_parse_arxiv_id_rejects_non_arxiv_hosts():
     assert parse_arxiv_id("https://example.com/abs/1706.03762") is None
     assert parse_arxiv_id("https://example.com/paper.pdf") is None
@@ -165,6 +191,25 @@ async def test_the_title_is_looked_up_without_the_version_suffix():
     async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
         _, title = await fetch_arxiv_pdf("1706.03762v5", client=c, resolve=public)
     assert looked_up == ["1706.03762"]
+    assert title == "Attention Is All You Need"
+
+
+async def test_an_old_style_title_is_looked_up_without_the_subject_class():
+    looked_up: list[str | None] = []
+    downloaded: list[str] = []
+
+    def handler(request):
+        if request.url.host == "export.arxiv.org":
+            looked_up.append(request.url.params.get("id_list"))
+            return httpx.Response(200, content=ATOM)
+        downloaded.append(request.url.path)
+        return httpx.Response(200, content=PDF)
+
+    arxiv_id = parse_arxiv_id("https://arxiv.org/abs/math.GT/0309136v2")
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as c:
+        _, title = await fetch_arxiv_pdf(arxiv_id, client=c, resolve=public)
+    assert looked_up == ["math/0309136"]
+    assert downloaded == ["/pdf/math/0309136v2"]
     assert title == "Attention Is All You Need"
 
 

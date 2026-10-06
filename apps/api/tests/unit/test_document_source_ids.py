@@ -64,3 +64,49 @@ def test_the_backfill_reads_back_what_a_new_import_would_store(pasted):
 )
 def test_ordinary_uploads_are_left_alone(filename):
     assert migration.arxiv_id_from_filename(filename) is None
+
+
+# Migration 0014: subject classes dropped from ids stored before the
+# parser dropped them (spec 009 follow-up).
+
+_MIGRATION_14 = _MIGRATION.with_name("0014_arxiv_ids_without_subject_class.py")
+_spec14 = importlib.util.spec_from_file_location("migration_0014", _MIGRATION_14)
+migration_14 = importlib.util.module_from_spec(_spec14)
+_spec14.loader.exec_module(migration_14)
+
+
+@pytest.mark.parametrize(
+    "stored, pasted_again",
+    [
+        ("math.GT/0309136", "math.GT/0309136"),
+        ("math.GT/0309136", "https://arxiv.org/abs/math/0309136v2"),
+        ("cond-mat.mes-hall/0101001", "cond-mat.mes-hall/0101001v1"),
+    ],
+)
+def test_a_stored_subject_class_matches_a_new_import(stored, pasted_again):
+    assert migration_14.without_subject_class(stored) == unversioned(parse_arxiv_id(pasted_again))
+
+
+def test_0013s_backfill_of_a_subject_class_filename_is_fixed():
+    stored = migration.arxiv_id_from_filename("math.GT_0309136v2.pdf")
+    assert stored == "math.GT/0309136"
+    assert migration_14.without_subject_class(stored) == "math/0309136"
+
+
+@pytest.mark.parametrize("stored", ["1706.03762", "hep-th/9901001", "math/0309136", None])
+def test_ids_without_a_subject_class_are_left_alone(stored):
+    assert migration_14.without_subject_class(stored) == stored
+
+
+@pytest.mark.parametrize(
+    "doi, expected",
+    [
+        ("10.48550/arxiv.math.gt/0309136", "10.48550/arxiv.math/0309136"),
+        ("10.48550/arxiv.1706.03762", "10.48550/arxiv.1706.03762"),
+        ("10.48550/arxiv.hep-th/9901001", "10.48550/arxiv.hep-th/9901001"),
+        ("10.1038/s41586-021-03819-2", "10.1038/s41586-021-03819-2"),
+        (None, None),
+    ],
+)
+def test_arxiv_dois_lose_the_subject_class_too(doi, expected):
+    assert migration_14.doi_without_subject_class(doi) == expected

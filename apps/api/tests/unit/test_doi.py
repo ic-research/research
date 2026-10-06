@@ -148,7 +148,7 @@ def test_a_publisher_link_is_a_doi_import_not_arxiv():
 
 
 def test_split_doi_keeps_the_original_case():
-    assert split_doi("doi:10.48550/arXiv.math.GT/0309136") == "10.48550/arXiv.math.GT/0309136"
+    assert split_doi("doi:10.1103/PhysRevD.110.112003") == "10.1103/PhysRevD.110.112003"
 
 
 # parse_import_reference: which path an import takes.
@@ -171,10 +171,15 @@ def test_split_doi_keeps_the_original_case():
             "https://doi.org/10.48550/ARXIV.1706.03762",
             ImportReference(arxiv_id="1706.03762", doi="10.48550/arxiv.1706.03762"),
         ),
-        # An old-style id keeps its case even though the DOI is lower-cased.
+        # An old-style id loses its subject class, in the DOI as well: arXiv
+        # issued 10.48550/arXiv.math/0309136 (the .GT form isn't registered).
         (
             "10.48550/arXiv.math.GT/0309136",
-            ImportReference(arxiv_id="math.GT/0309136", doi="10.48550/arxiv.math.gt/0309136"),
+            ImportReference(arxiv_id="math/0309136", doi="10.48550/arxiv.math/0309136"),
+        ),
+        (
+            "10.48550/arXiv.hep-th/9901001",
+            ImportReference(arxiv_id="hep-th/9901001", doi="10.48550/arxiv.hep-th/9901001"),
         ),
         # A malformed arXiv part is still a well-formed DOI: the lookup
         # decides whether it exists.
