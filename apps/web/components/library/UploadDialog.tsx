@@ -1,6 +1,6 @@
 "use client";
 
-import { FileText, Upload } from "lucide-react";
+import { FileText, LoaderCircle, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 
@@ -11,6 +11,15 @@ import { ProjectSummary, DocumentSummary, UploadError, uploadDocument } from "@/
 function isPdfFile(file: File) {
   return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 }
+
+// A link import is one request with no progress to report, and a DOI may
+// mean trying several sources. After a moment the dialog says what it's
+// doing; if a source is slow, it says so, and when the backend gives up
+// (importer.IMPORT_SECONDS) — the only reason "about 2 minutes" is true.
+const WORKING_HINT_MS = 3_000;
+const SLOW_HINT_MS = 20_000;
+const WORKING_HINT = "Finding the paper and downloading it…";
+const SLOW_HINT = "Still working: the paper's source is slow to respond. This gives up after about 2 minutes.";
 
 function formatSize(bytes: number) {
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -35,6 +44,7 @@ export function UploadDialog({
   const [url, setUrl] = useState("");
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [waitHint, setWaitHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Set when the paper is already in the project: the message then offers
   // a way to open it instead of reading as a failure (specs/009, FR-011).
@@ -77,6 +87,13 @@ export function UploadDialog({
 
     setBusy(true);
     clearMessages();
+    // A file is already here; only a link import waits on another site.
+    const hints = file
+      ? []
+      : [
+          window.setTimeout(() => setWaitHint(WORKING_HINT), WORKING_HINT_MS),
+          window.setTimeout(() => setWaitHint(SLOW_HINT), SLOW_HINT_MS),
+        ];
     try {
       const result = await uploadDocument(file ? { file } : { url: trimmed }, projectId);
       onUploaded(result);
@@ -95,6 +112,8 @@ export function UploadDialog({
         setExisting({ projectId: targetProject, documentId: err.body.document_id });
       }
     } finally {
+      hints.forEach((hint) => window.clearTimeout(hint));
+      setWaitHint(null);
       setBusy(false);
     }
   }
@@ -174,6 +193,13 @@ export function UploadDialog({
             className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none disabled:opacity-50"
           />
         </label>
+
+        {waitHint && (
+          <p role="status" className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
+            <LoaderCircle aria-hidden className="mt-0.5 h-4 w-4 shrink-0 motion-safe:animate-spin" />
+            <span>{waitHint}</span>
+          </p>
+        )}
 
         {error && existing ? (
           <div

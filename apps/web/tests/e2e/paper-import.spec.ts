@@ -220,3 +220,117 @@ test("a failed import inside a project never deletes that project", async ({ pag
   await expect(page.getByText("No copy.")).toBeVisible();
   expect(deletes).toEqual([]);
 });
+
+// A slow import (spec 009 follow-up): the request reports no progress, so
+// the dialog says what it's doing after a moment, and that a slow source
+// gives up after about 2 minutes (the backend's IMPORT_SECONDS).
+
+type Answer = { status: number; body: object };
+
+/** Holds each of the dialog's POSTs open until `answer` is called for it. */
+async function holdImport(page: Page) {
+  const waiting: ((respond: Answer) => void)[] = [];
+  await page.route(`**/api/projects/${PROJECT_ID}/documents`, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.fallback();
+      return;
+    }
+    const respond = await new Promise<Answer>((resolve) => waiting.push(resolve));
+    await route.fulfill({
+      status: respond.status,
+      contentType: "application/json",
+      body: JSON.stringify(respond.body),
+    });
+  });
+  return {
+    waiting: () => waiting.length,
+    answer: (respond: Answer) => waiting.shift()?.(respond),
+  };
+}
+
+const WORKING = "Finding the paper and downloading it…";
+const SLOW = /source is slow to respond\. This gives up after about 2 minutes/;
+
+test("a slow link import says what it's doing, then that the source is slow", async ({ page }) => {
+  await page.clock.install();
+  await mockSampleDocument(page);
+  const held = await holdImport(page);
+
+  await openDialog(page);
+  await addByLink(page, DOI);
+  await expect.poll(held.waiting).toBe(1);
+  const status = page.getByRole("status");
+
+  // A quick import never flashes a message.
+  await page.clock.runFor(2_500);
+  await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
+  await expect(status).toHaveCount(0);
+
+  await page.clock.runFor(1_000);
+  await expect(status).toHaveText(WORKING);
+
+  await page.clock.runFor(15_000);
+  await expect(status).toHaveText(WORKING);
+  await page.clock.runFor(2_000);
+  await expect(status).toHaveText(SLOW);
+  await expect(page.getByText(WORKING)).toHaveCount(0);
+
+  // The backend gave up: its message replaces the hint.
+  const message =
+    "The paper's source took too long to respond. Try again later, or download the PDF and add it as a file.";
+  held.answer({ status: 504, body: { error: "source_unreachable", message } });
+  await expect(page.getByText(message)).toBeVisible();
+  await expect(status).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add", exact: true })).toBeEnabled();
+
+  // A second try starts quiet again, not with the old "slow" message.
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect.poll(held.waiting).toBe(1);
+  await page.clock.runFor(1_000);
+  await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
+  await expect(status).toHaveCount(0);
+  await page.clock.runFor(2_500);
+  await expect(status).toHaveText(WORKING);
+  held.answer({ status: 504, body: { error: "source_unreachable", message } });
+});
+
+test("a file upload shows no hint about a slow source", async ({ page }) => {
+  await page.clock.install();
+  await mockSampleDocument(page);
+  const held = await holdImport(page);
+
+  await openDialog(page);
+  await page.locator('input[type="file"][accept*="pdf"]').setInputFiles({
+    name: "paper.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("%PDF-1.7 fixture"),
+  });
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect.poll(held.waiting).toBe(1);
+
+  await page.clock.runFor(25_000);
+  await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
+  await expect(page.getByRole("status")).toHaveCount(0);
+  held.answer({ status: 201, body: imported("paper") });
+});
+
+test("a hint never appears after its import has finished", async ({ page }) => {
+  await page.clock.install();
+  await mockSampleDocument(page);
+  const held = await holdImport(page);
+
+  await openDialog(page);
+  await addByLink(page, DOI);
+  await expect.poll(held.waiting).toBe(1);
+  await page.clock.runFor(5_000);
+  await expect(page.getByRole("status")).toHaveText(WORKING);
+
+  const message = "Couldn't find a copy of this paper that can be downloaded automatically.";
+  held.answer({ status: 422, body: { error: "no_open_access", message } });
+  await expect(page.getByText(message)).toBeVisible();
+
+  // Well past when the "slow" hint was due.
+  await page.clock.runFor(30_000);
+  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(page.getByText(message)).toBeVisible();
+});

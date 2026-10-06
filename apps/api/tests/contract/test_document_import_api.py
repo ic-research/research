@@ -5,6 +5,7 @@ plan.md's error contract. Lookups and downloads are faked at the
 importer's seams and counted, so "stops before downloading" and "nothing
 was added" are asserted, not assumed."""
 
+import asyncio
 import io
 
 import pytest
@@ -20,10 +21,19 @@ DOI = "10.46298/lmcs-20(1:8)2024"
 
 
 class Network:
-    def __init__(self, monkeypatch, tmp_path, resolution=None, pdfs=None, arxiv=None):
+    def __init__(
+        self,
+        monkeypatch,
+        tmp_path,
+        resolution=None,
+        pdfs=None,
+        arxiv=None,
+        lookup_seconds=0.0,
+        download_seconds=0.0,
+    ):
         """`resolution` may be an exception to raise; `pdfs` maps a URL to a
         PdfFetchError kind (default: every URL is a PDF); `arxiv` may be an
-        ArxivError to raise."""
+        ArxivError to raise. The *_seconds make a slow source."""
         from app.api import documents as documents_module
         from app.ingestion import importer as importer_module
 
@@ -34,12 +44,14 @@ class Network:
 
         async def resolve_doi(doi):
             self.lookups.append(doi)
+            await asyncio.sleep(lookup_seconds)
             if isinstance(self.resolution, Exception):
                 raise self.resolution
             return self.resolution
 
         async def fetch_pdf(url):
             self.downloads.append(url)
+            await asyncio.sleep(download_seconds)
             kind = (pdfs or {}).get(url)
             if kind:
                 raise PdfFetchError(kind, f"fake {kind}")
@@ -47,6 +59,7 @@ class Network:
 
         async def fetch_arxiv_pdf(arxiv_id):
             self.downloads.append(f"arxiv:{arxiv_id}")
+            await asyncio.sleep(download_seconds)
             if arxiv is not None:
                 raise arxiv
             return PDF, f"arXiv paper {arxiv_id}"
@@ -354,3 +367,73 @@ async def test_a_publisher_link_imports_the_doi_it_contains(client, fake_session
     assert net.downloads == ["https://pmc/pdf"]  # never the pasted link
     [document] = documents_in(fake_session, project)
     assert document.doi == "10.1038/s41586-021-03819-2"
+
+
+# A slow source (spec 009 follow-up): the whole import gets one deadline,
+# which the upload dialog promises ("gives up after about 2 minutes").
+
+ONE_CANDIDATE = DoiResolution(title="T", candidates=[PdfCandidate("https://p/pdf", "crossref")])
+
+
+@pytest.fixture
+def short_deadline(monkeypatch):
+    from app.ingestion import importer as importer_module
+
+    monkeypatch.setattr(importer_module, "IMPORT_SECONDS", 0.3)
+
+
+def assert_timed_out(response, fake_session, project, net):
+    assert response.status_code == 504
+    body = response.json()
+    assert body["error"] == "source_unreachable"
+    assert "took too long" in body["message"]
+    assert documents_in(fake_session, project) == []
+    assert net.enqueued == []
+
+
+@pytest.mark.parametrize(
+    "pasted, slow",
+    [
+        (DOI, {"lookup_seconds": 5}),
+        (DOI, {"download_seconds": 5}),
+        ("1706.03762", {"download_seconds": 5}),
+    ],
+    ids=["doi lookup", "doi download", "arxiv download"],
+)
+async def test_a_source_that_never_answers_gives_up_and_adds_nothing(
+    client, fake_session, network, short_deadline, pasted, slow
+):
+    net = network(resolution=ONE_CANDIDATE, **slow)
+    project = make_project(fake_session)
+
+    started = asyncio.get_running_loop().time()
+    response = await add(client, project, pasted)
+
+    assert asyncio.get_running_loop().time() - started < 2
+    assert_timed_out(response, fake_session, project, net)
+
+
+async def test_the_lookup_and_the_download_share_one_deadline(
+    client, fake_session, network, short_deadline
+):
+    # Each step alone fits in the deadline; together they don't.
+    net = network(resolution=ONE_CANDIDATE, lookup_seconds=0.2, download_seconds=0.2)
+    project = make_project(fake_session)
+
+    response = await add(client, project, DOI)
+
+    assert net.lookups == [DOI] and net.downloads == ["https://p/pdf"]
+    assert_timed_out(response, fake_session, project, net)
+
+
+async def test_a_slow_import_inside_the_deadline_is_added(
+    client, fake_session, network, short_deadline
+):
+    net = network(resolution=ONE_CANDIDATE, lookup_seconds=0.05, download_seconds=0.05)
+    project = make_project(fake_session)
+
+    response = await add(client, project, DOI)
+
+    assert response.status_code == 201
+    assert len(documents_in(fake_session, project)) == 1
+    assert len(net.enqueued) == 1

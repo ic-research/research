@@ -17,8 +17,10 @@ from app.ingestion.arxiv import unversioned
 from app.ingestion.importer import (
     ImportFailed,
     download_import,
+    import_deadline,
     parse_import_reference,
     resolve_import,
+    within,
 )
 from app.models.chat_turn import ChatTurn
 from app.models.chunk_ref import ChunkRef
@@ -222,12 +224,13 @@ async def _import_from_reference(
     if duplicate is not None:
         return already_in_project(duplicate)
 
+    deadline = import_deadline()
     try:
-        plan = await resolve_import(reference)
+        plan = await within(deadline, resolve_import(reference))
         duplicate = await find_duplicate(session, project.id, plan.arxiv_id, plan.doi)
         if duplicate is not None:
             return already_in_project(duplicate)
-        paper = await download_import(plan)
+        paper = await within(deadline, download_import(plan))
     except ImportFailed as exc:
         return JSONResponse(
             status_code=exc.status_code,

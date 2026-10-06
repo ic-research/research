@@ -11,11 +11,17 @@ downloaded (FR-011):
 
 `import_paper()` runs both network steps. Every failure is an ImportFailed
 carrying the error contract in plan.md.
+
+Both network steps together get IMPORT_SECONDS, which the upload dialog
+promises ("gives up after about 2 minutes"): a DOI can list several
+places to try, and each download may take up to its own limit.
 """
 
 from __future__ import annotations
 
+import asyncio
 import re
+from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -32,6 +38,7 @@ from app.ingestion.doi import (
 from app.ingestion.pdf_fetch import PdfFetchError, fetch_pdf
 
 SIZE_LIMIT_LABEL = "20MB"
+IMPORT_SECONDS = 120.0
 PREPRINT_NOTE = (
     "No downloadable copy of the published version was found, so a preprint was added instead."
 )
@@ -135,7 +142,31 @@ async def download_import(plan: ImportPlan) -> ImportedPaper:
 
 
 async def import_paper(reference: ImportReference) -> ImportedPaper:
-    return await download_import(await resolve_import(reference))
+    deadline = import_deadline()
+    plan = await within(deadline, resolve_import(reference))
+    return await within(deadline, download_import(plan))
+
+
+def import_deadline() -> float:
+    """When an import that starts now must have finished (event-loop time)."""
+    return asyncio.get_running_loop().time() + IMPORT_SECONDS
+
+
+async def within[T](deadline: float, step: Awaitable[T]) -> T:
+    """Run one network step of an import, failing with ImportFailed if the
+    import's deadline passes. Steps are bounded one at a time so the
+    caller's own work in between (the duplicate check's query) is never
+    cut off part-way."""
+    try:
+        async with asyncio.timeout_at(deadline):
+            return await step
+    except TimeoutError as exc:
+        raise ImportFailed(
+            "source_unreachable",
+            "The paper's source took too long to respond. Try again later, "
+            "or download the PDF and add it as a file.",
+            504,
+        ) from exc
 
 
 async def _download_arxiv(arxiv_id: str, doi: str | None) -> ImportedPaper:

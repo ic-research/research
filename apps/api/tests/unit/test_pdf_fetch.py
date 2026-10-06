@@ -3,6 +3,7 @@ PDF locations the app didn't choose (specs/009-arxiv-doi-import, T002/T003).
 No network: HTTP goes through httpx.MockTransport and DNS through a fake
 resolver, so each case pins down exactly which hosts would be contacted."""
 
+import asyncio
 from types import SimpleNamespace
 
 import httpx
@@ -280,3 +281,50 @@ async def test_the_default_client_ignores_proxy_and_netrc_settings(monkeypatch):
         == PDF
     )
     assert created["trust_env"] is False
+
+
+class Trickle(httpx.AsyncByteStream):
+    """A server sending a byte now and then: each read is quick, so httpx's
+    per-read timeout never fires. It ends after about 2s (a real one might
+    take hours), so without the time limit the download succeeds and the
+    test fails rather than hangs."""
+
+    async def __aiter__(self):
+        yield b"%PDF-1.7\n"
+        for _ in range(100):
+            await asyncio.sleep(0.02)
+            yield b"x"
+
+
+async def test_a_trickling_download_is_abandoned_after_its_time(monkeypatch):
+    monkeypatch.setattr(pdf_fetch, "DOWNLOAD_SECONDS", 0.2)
+    started = asyncio.get_running_loop().time()
+    with pytest.raises(PdfFetchError) as err:
+        await fetch(
+            "https://papers.example/a.pdf",
+            lambda r: httpx.Response(200, stream=Trickle()),
+        )
+    assert asyncio.get_running_loop().time() - started < 2
+    # Worth retrying later: the source didn't refuse, it was just slow.
+    assert err.value.kind == "unreachable"
+    assert not err.value.answered
+
+
+async def test_the_time_limit_covers_every_redirect_hop(monkeypatch):
+    monkeypatch.setattr(pdf_fetch, "DOWNLOAD_SECONDS", 0.2)
+
+    async def slow_resolve(host, port):
+        await asyncio.sleep(0.08)  # each hop's address check is slow
+        return [PUBLIC]
+
+    def handler(request):
+        if request.url.path == "/a.pdf":
+            return httpx.Response(302, headers={"location": "/b.pdf"})
+        if request.url.path == "/b.pdf":
+            return httpx.Response(302, headers={"location": "/c.pdf"})
+        return httpx.Response(200, content=PDF)
+
+    async with client_for(handler, []) as client:
+        with pytest.raises(PdfFetchError) as err:
+            await fetch_pdf("https://papers.example/a.pdf", client=client, resolve=slow_resolve)
+    assert err.value.kind == "unreachable"

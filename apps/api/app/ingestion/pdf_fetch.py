@@ -12,7 +12,10 @@ The URL is treated as untrusted input:
   environment (a proxy would make the address check meaningless, and
   .netrc holds credentials — FR-006);
 - the body is streamed with the document size cap, and must start with
-  the PDF signature — a login or cookie-wall page is never returned.
+  the PDF signature — a login or cookie-wall page is never returned;
+- the whole download, redirects included, gets DOWNLOAD_SECONDS: httpx's
+  own timeouts are per read, so a server trickling bytes would otherwise
+  hold an import open indefinitely.
 
 Every failure says whether the source *answered* (it's there, just not an
 open PDF) or not (network trouble worth retrying), which is what decides
@@ -37,6 +40,8 @@ logger = logging.getLogger("ic_research.pdf_fetch")
 
 USER_AGENT = "ICResearch/0.1 (local research desk)"
 MAX_REDIRECTS = 5
+# Long enough for a 20MB PDF on a slow connection (about 3 Mbit/s).
+DOWNLOAD_SECONDS = 60.0
 PDF_SIGNATURE = b"%PDF"
 _REDIRECT_STATUSES = {301, 302, 303, 307, 308}
 
@@ -108,8 +113,17 @@ async def fetch_pdf(
             headers={"User-Agent": USER_AGENT, "Accept": "application/pdf"},
             trust_env=False,
         ) as own_client:
-            return await _fetch(url, own_client, resolve)
-    return await _fetch(url, client, resolve)
+            return await _fetch_in_time(url, own_client, resolve)
+    return await _fetch_in_time(url, client, resolve)
+
+
+async def _fetch_in_time(url: str, client: httpx.AsyncClient, resolve: Resolver) -> bytes:
+    try:
+        async with asyncio.timeout(DOWNLOAD_SECONDS):
+            return await _fetch(url, client, resolve)
+    except TimeoutError as exc:
+        logger.warning("PDF fetch from %s took over %ss", url, DOWNLOAD_SECONDS)
+        raise PdfFetchError("unreachable", f"took over {DOWNLOAD_SECONDS:g}s") from exc
 
 
 async def _fetch(url: str, client: httpx.AsyncClient, resolve: Resolver) -> bytes:
