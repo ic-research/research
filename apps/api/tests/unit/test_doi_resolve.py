@@ -16,6 +16,7 @@ from app.ingestion.doi import (
     DoiLookupUnreachable,
     DoiNotFound,
     PdfCandidate,
+    lookup_crossref_details,
     resolve_doi,
 )
 
@@ -355,3 +356,28 @@ async def test_without_a_crossref_record_authors_are_unknown():
     services = Services(crossref=503, unpaywall=unpaywall_record(location(PMC_PDF)))
     result = await services.resolve(email="owner@lab.example")
     assert result.authors is None and result.year is None
+
+
+# lookup_crossref_details: CrossRef alone, for older imports (spec 011, T007).
+
+
+async def lookup_with(services, doi=DOI):
+    async with httpx.AsyncClient(transport=httpx.MockTransport(services.handler)) as client:
+        return await lookup_crossref_details(doi, client=client)
+
+
+async def test_the_details_lookup_asks_only_crossref():
+    services = Services(crossref=recorded("alphafold.json"))
+    authors, year = await lookup_with(services)
+    assert services.contacted() == ["crossref"]
+    assert (len(authors), authors[0], year) == (34, {"family": "Jumper", "given": "John"}, 2021)
+
+
+async def test_no_crossref_record_is_answered_with_no_details():
+    # A DataCite DOI (Zenodo, datasets): looked up, none listed.
+    assert await lookup_with(Services(crossref=404)) == ([], None)
+
+
+@pytest.mark.parametrize("answer", [503, "network", b"<html>not json"])
+async def test_an_unreachable_crossref_is_no_answer(answer):
+    assert await lookup_with(Services(crossref=answer)) is None

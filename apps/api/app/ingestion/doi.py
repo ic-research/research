@@ -267,6 +267,29 @@ def _unpaywall_locations(record: dict) -> list[tuple[str, bool]]:
     return locations
 
 
+async def lookup_crossref_details(
+    doi: str, *, client: httpx.AsyncClient | None = None
+) -> tuple[list[dict[str, str]], int | None] | None:
+    """(authors, year) from CrossRef alone, for papers imported before
+    their authors were stored (specs/011-author-year-citations, FR-007).
+    ([], None) when CrossRef has no record of the DOI (it answered); None
+    when it couldn't be reached, which is worth retrying later."""
+    if client is None:
+        async with httpx.AsyncClient(
+            timeout=httpx.Timeout(20.0, connect=10.0),
+            headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+            trust_env=False,
+        ) as own_client:
+            return await lookup_crossref_details(doi, client=own_client)
+    crossref = await _get_json(client, CROSSREF_URL.format(doi=_path(doi)))
+    if crossref is _UNAVAILABLE:
+        return None
+    message = crossref.get("message") if isinstance(crossref, dict) else None
+    if not isinstance(message, dict):
+        return [], None
+    return _crossref_authors(message), _crossref_year(message)
+
+
 async def resolve_doi(
     doi: str,
     *,

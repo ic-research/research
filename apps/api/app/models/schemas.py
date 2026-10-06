@@ -215,10 +215,12 @@ class ExtendFailedError(BaseModel):
 
 
 class ArticlePatch(BaseModel):
-    """PATCH /api/articles/{id} — freeform editor autosave."""
+    """PATCH /api/articles/{id} — freeform editor autosave, and the citation
+    style switch (specs/011-author-year-citations)."""
 
     title: str | None = None
     content: str | None = None
+    citation_style: CitationStyle | None = None
 
 
 class EvaluationRead(BaseModel):
@@ -244,6 +246,34 @@ class CitationReference(BaseModel):
     source_excerpt_id: uuid.UUID | None = None
 
 
+class ReferenceLinkRead(BaseModel):
+    label: str
+    url: str
+
+
+class ReferenceEntryRead(BaseModel):
+    """One line of the References list, already formatted for the article's
+    style by app.articles.citation_style (specs/011-author-year-citations)."""
+
+    key: str
+    label: str | None = None
+    text: str
+    link: ReferenceLinkRead | None = None
+    page: int | None = None
+    document_id: str
+    missing_details: bool = False
+    removed: bool = False
+
+
+class CitationDisplayRead(BaseModel):
+    """`names`: each project paper's in-text name ("Vaswani et al., 2017"),
+    which the editor turns into "(name, p. N)". `entries`: the References
+    list. A cited paper missing from `names` has been removed."""
+
+    names: dict[str, str] = {}
+    entries: list[ReferenceEntryRead] = []
+
+
 class ArticleRead(BaseModel):
     """Response body for generate/get/patch/extend article endpoints."""
 
@@ -253,6 +283,7 @@ class ArticleRead(BaseModel):
     updated_at: datetime
     references: list[CitationReference] = []
     citation_style: CitationStyle = "numbered"
+    citation_display: CitationDisplayRead = CitationDisplayRead()
     evaluation: EvaluationRead | None = None
     pending_proposal: NoteProposalRead | None = None
 

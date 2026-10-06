@@ -3,14 +3,23 @@ from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.agents.article_evaluator.graph import run_article_evaluator
 from app.agents.article_writer.graph import run_article_writer
 from app.agents.note_extender.graph import run_note_extender
-from app.api.lookups import excerpts_for_project, first_for, get_project_or_404
+from app.api.lookups import (
+    documents_for_project,
+    excerpts_for_project,
+    first_for,
+    get_project_or_404,
+)
 from app.api.notes import get_or_create_note
+from app.articles.citation_style import Paper, citation_display
 from app.articles.citations import attach_citations, sync_references, uncited_claims
+from app.articles.details_lookup import fill_missing_details
 from app.articles.markdown import (
     content_to_sections,
     html_to_plain_text,
@@ -74,6 +83,18 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
             stale=report.evaluated_article_version != article.updated_at,
         )
     proposal = await session.get(ArticleProposal, article.id)
+    style = article.citation_style or "numbered"
+    papers = [
+        Paper(
+            id=str(document.id),
+            title=document.title,
+            authors=document.authors,
+            year=document.year,
+            arxiv_id=document.arxiv_id,
+            doi=document.doi,
+        )
+        for document in await documents_for_project(session, article.project_id)
+    ]
     return ArticleRead(
         id=article.id,
         title=article.title,
@@ -82,7 +103,8 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
         # A freshly constructed (not-yet-flushed) Article has no value here
         # yet — the column default only applies at INSERT — so coalesce.
         references=article.references or [],
-        citation_style=article.citation_style or "numbered",
+        citation_style=style,
+        citation_display=citation_display(style, article.references or [], papers),
         evaluation=evaluation,
         pending_proposal=(
             NoteProposalRead(selected_passage=proposal.selected_passage, suggestion=proposal.suggestion)
@@ -116,6 +138,17 @@ async def patch_article(
         # one, deleting a marker removes it (FR-009).
         article.references = sync_references(body.content, article.references or [])
         changed = True
+    if body.citation_style is not None and body.citation_style != article.citation_style:
+        article.citation_style = body.citation_style
+        if not changed and "updated_at" in sa_inspect(article).dict:
+            # The style is presentation, not an edit: keep updated_at (which
+            # the evaluation's staleness is measured against) instead of
+            # letting the column's onupdate bump it. Before any query, which
+            # would autoflush the change with updated_at=now() first.
+            flag_modified(article, "updated_at")
+        if body.citation_style == "author_year":
+            # Older imports get their authors and year once (spec 011, FR-007).
+            await fill_missing_details(await documents_for_project(session, article.project_id))
     # An autosave that changes nothing must not mark the evaluation stale.
     if changed:
         article.updated_at = datetime.now(timezone.utc)
