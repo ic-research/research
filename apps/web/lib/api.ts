@@ -2,12 +2,23 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://loca
 
 export type IngestionStatus = "processing" | "ready" | "failed";
 
+/** A paper's author (specs/011-author-year-citations): a person by family
+ * and given names, or an organization by `name`. */
+export interface Author {
+  family?: string | null;
+  given?: string | null;
+  name?: string | null;
+}
+
 export interface DocumentSummary {
   id: string;
   project_id: string;
   title: string;
   ingestion_status: IngestionStatus;
   last_opened_at: string | null;
+  /** null until known (never looked up or entered); [] when none are listed. */
+  authors?: Author[] | null;
+  year?: number | null;
   /** Only on an arXiv/DOI import's response, e.g. that a preprint was added
    * instead of the published version (specs/009-arxiv-doi-import). */
   import_note?: string | null;
@@ -182,6 +193,36 @@ export async function listDocuments(): Promise<DocumentSummary[]> {
     }),
   );
   return nested.flat();
+}
+
+export class DocumentDetailsError extends Error {
+  constructor(
+    message: string,
+    readonly error: string | null,
+  ) {
+    super(message);
+  }
+}
+
+/** Edit a paper's title, authors and/or year; only the fields given change
+ * (specs/011-author-year-citations, FR-008). */
+export async function updateDocumentDetails(
+  id: string,
+  details: { title?: string; authors?: Author[]; year?: number | null },
+): Promise<DocumentSummary> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(details),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new DocumentDetailsError(
+      body?.message ?? "Could not save this paper's details.",
+      body?.error ?? null,
+    );
+  }
+  return response.json();
 }
 
 export async function renameDocument(id: string, title: string): Promise<DocumentSummary> {
@@ -504,12 +545,38 @@ export interface CitationReference {
   source_excerpt_id: string | null;
 }
 
+export type CitationStyle = "numbered" | "author_year";
+
+/** One line of the References list, formatted by the API for the article's
+ * style (specs/011-author-year-citations). */
+export interface ReferenceEntry {
+  key: string;
+  /** "[1]" in numbered style. */
+  label: string | null;
+  text: string;
+  link: { label: string; url: string } | null;
+  /** The cited page, in numbered style. */
+  page: number | null;
+  document_id: string;
+  missing_details: boolean;
+  removed: boolean;
+}
+
+export interface CitationDisplay {
+  /** Each project paper's in-text name, "Vaswani et al., 2017"; a cited
+   * paper missing from here has been removed from the project. */
+  names: Record<string, string>;
+  entries: ReferenceEntry[];
+}
+
 export interface ArticleRead {
   id: string;
   title: string;
   content: string;
   updated_at: string;
   references: CitationReference[];
+  citation_style: CitationStyle;
+  citation_display: CitationDisplay;
   evaluation: EvaluationRead | null;
   pending_proposal: NoteProposalRead | null;
 }
@@ -529,7 +596,7 @@ export async function getArticle(projectId: string): Promise<ArticleRead> {
 
 export async function patchArticle(
   articleId: string,
-  body: { title?: string; content?: string },
+  body: { title?: string; content?: string; citation_style?: CitationStyle },
 ): Promise<ArticleRead> {
   const response = await fetch(`${API_BASE_URL}/api/articles/${articleId}`, {
     method: "PATCH",

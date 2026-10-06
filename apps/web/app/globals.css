@@ -463,6 +463,17 @@ body {
   text-decoration: underline;
 }
 
+/* Author-year citations (specs/011-author-year-citations) read as words in
+   the sentence, "…suffices (Vaswani et al., 2017, p. 3)": on the baseline
+   at full size, with a space's worth of room from the word before (the
+   marker sits right after it, as no space is saved). */
+.article-prose span.citation.citation-author-year {
+  vertical-align: baseline;
+  font-size: inherit;
+  font-weight: 500;
+  margin-left: 0.25em;
+}
+
 .article-prose ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.15rem;

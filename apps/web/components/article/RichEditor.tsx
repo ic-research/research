@@ -23,6 +23,8 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 
 import { ArticleToolbar, type CitableDocument } from "@/components/article/ArticleToolbar";
 import { Citation } from "@/components/article/citationNode";
+import type { CitationStyle } from "@/lib/api";
+import { citationLabel } from "@/lib/citations";
 import { FontSize } from "@/components/article/fontSize";
 import { looksLikeHtml, normalizeEditorHtml, toEditorHtml } from "@/lib/articleHtml";
 
@@ -57,6 +59,8 @@ export function RichEditor({
   onReady,
   onCitationClick,
   citableDocuments,
+  citationStyle = "numbered",
+  citationNames,
 }: {
   content: string;
   editable: boolean;
@@ -64,6 +68,10 @@ export function RichEditor({
   onReady?: (editor: Editor | null) => void;
   onCitationClick?: (payload: CitationClickPayload) => void;
   citableDocuments?: CitableDocument[];
+  /** How citations read (specs/011-author-year-citations); the saved HTML
+   * is the same either way. */
+  citationStyle?: CitationStyle;
+  citationNames?: Record<string, string>;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -166,6 +174,12 @@ export function RichEditor({
     onReadyRef.current?.(editor ?? null);
     return () => onReadyRef.current?.(null);
   }, [editor]);
+
+  useEffect(() => {
+    if (!editor) return;
+    const names = citationNames ?? {};
+    editor.commands.setCitationLabels(citationStyle, (attrs) => citationLabel(citationStyle, names, attrs));
+  }, [editor, citationStyle, citationNames]);
 
   useEffect(() => {
     // No update event: toggling editability changes no content, and TipTap's

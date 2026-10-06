@@ -166,6 +166,8 @@ export function ArticleCanvas({
         }}
         onCitationClick={handleCitationClick}
         citableDocuments={documents}
+        citationStyle={article.citation_style}
+        citationNames={article.citation_display?.names}
       />
 
       {(article.references ?? []).length > 0 && (
