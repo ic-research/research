@@ -95,10 +95,9 @@ export function DocumentList({ refreshKey }: { refreshKey?: number }) {
               <StatusDot status={doc.ingestion_status} />
             </Link>
             <DocumentMenu
-              documentId={doc.id}
-              title={doc.title}
-              onRenamed={(title) =>
-                setDocuments((prev) => prev.map((item) => (item.id === doc.id ? { ...item, title } : item)))
+              paper={doc}
+              onUpdated={(updated) =>
+                setDocuments((prev) => prev.map((item) => (item.id === doc.id ? { ...item, ...updated } : item)))
               }
               onDeleted={() => {
                 setDocuments((prev) => prev.filter((item) => item.id !== doc.id));

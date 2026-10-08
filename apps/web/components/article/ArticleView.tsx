@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import { ArrowRightToLine, ClipboardCheck, RefreshCw, Wand2 } from "lucide-react";
 
@@ -10,6 +10,7 @@ import { CitationStyleSelect } from "@/components/article/CitationStyleSelect";
 import { ExportMenu } from "@/components/article/ExportMenu";
 import { ReferencesPanel } from "@/components/article/ReferencesPanel";
 import { useArticle } from "@/components/article/useArticle";
+import { DocumentDetailsDialog } from "@/components/library/DocumentDetailsDialog";
 import { ProposalModal } from "@/components/notes/ProposalModal";
 import { ActionButton } from "@/components/ui/ActionButton";
 import { BusyOverlay } from "@/components/ui/BusyOverlay";
@@ -34,9 +35,12 @@ export function ArticleCanvas({
   documents = [],
   showEvaluation = false,
   onCitationClick,
+  onDocumentUpdated,
 }: {
   session: ArticleSession;
   documents?: DocumentSummary[];
+  /** A paper's details were edited from the References panel. */
+  onDocumentUpdated?: (updated: DocumentSummary) => void;
   showEvaluation?: boolean;
   /** Navigate to a citation's source (T012) — only called for a document
    * still in the project; a citation pointing to one that's been removed
@@ -53,6 +57,7 @@ export function ArticleCanvas({
     proposal,
     stylePending,
     changeCitationStyle,
+    refresh,
     updateTitle,
     updateContent,
     generate,
@@ -63,6 +68,8 @@ export function ArticleCanvas({
   } = session;
   const editorRef = useRef<Editor | null>(null);
   const { showToast } = useToast();
+  // The paper whose details are being edited from the References panel.
+  const [detailsFor, setDetailsFor] = useState<string | null>(null);
 
   if (!loaded || !article) {
     return <p className="text-sm text-muted-foreground">Loading article...</p>;
@@ -70,10 +77,6 @@ export function ArticleCanvas({
 
   const locked = busy !== null;
   const hasDraft = Boolean(title.trim() || !isBlankEditorContent(content));
-
-  function documentTitle(documentId: string): string {
-    return documents.find((doc) => doc.id === documentId)?.title ?? "Unknown source";
-  }
 
   function handleCitationClick(payload: { documentId: string; page: number }) {
     if (!documents.some((doc) => doc.id === payload.documentId)) {
@@ -179,10 +182,27 @@ export function ArticleCanvas({
         citationNames={article.citation_display?.names}
       />
 
-      {(article.references ?? []).length > 0 && (
+      {(article.citation_display?.entries ?? []).length > 0 && (
         <div className="mt-3">
-          <ReferencesPanel references={article.references} documentTitle={documentTitle} />
+          <ReferencesPanel
+            entries={article.citation_display.entries}
+            style={article.citation_style}
+            onEditDetails={(documentId) => setDetailsFor(documentId)}
+          />
         </div>
+      )}
+
+      {detailsFor && documents.some((doc) => doc.id === detailsFor) && (
+        <DocumentDetailsDialog
+          paper={documents.find((doc) => doc.id === detailsFor)!}
+          onClose={() => setDetailsFor(null)}
+          onSaved={(updated) => {
+            setDetailsFor(null);
+            onDocumentUpdated?.(updated);
+            // Names and entries are formatted by the API: fetch them again.
+            void refresh();
+          }}
+        />
       )}
 
       {proposal && busy !== "extend" && (

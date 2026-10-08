@@ -74,6 +74,22 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
     }, AUTOSAVE_DEBOUNCE_MS);
   }
 
+  /** Reload the article's citation data after a paper's details changed
+   * (specs/011, T012). Only `article` is replaced, never the text being
+   * edited, and an older answer never lands over a newer one. */
+  async function refresh() {
+    const sequence = ++sentRef.current;
+    try {
+      const next = await getArticle(projectId);
+      if (sequence > appliedRef.current) {
+        appliedRef.current = sequence;
+        setArticle(next);
+      }
+    } catch {
+      showToast("Couldn't update the references. Reload to see the change.", "error");
+    }
+  }
+
   /** Switch how citations read (specs/011-author-year-citations). Only the
    * article's style and display data change; the text being edited is the
    * editor's own. Switching to author-year may look up older imports'
@@ -185,6 +201,7 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
     proposal,
     stylePending,
     changeCitationStyle,
+    refresh,
     updateTitle,
     updateContent,
     generate,

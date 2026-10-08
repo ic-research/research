@@ -27,6 +27,8 @@ async function mockArticleCitingPage(page: Page, documentId: string, citedPage: 
         references: [
           { number: 1, document_id: documentId, page: citedPage, snippet: "Ternary…", source_excerpt_id: null },
         ],
+        citation_style: "numbered",
+        citation_display: numberedDisplay([{ number: 1, document_id: documentId, page: citedPage }]),
         evaluation: null,
         pending_proposal: null,
       }),
@@ -113,6 +115,31 @@ function referencesIn(content: string) {
   return references.filter((ref, i) => references.findIndex((r) => r.number === ref.number) === i);
 }
 
+const TITLES: Record<string, string> = { [DOCUMENT_ID]: "Sample Paper", "33333333-3333-3333-3333-333333333333": "Second Paper" };
+
+/** What the API sends for displaying these references in numbered style
+ * (specs/011-author-year-citations): the papers have no authors or year, so
+ * entries read "Title. (n.d.)." and are flagged as missing details. */
+function numberedDisplay(references: { number: number; document_id: string; page: number }[]) {
+  return {
+    names: Object.fromEntries(Object.entries(TITLES).map(([id, title]) => [id, `"${title}," n.d.`])),
+    entries: references.map((ref) => ({
+      key: String(ref.number),
+      label: `[${ref.number}]`,
+      text: TITLES[ref.document_id] ? `${TITLES[ref.document_id]}. (n.d.).` : "Source removed from this project.",
+      link: null,
+      page: ref.page,
+      document_id: ref.document_id,
+      missing_details: Boolean(TITLES[ref.document_id]),
+      removed: !TITLES[ref.document_id],
+    })),
+  };
+}
+
+function references(page: Page) {
+  return page.getByRole("region", { name: "References" });
+}
+
 /** The multi-page paper, with a detail response that reports its real page
  * count (the shared mock says 1), plus an article whose saves are echoed
  * back with references read off the saved markers — the server's own
@@ -144,6 +171,8 @@ async function mockManualCitationArticle(page: Page, initialContent: string) {
       content: saved.content,
       updated_at: new Date().toISOString(),
       references: referencesIn(saved.content),
+      citation_style: "numbered",
+      citation_display: numberedDisplay(referencesIn(saved.content)),
       evaluation: null,
       pending_proposal: null,
     });
@@ -181,7 +210,7 @@ test("a citation inserted by hand renders, is listed and opens its page like a g
   await expect(citation).toHaveAttribute("data-doc", DOCUMENT_ID);
   await expect(citation).toHaveAttribute("data-page", "4");
   await expect.poll(() => saved.content).toContain(`data-doc="${DOCUMENT_ID}" data-page="4"`);
-  await expect(page.getByText("Sample Paper — p. 4")).toBeVisible();
+  await expect(references(page)).toContainText("[1]Sample Paper. (n.d.). (p. 4)");
 
   const peek = page.getByRole("button", { name: "Paper peek" });
   await citation.click();
@@ -209,7 +238,7 @@ test("a manual citation reuses the number of the same source and takes the next 
 
   await insertCitationAtEnd(page, 2);
   await expect(citations).toHaveText(["[1]", "[1]", "[2]"]);
-  await expect(page.getByText("Sample Paper — p. 2")).toBeVisible();
+  await expect(references(page)).toContainText("Sample Paper. (n.d.). (p. 2)");
 });
 
 test("the page field rejects a page past the end of the paper", async ({ page }) => {
@@ -304,6 +333,7 @@ test("a passage quoted from page 3 becomes a citation that opens page 3", async 
         references: [
           { number: 1, document_id, page: citedPage, snippet: quoted_text, source_excerpt_id: "e1" },
         ],
+        citation_display: numberedDisplay([{ number: 1, document_id, page: citedPage }]),
       }),
     });
   });
@@ -313,7 +343,13 @@ test("a passage quoted from page 3 becomes a citation that opens page 3", async 
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify({ ...emptyArticle, title, content, references: referencesIn(content ?? "") }),
+      body: JSON.stringify({
+        ...emptyArticle,
+        title,
+        content,
+        references: referencesIn(content ?? ""),
+        citation_display: numberedDisplay(referencesIn(content ?? "")),
+      }),
     });
   });
 
@@ -327,7 +363,7 @@ test("a passage quoted from page 3 becomes a citation that opens page 3", async 
 
   const citation = page.getByLabel("article-editor").locator("span.citation");
   await expect(citation).toHaveText("[1]");
-  await expect(page.getByText("Sample Paper — p. 3")).toBeVisible();
+  await expect(references(page)).toContainText("[1]Sample Paper. (n.d.). (p. 3)");
 
   await citation.click();
   await expect(page.getByRole("button", { name: "Paper peek" })).toHaveAttribute("aria-pressed", "true");
@@ -393,6 +429,11 @@ test("citations to two papers get distinct numbers and each opens its own paper"
           { number: 1, document_id: DOCUMENT_ID, page: 4, snippet: "Routing…", source_excerpt_id: "e1" },
           { number: 2, document_id: secondPaperId, page: 1, snippet: "Weights…", source_excerpt_id: "e2" },
         ],
+        citation_style: "numbered",
+        citation_display: numberedDisplay([
+          { number: 1, document_id: DOCUMENT_ID, page: 4 },
+          { number: 2, document_id: secondPaperId, page: 1 },
+        ]),
         evaluation: null,
         pending_proposal: null,
       }),
@@ -402,8 +443,8 @@ test("citations to two papers get distinct numbers and each opens its own paper"
   await page.goto(`/projects/${PROJECT_ID}/write`);
   const citations = page.getByLabel("article-editor").locator("span.citation");
   await expect(citations).toHaveText(["[1]", "[2]"]);
-  await expect(page.getByText("Sample Paper — p. 4")).toBeVisible();
-  await expect(page.getByText("Second Paper — p. 1")).toBeVisible();
+  await expect(references(page)).toContainText("[1]Sample Paper. (n.d.). (p. 4)");
+  await expect(references(page)).toContainText("[2]Second Paper. (n.d.). (p. 1)");
 
   await citations.nth(0).click();
   await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });

@@ -225,19 +225,6 @@ export async function updateDocumentDetails(
   return response.json();
 }
 
-export async function renameDocument(id: string, title: string): Promise<DocumentSummary> {
-  const response = await fetch(`${API_BASE_URL}/api/documents/${id}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title }),
-  });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.message ?? "Could not rename this paper.");
-  }
-  return response.json();
-}
-
 export async function deleteDocument(id: string): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}`, { method: "DELETE" });
   if (!response.ok && response.status !== 204) {

@@ -31,7 +31,10 @@ function referencesIn(content: string) {
 interface ArticleState {
   style: "numbered" | "author_year";
   names: Record<string, string>;
+  entries: Record<string, unknown>[];
   content: string;
+  /** How many times the article was fetched. */
+  fetches: number;
   /** Every PATCH body the page sent. */
   saves: Record<string, unknown>[];
   /** Style changes answer with this status (200 by default). */
@@ -47,7 +50,9 @@ async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
   const state: ArticleState = {
     style: "author_year",
     names: { [DOCUMENT_ID]: "Vaswani & Shazeer, 2017" },
+    entries: [],
     content: CONTENT,
+    fetches: 0,
     saves: [],
     ...initial,
   };
@@ -59,11 +64,12 @@ async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
       updated_at: new Date().toISOString(),
       references: referencesIn(state.content),
       citation_style: state.style,
-      citation_display: { names: state.names, entries: [] },
+      citation_display: { names: state.names, entries: state.entries },
       evaluation: null,
       pending_proposal: null,
     });
   await page.route(`**/api/projects/${PROJECT_ID}/article`, async (route) => {
+    state.fetches += 1;
     await route.fulfill({ status: 200, contentType: "application/json", body: body() });
   });
   await page.route(`**/api/articles/${ARTICLE_ID}`, async (route) => {
@@ -325,4 +331,225 @@ test("an autosave answered after a style change doesn't bring the old style back
   await page.waitForTimeout(500);
   await expect(styleSelect(page)).toHaveValue("author_year");
   await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)");
+});
+
+
+// T012: the References panel and Edit details.
+
+function entry(fields: Partial<Record<string, unknown>> & { key: string; text: string; document_id: string }) {
+  return { label: null, link: null, page: null, missing_details: false, removed: false, ...fields };
+}
+
+const AUTHOR_YEAR_ENTRIES = [
+  entry({
+    key: "other",
+    text: "Ng, A. (2019). Other results.",
+    document_id: "44444444-4444-4444-4444-444444444444",
+    link: { label: "https://doi.org/10.1/x", url: "https://doi.org/10.1/x" },
+  }),
+  entry({ key: DOCUMENT_ID, text: "Sample Paper. (n.d.).", document_id: DOCUMENT_ID, missing_details: true }),
+  entry({ key: REMOVED_ID, text: "Source removed from this project.", document_id: REMOVED_ID, removed: true }),
+];
+
+const referencesPanel = (page: Page) => page.getByRole("region", { name: "References" });
+
+/** PATCH /api/documents/{id}: records what was sent and answers like the
+ * API, or with `failWith`. */
+async function mockDetailsSave(page: Page, onSave?: (sent: Record<string, unknown>) => void, failWith?: object) {
+  const sent: Record<string, unknown>[] = [];
+  await page.route(`**/api/documents/${DOCUMENT_ID}`, async (route) => {
+    if (route.request().method() !== "PATCH") {
+      await route.fallback();
+      return;
+    }
+    const body = route.request().postDataJSON();
+    sent.push(body);
+    if (failWith) {
+      await route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify(failWith) });
+      return;
+    }
+    onSave?.(body);
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: DOCUMENT_ID,
+        project_id: PROJECT_ID,
+        title: body.title ?? "Sample Paper",
+        ingestion_status: "ready",
+        last_opened_at: null,
+        authors: body.authors ?? null,
+        year: body.year ?? null,
+      }),
+    });
+  });
+  return sent;
+}
+
+test("the References panel shows the API's entries in author-year order", async ({ page }) => {
+  await mockSampleDocument(page);
+  await mockArticle(page, { entries: AUTHOR_YEAR_ENTRIES });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  const items = referencesPanel(page).getByRole("listitem");
+
+  await expect(items).toHaveCount(3);
+  await expect(items.nth(0)).toContainText("Ng, A. (2019). Other results. https://doi.org/10.1/x");
+  await expect(items.nth(0).getByRole("link", { name: "https://doi.org/10.1/x" })).toHaveAttribute(
+    "href",
+    "https://doi.org/10.1/x",
+  );
+  // Only the entry missing details says so and offers the fix.
+  await expect(items.nth(1)).toContainText("Missing author or year");
+  await expect(referencesPanel(page).getByRole("button", { name: "Add details" })).toHaveCount(1);
+  await expect(items.nth(0)).not.toContainText("Missing author or year");
+  // A removed source can't be fixed from here.
+  await expect(items.nth(2)).toHaveText("Source removed from this project.");
+});
+
+test("numbered entries carry their number and page", async ({ page }) => {
+  await mockSampleDocument(page);
+  await mockArticle(page, {
+    style: "numbered",
+    entries: [
+      entry({ key: "1", label: "[1]", text: "Ng, A. (2019). Other results.", document_id: "x", page: 3 }),
+      entry({ key: "2", label: "[2]", text: "Ng, A. (2019). Other results.", document_id: "x", page: 9 }),
+    ],
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+
+  await expect(referencesPanel(page).getByRole("listitem")).toHaveText([
+    "[1]Ng, A. (2019). Other results. (p. 3)",
+    "[2]Ng, A. (2019). Other results. (p. 9)",
+  ]);
+});
+
+test("Add details saves only what changed and the citations follow", async ({ page }) => {
+  await mockSampleDocument(page);
+  const state = await mockArticle(page, {
+    names: { [DOCUMENT_ID]: '"Sample Paper," n.d.' },
+    entries: AUTHOR_YEAR_ENTRIES,
+  });
+  const sent = await mockDetailsSave(page, () => {
+    state.names = { [DOCUMENT_ID]: "Vaswani & Shazeer, 2017" };
+    state.entries = [entry({ key: DOCUMENT_ID, text: "Vaswani, A., & Shazeer, N. (2017). Sample Paper.", document_id: DOCUMENT_ID })];
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await expect(citations(page).first()).toHaveText('("Sample Paper," n.d., p. 3)');
+  const fetchesBefore = state.fetches;
+
+  await referencesPanel(page).getByRole("button", { name: "Add details" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await expect(dialog.getByLabel("Name")).toHaveValue("Sample Paper");
+  await dialog.getByLabel("Authors").fill("Vaswani, Ashish\nShazeer, Noam");
+  await dialog.getByLabel("Year").fill("2017");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  // The title wasn't touched, so it isn't sent.
+  expect(sent).toEqual([
+    { authors: [{ family: "Vaswani", given: "Ashish" }, { family: "Shazeer", given: "Noam" }], year: 2017 },
+  ]);
+  // The API formats names and entries, so the article is fetched again.
+  await expect.poll(() => state.fetches).toBe(fetchesBefore + 1);
+  await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)");
+  await expect(referencesPanel(page)).toContainText("Vaswani, A., & Shazeer, N. (2017). Sample Paper.");
+  await expect(referencesPanel(page)).not.toContainText("Missing author or year");
+  // No article text was saved along the way.
+  expect(state.saves).toEqual([]);
+});
+
+test("Edit details in the paper menu shows the paper's details and checks them", async ({ page }) => {
+  await mockSampleDocument(page);
+  await page.route(`**/api/projects/${PROJECT_ID}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: PROJECT_ID,
+        title: "Sample project",
+        created_at: new Date().toISOString(),
+        last_opened_at: null,
+        documents: [
+          {
+            id: DOCUMENT_ID,
+            project_id: PROJECT_ID,
+            title: "Sample Paper",
+            ingestion_status: "ready",
+            last_opened_at: null,
+            authors: [{ family: "Vaswani", given: "Ashish" }, { family: "Plato" }, { name: "World Health Organization" }],
+            year: 2017,
+          },
+        ],
+      }),
+    });
+  });
+  const sent = await mockDetailsSave(page);
+
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
+  await page.getByRole("button", { name: "Paper actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+
+  // One per line; a one-name person keeps a comma so it isn't read as an organization.
+  await expect(dialog.getByLabel("Authors")).toHaveValue("Vaswani, Ashish\nPlato,\nWorld Health Organization");
+  await expect(dialog.getByLabel("Year")).toHaveValue("2017");
+
+  // Saving nothing changed sends nothing.
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toEqual([]);
+
+  await page.getByRole("button", { name: "Paper actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
+  await dialog.getByLabel("Authors").fill(", Ashish");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Line 1 needs a family name before the comma.");
+  await dialog.getByLabel("Authors").fill("Vaswani, Ashish\nPlato,\nWorld Health Organization");
+  await dialog.getByLabel("Year").fill("twenty");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("Year must be a number, like 2017.");
+  expect(sent).toEqual([]);
+
+  // A rename sends only the title.
+  await dialog.getByLabel("Year").fill("2017");
+  await dialog.getByLabel("Name").fill("Attention Is All You Need");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toEqual([{ title: "Attention Is All You Need" }]);
+});
+
+test("the API's message is shown when it rejects the details", async ({ page }) => {
+  await mockSampleDocument(page);
+  await mockArticle(page, { entries: AUTHOR_YEAR_ENTRIES });
+  await mockDetailsSave(page, undefined, { error: "invalid_year", message: "Year must be between 1000 and 2027." });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await referencesPanel(page).getByRole("button", { name: "Add details" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await dialog.getByLabel("Year").fill("999");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(dialog.getByRole("alert")).toHaveText("Year must be between 1000 and 2027.");
+  await expect(dialog).toBeVisible();
+});
+
+test("the References panel prints after the article, without its buttons", async ({ page }) => {
+  await mockSampleDocument(page);
+  await mockArticle(page, { entries: AUTHOR_YEAR_ENTRIES });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await expect(referencesPanel(page)).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+
+  await expect(page.getByLabel("article-editor")).toBeVisible();
+  await expect(referencesPanel(page)).toBeVisible();
+  await expect(referencesPanel(page)).toContainText("Ng, A. (2019). Other results.");
+  await expect(referencesPanel(page).getByText("Missing author or year")).toBeHidden();
+  await expect(referencesPanel(page).getByRole("button", { name: "Add details" })).toBeHidden();
+  const editorBottom = (await page.getByLabel("article-editor").boundingBox())!.y;
+  const panelTop = (await referencesPanel(page).boundingBox())!.y;
+  expect(panelTop).toBeGreaterThan(editorBottom);
 });

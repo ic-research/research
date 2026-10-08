@@ -1,33 +1,33 @@
 "use client";
 
 import { MoreVertical, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import { DocumentDetailsDialog } from "@/components/library/DocumentDetailsDialog";
 import { Modal } from "@/components/ui/Modal";
-import { deleteDocument, renameDocument } from "@/lib/api";
+import { DocumentSummary, deleteDocument } from "@/lib/api";
 
 const MENU_WIDTH = 176;
 
 export function DocumentMenu({
-  documentId,
-  title,
-  onRenamed,
+  paper,
+  onUpdated,
   onDeleted,
 }: {
-  documentId: string;
-  title: string;
-  onRenamed: (title: string) => void;
+  paper: DocumentSummary;
+  /** After "Edit details" saves: the paper as the API now has it. */
+  onUpdated: (updated: DocumentSummary) => void;
   onDeleted: () => void;
 }) {
+  const documentId = paper.id;
+  const title = paper.title;
   const [open, setOpen] = useState(false);
-  const [dialog, setDialog] = useState<"rename" | "delete" | null>(null);
-  const [draft, setDraft] = useState(title);
+  const [dialog, setDialog] = useState<"details" | "delete" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
   const [menuPos, setMenuPos] = useState<{ top: number; left: number } | null>(null);
   const menuId = useId();
 
@@ -62,37 +62,6 @@ export function DocumentMenu({
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
-
-  useEffect(() => {
-    if (dialog !== "rename") return;
-    setDraft(title);
-    setError(null);
-    const frame = requestAnimationFrame(() => {
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [dialog, title]);
-
-  async function saveRename(event: FormEvent) {
-    event.preventDefault();
-    const next = draft.trim();
-    if (!next) {
-      setError("Name cannot be empty.");
-      return;
-    }
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await renameDocument(documentId, next);
-      onRenamed(updated.title);
-      setDialog(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not rename this paper.");
-    } finally {
-      setBusy(false);
-    }
-  }
 
   async function confirmDelete() {
     setBusy(true);
@@ -143,11 +112,11 @@ export function DocumentMenu({
             className="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-sm text-foreground hover:bg-accent"
             onClick={() => {
               setOpen(false);
-              setDialog("rename");
+              setDialog("details");
             }}
           >
             <Pencil className="h-3.5 w-3.5 text-muted-foreground" />
-            Rename
+            Edit details
           </button>
           <button
             type="button"
@@ -165,40 +134,15 @@ export function DocumentMenu({
         document.body,
       )}
 
-      {dialog === "rename" && (
-        <Modal kicker="Project" title="Rename" onClose={() => !busy && setDialog(null)} size="lg">
-          <form onSubmit={saveRename}>
-            <label className="block">
-              <span className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Name
-              </span>
-              <input
-                ref={inputRef}
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                className="w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm leading-relaxed text-foreground focus:border-ring focus:outline-none"
-              />
-            </label>
-            {error && <p className="mt-3 text-sm text-destructive">{error}</p>}
-            <div className="mt-8 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setDialog(null)}
-                disabled={busy}
-                className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-md bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
-              >
-                {busy ? "Saving…" : "Save"}
-              </button>
-            </div>
-          </form>
-        </Modal>
+      {dialog === "details" && (
+        <DocumentDetailsDialog
+          paper={paper}
+          onClose={() => setDialog(null)}
+          onSaved={(updated) => {
+            onUpdated(updated);
+            setDialog(null);
+          }}
+        />
       )}
 
       {dialog === "delete" && (

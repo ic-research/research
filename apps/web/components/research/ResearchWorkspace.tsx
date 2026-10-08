@@ -407,7 +407,7 @@ function PaperPill({
       >
         {paper.title}
       </button>
-      <DocumentMenu documentId={paper.id} title={paper.title} onRenamed={onChanged} onDeleted={onChanged} />
+      <DocumentMenu paper={paper} onUpdated={onChanged} onDeleted={onChanged} />
     </li>
   );
 }

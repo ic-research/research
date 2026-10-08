@@ -149,7 +149,19 @@ export function WriteStudio({ projectId }: { projectId: string }) {
         )}
 
         <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-4">
-          <ArticleCanvas session={session} documents={project.documents} onCitationClick={handleCitationClick} />
+          <ArticleCanvas
+            session={session}
+            documents={project.documents}
+            onCitationClick={handleCitationClick}
+            onDocumentUpdated={(updated) =>
+              setProject((current) =>
+                current && {
+                  ...current,
+                  documents: current.documents.map((doc) => (doc.id === updated.id ? { ...doc, ...updated } : doc)),
+                },
+              )
+            }
+          />
         </section>
 
         <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
