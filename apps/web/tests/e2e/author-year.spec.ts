@@ -35,6 +35,8 @@ interface ArticleState {
   content: string;
   /** How many times the article was fetched. */
   fetches: number;
+  /** A suggestion waiting for review, shown when the article loads. */
+  proposal: { selected_passage: string; suggestion: string } | null;
   /** Every PATCH body the page sent. */
   saves: Record<string, unknown>[];
   /** Style changes answer with this status (200 by default). */
@@ -53,6 +55,7 @@ async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
     entries: [],
     content: CONTENT,
     fetches: 0,
+    proposal: null,
     saves: [],
     ...initial,
   };
@@ -66,7 +69,7 @@ async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
       citation_style: state.style,
       citation_display: { names: state.names, entries: state.entries },
       evaluation: null,
-      pending_proposal: null,
+      pending_proposal: state.proposal,
     });
   await page.route(`**/api/projects/${PROJECT_ID}/article`, async (route) => {
     state.fetches += 1;
@@ -552,4 +555,92 @@ test("the References panel prints after the article, without its buttons", async
   const editorBottom = (await page.getByLabel("article-editor").boundingBox())!.y;
   const panelTop = (await referencesPanel(page).boundingBox())!.y;
   expect(panelTop).toBeGreaterThan(editorBottom);
+});
+
+
+// T013: the rest of the spec's scenarios in the browser.
+
+test("an article generated in author-year style reads names at once", async ({ page }) => {
+  await mockSampleDocument(page);
+  const state = await mockArticle(page, { content: "", names: {} });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await expect(page.getByLabel("article-editor")).toBeVisible();
+  // What Generate answers with: the draft, its markers, and the display
+  // data for them, which the page didn't have before.
+  state.content = CONTENT;
+  state.names = { [DOCUMENT_ID]: "Vaswani & Shazeer, 2017" };
+  // The mock draft has a title, so the button reads Regenerate.
+  await page.getByRole("button", { name: "Regenerate" }).click();
+
+  await expect(citations(page)).toHaveText(["(Vaswani & Shazeer, 2017, p. 3)", "(source removed, p. 2)"]);
+});
+
+test("an accepted suggestion's citation reads in author-year style", async ({ page }) => {
+  await mockSampleDocument(page);
+  const state = await mockArticle(page, {
+    content: "<p>Attention suffices.</p>",
+    names: {},
+    proposal: { selected_passage: "Attention suffices.", suggestion: "It does, at scale." },
+  });
+  await page.route(`**/api/articles/${ARTICLE_ID}/proposal/accept`, async (route) => {
+    state.proposal = null;
+    state.content = `<p>Attention suffices. It does, at scale.${marker(1, DOCUMENT_ID, 4)}</p>`;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: ARTICLE_ID,
+        title: "Draft",
+        content: state.content,
+        updated_at: new Date().toISOString(),
+        references: referencesIn(state.content),
+        citation_style: "author_year",
+        // The accepted text cites a paper the page had no name for yet.
+        citation_display: { names: { [DOCUMENT_ID]: "Vaswani & Shazeer, 2017" }, entries: [] },
+        evaluation: null,
+        pending_proposal: null,
+      }),
+    });
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await page.getByRole("button", { name: "Accept" }).click();
+
+  await expect(citations(page)).toHaveText(["(Vaswani & Shazeer, 2017, p. 4)"]);
+});
+
+test("renaming a paper from its menu in the workspace renames its tab", async ({ page }) => {
+  await mockSampleDocument(page);
+  let title = "Sample Paper";
+  await page.route(`**/api/projects/${PROJECT_ID}`, async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        id: PROJECT_ID,
+        title: "Sample project",
+        created_at: new Date().toISOString(),
+        last_opened_at: null,
+        documents: [
+          { id: DOCUMENT_ID, project_id: PROJECT_ID, title, ingestion_status: "ready", last_opened_at: null, authors: null, year: null },
+        ],
+      }),
+    });
+  });
+  const sent = await mockDetailsSave(page, (body) => {
+    title = String(body.title);
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
+  await expect(page.getByRole("button", { name: "Sample Paper", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Paper actions" }).first().click();
+  await page.getByRole("menuitem", { name: "Edit details" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit details" });
+  await dialog.getByLabel("Name", { exact: true }).fill("Attention Is All You Need");
+  await dialog.getByRole("button", { name: "Save" }).click();
+
+  await expect(page.getByRole("button", { name: "Attention Is All You Need", exact: true })).toBeVisible();
+  // Unknown authors stay unknown: only the title was sent.
+  expect(sent).toEqual([{ title: "Attention Is All You Need" }]);
 });
