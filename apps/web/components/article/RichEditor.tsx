@@ -84,6 +84,17 @@ export function RichEditor({
   const onCitationClickRef = useRef(onCitationClick);
   onCitationClickRef.current = onCitationClick;
 
+  // A click on a citation marker opens its source at the cited page.
+  function openCitation(event: MouseEvent): boolean {
+    const citationEl = (event.target as HTMLElement | null)?.closest("span.citation");
+    if (!citationEl) return false;
+    const documentId = citationEl.getAttribute("data-doc");
+    const page = Number(citationEl.getAttribute("data-page"));
+    if (!documentId || !page) return false;
+    onCitationClickRef.current?.({ documentId, page });
+    return true;
+  }
+
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
@@ -141,15 +152,13 @@ export function RichEditor({
         void insertImageRef.current(file);
         return true;
       },
-      handleClick(_view, _pos, event) {
-        const citationEl = (event.target as HTMLElement | null)?.closest("span.citation");
-        if (!citationEl) return false;
-        const documentId = citationEl.getAttribute("data-doc");
-        const page = Number(citationEl.getAttribute("data-page"));
-        if (!documentId || !page) return false;
-        onCitationClickRef.current?.({ documentId, page });
-        return true;
-      },
+      // ProseMirror counts a second click on the same spot within half a
+      // second as a double-click (then triple), which never reaches
+      // handleClick, so clicking a citation again soon after (say, right
+      // after scrolling Paper peek away) did nothing. Every click opens it.
+      handleClick: (_view, _pos, event) => openCitation(event),
+      handleDoubleClick: (_view, _pos, event) => openCitation(event),
+      handleTripleClick: (_view, _pos, event) => openCitation(event),
     },
     onUpdate: ({ editor: next }) => {
       onChangeRef.current(next.getHTML());

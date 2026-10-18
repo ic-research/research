@@ -55,6 +55,37 @@ test("clicking a citation opens Paper peek at the cited page", async ({ page }) 
   await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
 });
 
+test("clicking the same citation again soon after still opens its page", async ({ page }) => {
+  // ProseMirror counts a repeat click on the same spot within half a second
+  // as a double-click, which never reached the citation handler: clicking a
+  // citation again right after scrolling Paper peek away did nothing. A
+  // frozen clock (timers still run) makes every repeat click count as one.
+  await page.clock.setFixedTime(new Date("2026-10-19T12:00:00Z"));
+  await mockSampleDocument(page);
+  await page.route(`**/api/documents/${DOCUMENT_ID}/file`, async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/pdf", path: MULTIPAGE_PDF });
+  });
+  await mockArticleCitingPage(page, DOCUMENT_ID, 4);
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  const citation = page.getByLabel("article-editor").locator("span.citation");
+  await citation.click();
+  await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
+
+  await page.getByLabel("Current page").fill("1");
+  await page.getByLabel("Current page").press("Enter");
+  await expect(page.getByLabel("Current page")).toHaveValue("1");
+  await citation.click();
+  await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
+
+  // And a real double-click opens it too.
+  await page.getByLabel("Current page").fill("2");
+  await page.getByLabel("Current page").press("Enter");
+  await expect(page.getByLabel("Current page")).toHaveValue("2");
+  await citation.dblclick();
+  await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
+});
+
 test("a citation whose paper was removed explains why instead of opening nothing", async ({ page }) => {
   await mockSampleDocument(page);
   await mockArticleCitingPage(page, REMOVED_DOCUMENT_ID, 2);
