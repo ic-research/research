@@ -205,7 +205,7 @@ export function ArticleToolbar({
   }
 
   return (
-    <div className="mb-2 shrink-0">
+    <div className="mb-2 shrink-0 print:hidden">
       <div className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-card px-1 py-1">
         <ToolbarIconButton
           label="Undo"

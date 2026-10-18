@@ -59,11 +59,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="bg-background font-sans text-foreground antialiased">
         <ThemeProvider>
           <ToastProvider>
-            <div className="flex h-screen flex-col">
+            <div className="print-flow flex h-screen flex-col">
               <Navbar />
-              <div className="flex flex-1 overflow-hidden">
+              <div className="print-flow flex flex-1 overflow-hidden">
                 <Sidebar />
-                <div className="flex-1 overflow-hidden">{children}</div>
+                <div className="print-flow flex-1 overflow-hidden">{children}</div>
               </div>
             </div>
           </ToastProvider>

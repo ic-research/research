@@ -88,7 +88,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
   const paperHref = `/projects/${projectId}`;
 
   return (
-    <main className="flex h-full min-h-0 flex-col gap-4 p-4">
+    <main className="print-flow flex h-full min-h-0 flex-col gap-4 p-4">
       <header className="flex shrink-0 items-center gap-3">
         <Link
           href={paperHref}
@@ -116,7 +116,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
       </header>
 
       <div
-        className={`grid min-h-0 flex-1 gap-4 overflow-x-auto ${
+        className={`print-flow grid min-h-0 flex-1 gap-4 overflow-x-auto ${
           paperPeek
             ? "grid-cols-[minmax(16rem,0.9fr)_minmax(22rem,1.4fr)_minmax(18rem,0.9fr)]"
             : "grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]"
@@ -125,7 +125,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
         {paperPeek && peekDocument?.normalized_content_url && (
           <section
             aria-label="Paper peek"
-            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-2"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-2 print:hidden"
           >
             {/* Which paper is open: citations can switch it, so it isn't always the first one. */}
             <header className="mb-1.5 flex min-w-0 shrink-0 items-center gap-1.5 px-1 pt-0.5">
@@ -148,7 +148,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
           </section>
         )}
 
-        <section className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-4">
+        <section className="print-flow flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-4">
           <ArticleCanvas
             session={session}
             documents={project.documents}

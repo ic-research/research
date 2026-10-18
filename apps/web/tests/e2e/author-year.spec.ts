@@ -29,6 +29,7 @@ function referencesIn(content: string) {
 }
 
 interface ArticleState {
+  title: string;
   style: "numbered" | "author_year";
   names: Record<string, string>;
   entries: Record<string, unknown>[];
@@ -50,6 +51,7 @@ interface ArticleState {
 
 async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
   const state: ArticleState = {
+    title: "Draft",
     style: "author_year",
     names: { [DOCUMENT_ID]: "Vaswani & Shazeer, 2017" },
     entries: [],
@@ -62,7 +64,7 @@ async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
   const body = () =>
     JSON.stringify({
       id: ARTICLE_ID,
-      title: "Draft",
+      title: state.title,
       content: state.content,
       updated_at: new Date().toISOString(),
       references: referencesIn(state.content),
@@ -643,4 +645,57 @@ test("renaming a paper from its menu in the workspace renames its tab", async ({
   await expect(page.getByRole("button", { name: "Attention Is All You Need", exact: true })).toBeVisible();
   // Unknown authors stay unknown: only the title was sent.
   expect(sent).toEqual([{ title: "Attention Is All You Need" }]);
+});
+
+// T014 (found in the live check): printing from Write printed only the first
+// screenful of the article, in the on-screen column, with editor controls.
+
+test("printing shows the whole article, its full title and no controls", async ({ page }) => {
+  await mockSampleDocument(page);
+  const paragraphs = Array.from({ length: 40 }, (_, i) => `<p>Paragraph ${i + 1} of a long draft about routing.</p>`).join("");
+  await mockArticle(page, {
+    title: "A very long article title that is much wider than the editor's title field on screen",
+    content: `<h2>Overview</h2>${paragraphs}<p>The very last sentence.${marker(1, DOCUMENT_ID, 3)}</p>`,
+    entries: AUTHOR_YEAR_ENTRIES,
+  });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await expect(citations(page).first()).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+
+  const last = page.getByLabel("article-editor").getByText("The very last sentence.");
+  // Nothing between the page and the last paragraph may clip it.
+  const clippedBy = await last.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    for (let node = element.parentElement; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (style.overflowX === "visible" && style.overflowY === "visible") continue;
+      const outer = node.getBoundingClientRect();
+      if (box.top < outer.top - 1 || box.bottom > outer.bottom + 1) {
+        return `${node.tagName.toLowerCase()}.${node.className}`;
+      }
+    }
+    return null;
+  });
+  expect(clippedBy).toBeNull();
+
+  // The title prints as text, so a long one wraps instead of being cut off.
+  await expect(page.getByRole("heading", { name: /A very long article title/ })).toBeVisible();
+  await expect(page.getByLabel("article-title")).toBeHidden();
+  // Controls don't print: no dropdown (the editor's Heading / font / size,
+  // the citation style), and not the action row's heading.
+  // (By element: hidden ones leave the accessibility tree, so roles can't find them.)
+  const dropdowns = page.locator("select");
+  expect(await dropdowns.count()).toBeGreaterThan(0);
+  for (const dropdown of await dropdowns.all()) await expect(dropdown).toBeHidden();
+  await expect(page.getByRole("heading", { name: "Article", exact: true })).toBeHidden();
+  // The article reads as a page, not inside the editor's box.
+  const box = await page.getByLabel("article-editor").evaluate((element) => {
+    // The bordered, scrolling box around the editor.
+    const editorBox = element.closest(".article-editor-shell")!.parentElement!;
+    const style = getComputedStyle(editorBox);
+    return { border: style.borderTopWidth, background: style.backgroundColor };
+  });
+  expect(box).toEqual({ border: "0px", background: "rgba(0, 0, 0, 0)" });
+  await expect(referencesPanel(page)).toContainText("Ng, A. (2019). Other results.");
 });

@@ -204,7 +204,7 @@ export function RichEditor({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="print-flow flex min-h-0 flex-1 flex-col">
       <ArticleToolbar
         editor={editor}
         onInsertImage={() => fileRef.current?.click()}
@@ -222,7 +222,7 @@ export function RichEditor({
         }}
       />
       {error && <p className="mb-2 shrink-0 text-xs text-destructive">{error}</p>}
-      <div className="min-h-0 flex-1 overflow-y-auto rounded-md border border-input bg-muted/40">
+      <div className="print-flow min-h-0 flex-1 overflow-y-auto rounded-md border border-input bg-muted/40">
         <EditorContent editor={editor} className="article-editor-shell h-full min-h-full" />
       </div>
     </div>

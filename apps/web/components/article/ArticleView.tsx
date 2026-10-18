@@ -99,8 +99,9 @@ export function ArticleCanvas({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2">
+    <div className="print-flow flex min-h-0 flex-1 flex-col">
+      {/* The action row (actions, Export, citation style) is not part of the article. */}
+      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 print:hidden">
         <h2 className="text-sm font-medium text-foreground">Article</h2>
         <div className="flex flex-wrap items-center gap-1.5">
           <ActionButton
@@ -167,8 +168,10 @@ export function ArticleCanvas({
         value={title}
         onChange={(event) => updateTitle(event.target.value)}
         placeholder="Title"
-        className="mb-3 w-full border-0 bg-transparent text-base font-semibold text-foreground outline-none placeholder:text-muted-foreground"
+        className="mb-3 w-full border-0 bg-transparent text-base font-semibold text-foreground outline-none placeholder:text-muted-foreground print:hidden"
       />
+      {/* An input can't wrap, so a long title printed cut off: print it as text. */}
+      {title.trim() && <h1 className="article-print-title hidden print:block">{title}</h1>}
       <RichEditor
         content={content}
         editable={!locked}
