@@ -4,7 +4,9 @@ were stored (specs/011-author-year-citations, FR-007; plan.md decision 3).
 It runs when an article switches to author-year, for the project's papers
 that have an arXiv id or DOI and no authors yet (`authors IS NULL`). An
 answered lookup always leaves a list, possibly empty, so it never repeats;
-an unreachable service leaves NULL, so the next switch tries again.
+an unreachable service leaves NULL, so it's tried again: on the next
+switch, or when an author-year article loads (`retry_in_background`, a
+spec 011 follow-up), at most once per RETRY_COOLDOWN_SECONDS per paper.
 Uploaded files have no id and are never looked up (FR-011).
 """
 
@@ -12,7 +14,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import uuid
+from collections.abc import Callable
+from contextlib import AbstractAsyncContextManager
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.lookups import documents_for_project
 from app.ingestion.arxiv import lookup_arxiv_details, unversioned
 from app.ingestion.doi import lookup_crossref_details
 from app.models.document import Document
@@ -24,10 +32,47 @@ logger = logging.getLogger("ic_research.details_lookup")
 LOOKUP_SECONDS = 15.0
 # CrossRef answers one DOI per request; a few at a time is polite.
 CROSSREF_AT_ONCE = 4
+# A paper whose lookup found the service unreachable (arXiv throttling,
+# say) is tried again on a later load, but not more often than this, so a
+# service that's down isn't asked on every load.
+RETRY_COOLDOWN_SECONDS = 60.0
+
+SessionFactory = Callable[[], AbstractAsyncContextManager[AsyncSession]]
+
+# When each paper was last looked up, and which projects have a background
+# lookup running: in-process, so a restart simply allows a fresh try.
+_last_tried: dict[str, float] = {}
+_running: set[str] = set()
 
 
 def needs_lookup(document: Document) -> bool:
     return document.authors is None and bool(document.arxiv_id or document.doi)
+
+
+def _now() -> float:
+    return asyncio.get_running_loop().time()
+
+
+def due_for_retry(documents: list[Document]) -> list[Document]:
+    """The papers an article load should look up: eligible, and not tried
+    within the cooldown."""
+    now = _now()
+    return [
+        d
+        for d in documents
+        if needs_lookup(d)
+        and now - _last_tried.get(str(d.id), -RETRY_COOLDOWN_SECONDS) >= RETRY_COOLDOWN_SECONDS
+    ]
+
+
+def lookup_running(project_id: uuid.UUID) -> bool:
+    return str(project_id) in _running
+
+
+def mark_tried(documents: list[Document]) -> None:
+    now = _now()
+    for document in documents:
+        _last_tried[str(document.id)] = now
 
 
 async def fill_missing_details(documents: list[Document]) -> None:
@@ -36,6 +81,7 @@ async def fill_missing_details(documents: list[Document]) -> None:
     eligible = [d for d in documents if needs_lookup(d)]
     if not eligible:
         return
+    mark_tried(eligible)
     try:
         async with asyncio.timeout(LOOKUP_SECONDS):
             await _fill(eligible)
@@ -77,3 +123,29 @@ async def _fill(eligible: list[Document]) -> None:
             _apply(document, *result)
 
     await asyncio.gather(*(one(d) for d in from_crossref))
+
+
+async def retry_in_background(
+    project_id: uuid.UUID, document_ids: list[str], session_factory: SessionFactory
+) -> None:
+    """Look up `document_ids` after the response that scheduled it has gone
+    out, in a session of its own, so loading the article never waits on
+    arXiv or CrossRef (FR-007). The page fetches the article again to show
+    the result (`lookup_pending`)."""
+    key = str(project_id)
+    _running.add(key)
+    try:
+        async with session_factory() as session:
+            documents = [
+                d
+                for d in await documents_for_project(session, project_id)
+                if str(d.id) in document_ids
+            ]
+            await fill_missing_details(documents)
+            await session.commit()
+    except Exception:
+        # A background task has no one to report to; the paper stays
+        # unknown and is tried again after the cooldown.
+        logger.exception("Background details lookup failed for project %s", project_id)
+    finally:
+        _running.discard(key)

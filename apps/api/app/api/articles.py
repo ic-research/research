@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,7 +19,13 @@ from app.api.lookups import (
 from app.api.notes import get_or_create_note
 from app.articles.citation_style import CitationDisplay, CitationStyle, Paper, citation_display
 from app.articles.citations import attach_citations, sync_references, uncited_claims
-from app.articles.details_lookup import fill_missing_details
+from app.articles.details_lookup import (
+    due_for_retry,
+    fill_missing_details,
+    lookup_running,
+    mark_tried,
+    retry_in_background,
+)
 from app.articles.markdown import (
     content_to_sections,
     html_to_plain_text,
@@ -27,7 +33,7 @@ from app.articles.markdown import (
     looks_like_html,
     sections_to_html,
 )
-from app.db.session import get_session
+from app.db.session import get_session, get_session_factory
 from app.models.article import Article
 from app.models.article_proposal import ArticleProposal
 from app.models.evaluation_report import EvaluationReport
@@ -124,10 +130,28 @@ async def _to_article_read(session: AsyncSession, article: Article) -> ArticleRe
 
 
 @router.get("/projects/{project_id}/article", response_model=ArticleRead)
-async def get_article(project_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+async def get_article(
+    project_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_session),
+    session_factory=Depends(get_session_factory),
+):
     await get_project_or_404(session, project_id)
     article = await get_or_create_article(session, project_id)
-    return await _to_article_read(session, article)
+    read = await _to_article_read(session, article)
+    if read.citation_style != "author_year":
+        return read
+    # Papers whose authors couldn't be looked up earlier (arXiv throttling
+    # at import, say) are tried again, after this response (FR-007).
+    due = due_for_retry(await documents_for_project(session, project_id))
+    if due:
+        mark_tried(due)
+        background_tasks.add_task(
+            retry_in_background, project_id, [str(d.id) for d in due], session_factory
+        )
+    if due or lookup_running(project_id):
+        read.citation_display.lookup_pending = True
+    return read
 
 
 @router.patch("/articles/{article_id}", response_model=ArticleRead)

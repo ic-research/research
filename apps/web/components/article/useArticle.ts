@@ -20,6 +20,10 @@ import {
 export type ArticleBusy = "generate" | "evaluate" | "extend";
 
 const AUTOSAVE_DEBOUNCE_MS = 750;
+// While the API looks up papers' authors after a load (lookup_pending), the
+// article is fetched again this often, a few times at most (specs/011).
+const LOOKUP_REFRESH_MS = 3_000;
+const LOOKUP_REFRESH_TRIES = 5;
 
 export function useArticle(projectId: string, onEvaluated?: () => void) {
   const { showToast } = useToast();
@@ -40,6 +44,29 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
   // change would otherwise bring the old style back).
   const sentRef = useRef(0);
   const appliedRef = useRef(0);
+  const lookupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lookupTriesRef = useRef(0);
+
+  useEffect(() => () => {
+    if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+  }, []);
+
+  /** If the API is still looking up authors, fetch the article again soon,
+   * so the names appear without the researcher doing anything. */
+  function followLookup(next: ArticleRead) {
+    if (!next.citation_display?.lookup_pending) {
+      lookupTriesRef.current = 0;
+      return;
+    }
+    if (lookupTriesRef.current >= LOOKUP_REFRESH_TRIES) return;
+    if (lookupTimerRef.current) clearTimeout(lookupTimerRef.current);
+    // Counted when the fetch happens, not when it's scheduled: a load that
+    // runs twice (React's development double-mount) would spend two tries.
+    lookupTimerRef.current = setTimeout(() => {
+      lookupTriesRef.current += 1;
+      void refresh();
+    }, LOOKUP_REFRESH_MS);
+  }
 
   function patchAndApply(body: Parameters<typeof patchArticle>[1]): Promise<ArticleRead> {
     if (!article) return Promise.reject(new Error("no_article"));
@@ -61,6 +88,7 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
       setProposal(result.pending_proposal);
       loadedRef.current = true;
       setLoaded(true);
+      followLookup(result);
     });
   }, [projectId]);
 
@@ -85,6 +113,7 @@ export function useArticle(projectId: string, onEvaluated?: () => void) {
         appliedRef.current = sequence;
         setArticle(next);
       }
+      followLookup(next);
     } catch {
       showToast("Couldn't update the references. Reload to see the change.", "error");
     }

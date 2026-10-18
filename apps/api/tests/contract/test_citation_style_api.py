@@ -349,3 +349,127 @@ async def test_exports_use_the_articles_style_and_end_with_references(client, fa
     md = (await client.get(f"/api/articles/{article.id}/export?format=md")).text
     assert "Attention suffices.\\[1\\]" in md
     assert md.split("## References\n\n")[1].startswith("\\[1\\] Vaswani")
+
+
+# Retrying on load (spec 011 follow-up): a paper whose lookup found the
+# service unreachable is tried again when an author-year article loads, after
+# the response, and the response says so (`lookup_pending`).
+
+
+async def load(client, project):
+    return (await client.get(f"/api/projects/{project.id}/article")).json()
+
+
+async def test_loading_an_author_year_article_retries_unknown_papers_after_answering(
+    client, fake_session, lookups
+):
+    project = make_project(fake_session)
+    paper = make_document(fake_session, project, title="Attention", arxiv_id="1706.03762")
+    upload = make_document(fake_session, project, title="Uploaded")
+    article_citing(fake_session, project, paper, upload, style="author_year")
+    lookups.arxiv_answer = {"1706.03762": ArxivDetails(authors=VASWANI, year=2017)}
+
+    first = await load(client, project)
+
+    # The response didn't wait: it still reads the title, and says a lookup
+    # is under way so the page can fetch the article again.
+    assert first["citation_display"]["names"][str(paper.id)] == '"Attention," n.d.'
+    assert first["citation_display"]["lookup_pending"] is True
+    # The lookup ran after it, for the imported paper only.
+    assert lookups.arxiv_calls == [["1706.03762"]]
+    assert (paper.authors, paper.year) == (VASWANI, 2017)
+    assert upload.authors is None
+
+    second = await load(client, project)
+    assert second["citation_display"]["names"][str(paper.id)] == "Vaswani & Shazeer, 2017"
+    assert second["citation_display"]["lookup_pending"] is False
+    assert lookups.arxiv_calls == [["1706.03762"]]  # found: never asked again
+
+
+async def test_a_numbered_article_looks_nothing_up_on_load(client, fake_session, lookups):
+    project = make_project(fake_session)
+    paper = make_document(fake_session, project, arxiv_id="1706.03762")
+    article_citing(fake_session, project, paper, paper, style="numbered")
+
+    body = await load(client, project)
+
+    assert body["citation_display"]["lookup_pending"] is False
+    assert lookups.arxiv_calls == []
+
+
+async def test_a_paper_still_unreachable_is_not_asked_again_until_the_cooldown(
+    client, fake_session, lookups, monkeypatch
+):
+    from app.articles import details_lookup
+
+    project = make_project(fake_session)
+    paper = make_document(fake_session, project, arxiv_id="1706.03762")
+    article_citing(fake_session, project, paper, paper, style="author_year")
+    lookups.arxiv_answer = None  # throttled
+
+    await load(client, project)
+    again = await load(client, project)
+
+    assert lookups.arxiv_calls == [["1706.03762"]]
+    assert paper.authors is None
+    # Nothing is running and nothing was started: no reason to fetch again.
+    assert again["citation_display"]["lookup_pending"] is False
+
+    monkeypatch.setattr(details_lookup, "RETRY_COOLDOWN_SECONDS", 0.0)
+    lookups.arxiv_answer = {"1706.03762": ArxivDetails(authors=VASWANI, year=2017)}
+    await load(client, project)
+    assert len(lookups.arxiv_calls) == 2
+    assert paper.authors == VASWANI
+
+
+async def test_a_failed_switch_lookup_counts_toward_the_cooldown(client, fake_session, lookups):
+    project = make_project(fake_session)
+    paper = make_document(fake_session, project, doi="10.1038/x")
+    article = article_citing(fake_session, project, paper, paper)
+    lookups.crossref_answers = {"10.1038/x": None}  # down
+
+    await patch_style(client, article, "author_year")
+    body = await load(client, project)
+
+    # The switch just tried; loading straight after doesn't ask again.
+    assert lookups.crossref_calls == ["10.1038/x"]
+    assert body["citation_display"]["lookup_pending"] is False
+
+
+async def test_a_lookup_already_running_is_reported_and_not_started_twice(
+    client, fake_session, lookups
+):
+    from app.articles import details_lookup
+
+    project = make_project(fake_session)
+    paper = make_document(fake_session, project, arxiv_id="1706.03762")
+    article_citing(fake_session, project, paper, paper, style="author_year")
+    # Another load's lookup is under way (and has marked the paper tried).
+    details_lookup._running.add(str(project.id))
+    details_lookup.mark_tried([paper])
+
+    body = await load(client, project)
+
+    assert body["citation_display"]["lookup_pending"] is True
+    assert lookups.arxiv_calls == []
+
+
+async def test_a_failing_background_lookup_leaves_the_load_unharmed(
+    client, fake_session, monkeypatch, caplog
+):
+    from app.articles import details_lookup
+
+    async def broken(ids):
+        raise RuntimeError("arXiv parser blew up")
+
+    monkeypatch.setattr(details_lookup, "lookup_arxiv_details", broken)
+    project = make_project(fake_session)
+    paper = make_document(fake_session, project, title="Attention", arxiv_id="1706.03762")
+    article_citing(fake_session, project, paper, paper, style="author_year")
+
+    response = await client.get(f"/api/projects/{project.id}/article")
+
+    assert response.status_code == 200
+    assert paper.authors is None
+    assert not details_lookup.lookup_running(project.id)
+    assert "Background details lookup failed" in caplog.text

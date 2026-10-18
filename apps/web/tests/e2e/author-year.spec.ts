@@ -38,6 +38,8 @@ interface ArticleState {
   fetches: number;
   /** A suggestion waiting for review, shown when the article loads. */
   proposal: { selected_passage: string; suggestion: string } | null;
+  /** The API is looking up some papers' authors in the background. */
+  lookupPending: boolean;
   /** Every PATCH body the page sent. */
   saves: Record<string, unknown>[];
   /** Style changes answer with this status (200 by default). */
@@ -58,6 +60,7 @@ async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
     content: CONTENT,
     fetches: 0,
     proposal: null,
+    lookupPending: false,
     saves: [],
     ...initial,
   };
@@ -69,7 +72,7 @@ async function mockArticle(page: Page, initial: Partial<ArticleState> = {}) {
       updated_at: new Date().toISOString(),
       references: referencesIn(state.content),
       citation_style: state.style,
-      citation_display: { names: state.names, entries: state.entries },
+      citation_display: { names: state.names, entries: state.entries, lookup_pending: state.lookupPending },
       evaluation: null,
       pending_proposal: state.proposal,
     });
@@ -698,4 +701,66 @@ test("printing shows the whole article, its full title and no controls", async (
   });
   expect(box).toEqual({ border: "0px", background: "rgba(0, 0, 0, 0)" });
   await expect(referencesPanel(page)).toContainText("Ng, A. (2019). Other results.");
+});
+
+
+/** How many times the article was fetched by loading the page: once, or
+ * twice under React's development double-mount. */
+async function settledFetches(page: Page, state: ArticleState) {
+  await page.waitForTimeout(500);
+  return state.fetches;
+}
+
+// Follow-up: papers whose authors couldn't be looked up earlier are looked
+// up again when the article loads, in the background; the page fetches the
+// article again to show them.
+
+test("authors looked up after the article loads appear without doing anything", async ({ page }) => {
+  await mockSampleDocument(page);
+  const state = await mockArticle(page, { names: { [DOCUMENT_ID]: '"Sample Paper," n.d.' }, lookupPending: true });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await expect(citations(page).first()).toHaveText('("Sample Paper," n.d., p. 3)');
+  const loads = await settledFetches(page, state);
+  // The background lookup finishes on the server.
+  state.names = { [DOCUMENT_ID]: "Vaswani & Shazeer, 2017" };
+  state.lookupPending = false;
+
+  await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)", { timeout: 10_000 });
+  expect(state.fetches).toBe(loads + 1);
+  expect(state.saves).toEqual([]);
+});
+
+test("a lookup that never finishes is followed a few times, then left", async ({ page }) => {
+  await page.clock.install();
+  await mockSampleDocument(page);
+  const state = await mockArticle(page, { lookupPending: true });
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await expect(citations(page).first()).toBeVisible();
+  const loads = await settledFetches(page, state);
+  for (let i = 0; i < 10; i += 1) {
+    await page.clock.runFor(3_000);
+    await page.waitForTimeout(100); // let each fetch land
+  }
+
+  // Five follow-ups, then no more.
+  await expect.poll(() => state.fetches).toBe(loads + 5);
+  await page.clock.runFor(30_000);
+  await page.waitForTimeout(300);
+  expect(state.fetches).toBe(loads + 5);
+});
+
+test("nothing is fetched again when no lookup is pending", async ({ page }) => {
+  await page.clock.install();
+  await mockSampleDocument(page);
+  const state = await mockArticle(page);
+
+  await page.goto(`/projects/${PROJECT_ID}/write`);
+  await expect(citations(page).first()).toBeVisible();
+  const loads = await settledFetches(page, state);
+  await page.clock.runFor(30_000);
+  await page.waitForTimeout(300);
+
+  expect(state.fetches).toBe(loads);
 });

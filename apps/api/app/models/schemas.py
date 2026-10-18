@@ -277,6 +277,9 @@ class CitationDisplayRead(BaseModel):
 
     names: dict[str, str] = {}
     entries: list[ReferenceEntryRead] = []
+    # A background lookup of some papers' authors is running: fetch the
+    # article again shortly to show it (specs/011, follow-up).
+    lookup_pending: bool = False
 
 
 class ArticleRead(BaseModel):

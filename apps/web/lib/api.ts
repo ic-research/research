@@ -554,6 +554,9 @@ export interface CitationDisplay {
    * paper missing from here has been removed from the project. */
   names: Record<string, string>;
   entries: ReferenceEntry[];
+  /** Some papers' authors are being looked up in the background: fetch the
+   * article again shortly to show them. */
+  lookup_pending?: boolean;
 }
 
 export interface ArticleRead {

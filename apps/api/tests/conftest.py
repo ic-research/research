@@ -2,13 +2,14 @@
 so contract/integration tests never require a live Postgres (constitution
 Principle VI — test the contract, not the infrastructure)."""
 import uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import inspect as sa_inspect
 
-from app.db.session import get_session
+from app.db.session import get_session, get_session_factory
 from app.main import app
 from app.providers.runtime import set_provider_runtime
 
@@ -141,8 +142,29 @@ async def client(fake_session):
     async def override_get_session():
         yield fake_session
 
+    @asynccontextmanager
+    async def fake_session_scope():
+        yield fake_session
+
     app.dependency_overrides[get_session] = override_get_session
+    # Work after the response (a background lookup) opens sessions of its
+    # own: those must be the fake one too, never the real database.
+    app.dependency_overrides[get_session_factory] = lambda: fake_session_scope
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as ac:
         yield ac
     app.dependency_overrides.pop(get_session, None)
+    app.dependency_overrides.pop(get_session_factory, None)
+
+
+@pytest.fixture(autouse=True)
+def fresh_lookup_state():
+    """The background lookup's cooldown and running set are per process;
+    each test starts with none."""
+    from app.articles import details_lookup
+
+    details_lookup._last_tried.clear()
+    details_lookup._running.clear()
+    yield
+    details_lookup._last_tried.clear()
+    details_lookup._running.clear()
