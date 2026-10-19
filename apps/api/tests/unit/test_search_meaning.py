@@ -80,21 +80,34 @@ def world(monkeypatch):
         index = index or FakeIndex()
         embeddings = embeddings or FakeEmbeddings()
         monkeypatch.setattr(meaning, "get_qdrant_client", lambda: index)
-        monkeypatch.setattr(meaning, "get_embeddings", lambda: embeddings)
+        built: list[tuple[str, str]] = []
+
+        def build(provider_id, model):
+            built.append((provider_id, model))
+            return embeddings
+
+        monkeypatch.setattr(meaning, "build_embeddings", build)
         monkeypatch.setattr(
             meaning,
             "get_provider_runtime",
             lambda: SimpleNamespace(
-                embedding_provider=provider, openai_api_key=key, voyage_api_key=key
+                embedding_provider=provider,
+                openai_api_key=key,
+                voyage_api_key=key,
+                bedrock_api_key=key,
             ),
         )
-        monkeypatch.setattr(
-            meaning,
-            "get_settings",
-            lambda: SimpleNamespace(
-                qdrant_collection="document_chunks", search_min_similarity=threshold
-            ),
-        )
+
+        async def active(session):
+            # The active embedding index (specs/013-bedrock-models).
+            return SimpleNamespace(
+                collection="document_chunks",
+                similarity_cutoff=threshold,
+                provider=provider,
+                model_name="text-embedding-3-large",
+            )
+
+        monkeypatch.setattr(meaning, "active_index", active)
         return index, embeddings
 
     return install

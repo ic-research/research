@@ -1,17 +1,33 @@
 """Shared test fixtures: an ASGI test client and an in-memory fake DB session,
 so contract/integration tests never require a live Postgres (constitution
 Principle VI — test the contract, not the infrastructure)."""
-import uuid
-from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+import os
 
-import pytest
-from httpx import ASGITransport, AsyncClient
-from sqlalchemy import inspect as sa_inspect
+# No test may reach a paid provider with the developer's real keys: blank
+# them before anything reads settings. Environment variables beat the .env
+# file, and an empty key reads as unset. Tests that need a key give their own.
+for _key in (
+    "OPENAI_API_KEY",
+    "ANTHROPIC_API_KEY",
+    "OPENROUTER_API_KEY",
+    "GEMINI_API_KEY",
+    "VOYAGE_API_KEY",
+    "BEDROCK_API_KEY",
+    "AWS_BEARER_TOKEN_BEDROCK",
+):
+    os.environ[_key] = ""
 
-from app.db.session import get_session, get_session_factory
-from app.main import app
-from app.providers.runtime import set_provider_runtime
+import uuid  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
+from datetime import datetime, timezone  # noqa: E402
+
+import pytest  # noqa: E402
+from httpx import ASGITransport, AsyncClient  # noqa: E402
+from sqlalchemy import inspect as sa_inspect  # noqa: E402
+
+from app.db.session import get_session, get_session_factory  # noqa: E402
+from app.main import app  # noqa: E402
+from app.providers.runtime import set_provider_runtime  # noqa: E402
 
 
 def _pk_attr_name(cls) -> str:
@@ -26,16 +42,14 @@ _TIMESTAMP_FIELDS = ("created_at", "updated_at")
 @pytest.fixture(autouse=True)
 def reset_provider_runtime():
     """Each test starts from .env only — a prior Settings PUT must not leak."""
-    from app.providers.embeddings import get_embeddings
-    from app.providers.llm import get_chat_model
-
+    # set_provider_runtime() clears the model and embedding caches.
     set_provider_runtime(None)
-    get_chat_model.cache_clear()
-    get_embeddings.cache_clear()
     yield
     set_provider_runtime(None)
-    get_chat_model.cache_clear()
-    get_embeddings.cache_clear()
+
+
+def _pk_names(cls) -> list[str]:
+    return [column.name for column in sa_inspect(cls).primary_key]
 
 
 class FakeAsyncSession:
@@ -43,7 +57,10 @@ class FakeAsyncSession:
         self._objects: dict[tuple[type, object], object] = {}
 
     def _key(self, obj) -> tuple[type, object]:
-        return (type(obj), getattr(obj, _pk_attr_name(type(obj))))
+        # A composite key (EmbeddingIndexDocument: index and paper) is its tuple.
+        names = _pk_names(type(obj))
+        values = tuple(getattr(obj, name) for name in names)
+        return (type(obj), values[0] if len(values) == 1 else values)
 
     def add(self, obj):
         pk_name = _pk_attr_name(type(obj))

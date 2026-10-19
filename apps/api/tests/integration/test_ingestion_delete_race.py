@@ -45,10 +45,10 @@ def ingestion(monkeypatch, tmp_path, fake_session):
     monkeypatch.setattr(job_module, "get_session_for_job", session_scope)
 
     async def run(document, during_embedding=None):
-        async def fake_embed(document_id, chunks, project_id=None):
+        async def fake_embed(document_id, chunks, project_id=None, targets=None):
             if during_embedding:
                 await during_embedding()
-            return [uuid.uuid4() for _ in chunks]  # vectors written
+            return [uuid.uuid4() for _ in chunks], targets or []  # vectors written
 
         monkeypatch.setattr(job_module, "embed_and_store_chunks", fake_embed)
         await job_module.run_ingestion({}, str(document.id), b"%PDF", "paper.pdf")

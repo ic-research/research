@@ -2,8 +2,9 @@
 (specs/010-cross-project-search, FR-003/FR-004/FR-005/FR-009).
 
 The query is embedded through the same provider layer ingestion uses
-(constitution Principle III) and compared with every passage in the one
-shared collection, with no project or paper filter. Only passages from
+(constitution Principle III), with the active embedding index's own model,
+and compared with every passage in that index's collection, with no project
+or paper filter (specs/013-bedrock-models, FR-011). Only passages from
 papers that still exist are returned: the index can outlive a paper
 deleted mid-ingestion (plan.md).
 
@@ -21,11 +22,11 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.config import get_settings
 from app.db.qdrant import get_qdrant_client
 from app.models.document import Document
-from app.providers.embeddings import get_embeddings
+from app.providers.embeddings import build_embeddings
 from app.providers.runtime import get_provider_runtime
+from app.search.indexes import active_index
 from app.search.text import plain_text
 
 logger = logging.getLogger("ic_research.search")
@@ -34,7 +35,11 @@ FETCH_LIMIT = 40  # over-fetch: some are dropped for missing papers or the per-p
 MAX_PASSAGES = 10
 PASSAGES_PER_PAPER = 3
 SNIPPET_LENGTH = 240
-_KEY_FOR_PROVIDER = {"openai": "openai_api_key", "voyage": "voyage_api_key"}
+_KEY_FOR_PROVIDER = {
+    "openai": "openai_api_key",
+    "voyage": "voyage_api_key",
+    "bedrock": "bedrock_api_key",
+}
 
 MESSAGES = {
     "no_embedding_key": "Meaning search needs an embedding API key. Add one in Settings.",
@@ -85,9 +90,9 @@ def _snippet(text: str) -> str:
     return text[: cut if cut > SNIPPET_LENGTH // 2 else SNIPPET_LENGTH] + "…"
 
 
-def _has_embedding_key() -> bool:
+def _has_embedding_key(provider: str) -> bool:
     runtime = get_provider_runtime()
-    key_field = _KEY_FOR_PROVIDER.get(runtime.embedding_provider)
+    key_field = _KEY_FOR_PROVIDER.get(provider)
     return key_field is None or bool(getattr(runtime, key_field, None))
 
 
@@ -99,18 +104,18 @@ def _collection_size(client, name: str) -> int | None:
 async def search_meaning(session: AsyncSession, query: str) -> list[PassageHit]:
     """The passages closest in meaning to `query`, best first, from papers
     that still exist. Raises MeaningUnavailable when it can't run."""
-    if not _has_embedding_key():
+    index = await active_index(session)
+    if not _has_embedding_key(index.provider):
         raise MeaningUnavailable("no_embedding_key")
 
     try:
-        embeddings = get_embeddings()
+        embeddings = build_embeddings(index.provider, index.model_name)
         vector = await asyncio.to_thread(embeddings.embed_query, query)
     except Exception as exc:  # noqa: BLE001 - any provider failure means the same to the reader
         logger.warning("Search query embedding failed: %s", exc)
         raise MeaningUnavailable("provider_failed") from exc
 
-    settings = get_settings()
-    collection = settings.qdrant_collection
+    collection = index.collection
     client = get_qdrant_client()
     try:
         if not await asyncio.to_thread(client.collection_exists, collection):
@@ -123,7 +128,7 @@ async def search_meaning(session: AsyncSession, query: str) -> list[PassageHit]:
                 collection_name=collection,
                 query=vector,
                 limit=FETCH_LIMIT,
-                score_threshold=settings.search_min_similarity,
+                score_threshold=index.similarity_cutoff,
                 with_payload=True,
             )
         )

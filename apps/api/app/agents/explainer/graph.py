@@ -13,9 +13,10 @@ from langgraph.graph import END, StateGraph
 from pydantic import BaseModel
 
 from app.db.qdrant import get_qdrant_client
-from app.providers.embeddings import get_embeddings
+from app.providers.embeddings import build_embeddings, get_embeddings
 from app.providers.errors import EmbeddingCallError, describe_failure, require_structured
 from app.providers.llm import get_chat_model
+from app.search.indexes import IndexTarget
 
 TOP_K = 5
 IMAGE_ONLY_QUESTION = "Explain the attached excerpt from the paper."
@@ -46,6 +47,9 @@ class ExplainerState(TypedDict):
     cited_chunk_ids: list[str]
     status: str  # "pending" | "complete" | "failed"
     error: str | None
+    # The active embedding index to search (specs/013-bedrock-models):
+    # {"collection", "provider", "model"}; None for the configured model's.
+    index: dict | None
 
 
 class _ExplanationResponse(BaseModel):
@@ -68,13 +72,20 @@ async def retrieve_node(state: ExplainerState) -> ExplainerState:
 
     from app.config import get_settings
 
-    embeddings = get_embeddings()
+    index = state.get("index")
+    if index:
+        embeddings = build_embeddings(index["provider"], index["model"])
+        collection = index["collection"]
+    else:
+        embeddings = get_embeddings()
+        collection = get_settings().qdrant_collection
     try:
         vector = embeddings.embed_query(_query_text(state))
     except Exception as exc:  # noqa: BLE001 - reported as the embedding model's failure
-        raise EmbeddingCallError(exc) from exc
+        raise EmbeddingCallError(
+            exc, provider=index["provider"] if index else None, model=index["model"] if index else None
+        ) from exc
     client = get_qdrant_client()
-    collection = get_settings().qdrant_collection
 
     document_ids = [str(item) for item in state.get("document_ids") or [] if item]
     if not document_ids and state.get("document_id"):
@@ -213,6 +224,7 @@ async def run_explainer(
     *,
     focused_document_id: uuid.UUID | None = None,
     images: list[tuple[bytes, str]] | None = None,
+    index: IndexTarget | None = None,
 ) -> ExplainerState:
     """Entry point the chat route calls. Never raises for a model/retrieval
     failure — returns status="failed" so the caller can persist that state
@@ -236,6 +248,11 @@ async def run_explainer(
         "cited_chunk_ids": [],
         "status": "pending",
         "error": None,
+        "index": (
+            {"collection": index.collection, "provider": index.provider, "model": index.model}
+            if index
+            else None
+        ),
     }
     try:
         return await get_explainer_graph().ainvoke(initial_state)

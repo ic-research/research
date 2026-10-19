@@ -319,7 +319,7 @@
 
 ## Embedding indexes (User Story 4)
 
-- [ ] T012 Index bookkeeping (FR-010, FR-011):
+- [x] T012 Index bookkeeping (FR-010, FR-011):
   - **`app/search/indexes.py`:** the active index; adopting `document_chunks` as the current model's index on first use (with rows for every document that has chunks, and nothing re-embedded); collection naming; per-model cut-offs.
   - **Writing and reading:** ingestion writes to the active index and any building one. Retrieval and meaning search read the active index and its cut-off. Deleting a paper removes its points from every collection.
   - **Tests** (unit and integration, against the test Qdrant):
@@ -327,6 +327,35 @@
     - a paper ingested during a build lands in both indexes;
     - search uses the active index's cut-off;
     - delete clears every collection.
+  - **Done 2026-10-19.**
+    - **`app/search/indexes.py`:**
+      - `active_index(session)` adopts `document_chunks` on first use as the current embedding model's index: ready and active, with a row for every paper that has passages. Nothing is embedded or copied. It's idempotent, an inactive original index is re-activated, and a concurrent adoption is caught by the unique constraint, which falls back to the winner.
+      - `live_indexes()` returns the active index plus any being built. `record_document()` records a paper in an index. `IndexTarget` is what readers and writers need without a session.
+      - `collection_for()` names collections `chunks__{provider}__{slug}`. `default_cutoff()` uses `CALIBRATED_CUTOFFS` (only text-embedding-3-large at 0.38), otherwise the configured default.
+    - **Embeddings:** `build_embeddings(provider, model)` is cached and cleared with the others on a settings change. `get_embeddings()` is the configured model through it.
+    - **Ingestion:** it embeds each paper into every live index with that index's own model, under the same `ChunkRef` ids.
+      - The active index failing fails ingestion, as before.
+      - An index being built that fails only misses the paper (logged, not recorded), so its rebuild will pick it up.
+      - Each written index records the paper and counts it.
+    - **Meaning search:** it reads the active index's collection, model and cut-off. Its key check follows that index's provider, and now knows Bedrock.
+    - **Chat:** the route resolves the active index and passes it to the explainer, which embeds with its model and queries its collection. A failed search names that index's model.
+    - **Deletion:** a paper's points are deleted from every index collection (`document_chunks` and `chunks__*`) and no other.
+    - **Safety found while changing meaning search:** its contract test patched `get_embeddings`, which meaning search no longer called. With the test unchanged, the real builder would have run with the developer's `.env` OpenAI key and made a billed call.
+      - The test now patches the index and the builder.
+      - `tests/conftest.py` now blanks every provider key for the whole test session, before anything reads settings (an empty environment variable beats `.env`). So no test can reach a paid provider with real keys again.
+      - The fake session now keys composite primary keys properly (`EmbeddingIndexDocument`). Before, it kept one row per index.
+    - **Tests:** 11 in `tests/integration/test_embedding_indexes.py`, on an in-memory Qdrant (`QdrantClient(":memory:")`, real collections and cosine scores) with fake models of different vector sizes:
+      - adoption, adopting once, re-activation;
+      - names and cut-offs;
+      - a paper ingested during a build landing in both indexes with each model's vectors;
+      - a failing build index not failing ingestion, and a failing active one doing so;
+      - search on the active index with its own cut-off;
+      - Chat retrieval on its given index;
+      - the chat route passing the active index;
+      - deletion across every index and nothing else.
+      - The meaning tests now stub the index.
+    - **Mutation checks:** 13 rules, all caught: adoption recording no papers, adopting every time, builds not live, the cut-off table ignored, a build failure failing ingestion, one model for every index, papers not recorded, search's cut-off and collection, the explainer ignoring its index, deletion only from the original or from every collection, and the route passing no index. The cut-off table was missed at first: the calibrated value and the default are both 0.38, so the test now sets a different default.
+    - **On the next api restart**, the first chat, search or upload adopts the real `document_chunks` with the real papers. That's additive.
 - [ ] T013 Rebuild job and endpoints (FR-009, FR-010, FR-011):
   - **arq `rebuild_embedding_index`:** per-document progress, resume, cancel, failure (the previous index stays active), and one-transaction activation that writes the embedding fields and refreshes the runtime.
   - **Endpoints:** `GET /settings/embeddings` (with counts), `POST /settings/embeddings/switch` (instant when nothing needs indexing, or when switching back to an index that's current) and `POST /settings/embeddings/resume`.

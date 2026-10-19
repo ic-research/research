@@ -10,33 +10,35 @@ def get_embeddings() -> Embeddings:
     """The only place an embeddings-vendor SDK is chosen (constitution Principle III).
 
     Both the ingestion pipeline (app/ingestion/embed.py) and the explainer agent's
-    retrieve node call this factory, never a vendor SDK directly. Values come from
-    Settings UI overrides merged with .env.
+    retrieve node call these factories, never a vendor SDK directly. Values come
+    from Settings UI overrides merged with .env. This one is the configured
+    model; build_embeddings() is any index's own (specs/013-bedrock-models).
     """
     settings = get_provider_runtime()
+    return build_embeddings(settings.embedding_provider, settings.embedding_model_name)
 
-    if settings.embedding_provider == "voyage":
+
+@lru_cache
+def build_embeddings(provider: str, model: str) -> Embeddings:
+    """An embedding model by provider and name, with the runtime's keys. Each
+    embedding index embeds with its own model (FR-011); cleared, with
+    get_embeddings, whenever settings change."""
+    settings = get_provider_runtime()
+
+    if provider == "voyage":
         from langchain_voyageai import VoyageAIEmbeddings
 
-        return VoyageAIEmbeddings(
-            model=settings.embedding_model_name,
-            voyage_api_key=settings.voyage_api_key,
-        )
+        return VoyageAIEmbeddings(model=model, voyage_api_key=settings.voyage_api_key)
 
-    if settings.embedding_provider == "bedrock":
-        return bedrock_embeddings(
-            settings.embedding_model_name, settings.bedrock_api_key, settings.bedrock_region
-        )
+    if provider == "bedrock":
+        return bedrock_embeddings(model, settings.bedrock_api_key, settings.bedrock_region)
 
-    if settings.embedding_provider == "openai":
+    if provider == "openai":
         from langchain_openai import OpenAIEmbeddings
 
-        return OpenAIEmbeddings(
-            model=settings.embedding_model_name,
-            api_key=settings.openai_api_key,
-        )
+        return OpenAIEmbeddings(model=model, api_key=settings.openai_api_key)
 
-    raise ValueError(f"Unsupported EMBEDDING_PROVIDER: {settings.embedding_provider!r}")
+    raise ValueError(f"Unsupported EMBEDDING_PROVIDER: {provider!r}")
 
 
 def bedrock_embeddings(model: str, api_key: str | None, region: str | None) -> Embeddings:

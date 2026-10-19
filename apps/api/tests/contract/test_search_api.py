@@ -38,18 +38,24 @@ def search_world(monkeypatch, tmp_path):
     def install(points=(), embeddings=None, index=None, key="sk-test"):
         embeddings = embeddings or FakeEmbeddings()
         index = index or FakeIndex(points)
-        monkeypatch.setattr(meaning_module, "get_embeddings", lambda: embeddings)
+        monkeypatch.setattr(meaning_module, "build_embeddings", lambda provider, model: embeddings)
         monkeypatch.setattr(meaning_module, "get_qdrant_client", lambda: index)
         monkeypatch.setattr(
             meaning_module,
             "get_provider_runtime",
             lambda: SimpleNamespace(embedding_provider="openai", openai_api_key=key),
         )
-        monkeypatch.setattr(
-            meaning_module,
-            "get_settings",
-            lambda: SimpleNamespace(qdrant_collection="document_chunks", search_min_similarity=0.3),
-        )
+
+        async def active(session):
+            # The active embedding index (specs/013-bedrock-models).
+            return SimpleNamespace(
+                collection="document_chunks",
+                similarity_cutoff=0.3,
+                provider="openai",
+                model_name="text-embedding-3-large",
+            )
+
+        monkeypatch.setattr(meaning_module, "active_index", active)
         return SimpleNamespace(embeddings=embeddings, index=index, refreshes=refreshes)
 
     def store_pdf(document, page_texts):

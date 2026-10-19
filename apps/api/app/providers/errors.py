@@ -34,8 +34,13 @@ class EmbeddingCallError(Exception):
     """The embedding model failed while a task searched the papers, so the
     failure is the embedding model's, not the task's chat model's."""
 
-    def __init__(self, cause: BaseException):
+    def __init__(
+        self, cause: BaseException, provider: str | None = None, model: str | None = None
+    ):
         self.cause = cause
+        # The index's embedding model; the configured one when not given.
+        self.provider = provider
+        self.model = model
         super().__init__(str(cause))
 
 
@@ -199,8 +204,10 @@ def describe_failure(exc: BaseException, task: str, choice: ModelChoice | None =
     runtime = get_provider_runtime()
     label = TASK_LABELS.get(task, task)
     if isinstance(exc, EmbeddingCallError):
-        provider = PROVIDER_LABELS.get(runtime.embedding_provider, runtime.embedding_provider)
-        where = f"{label}, searching your papers ({provider} · {runtime.embedding_model_name})"
+        provider_id = exc.provider or runtime.embedding_provider
+        provider = PROVIDER_LABELS.get(provider_id, provider_id)
+        model = exc.model or runtime.embedding_model_name
+        where = f"{label}, searching your papers ({provider} · {model})"
         exc = exc.cause
     else:
         choice = choice or runtime.model_for(task)

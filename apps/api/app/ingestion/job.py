@@ -18,7 +18,9 @@ from app.ingestion.embed import embed_and_store_chunks
 from app.ingestion.parse import ParseError, parse_document
 from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
+from app.models.embedding_index import EmbeddingIndex
 from app.providers.runtime import refresh_provider_runtime
+from app.search.indexes import live_indexes, record_document, target
 
 logger = logging.getLogger("ic_research.ingestion")
 
@@ -51,6 +53,11 @@ def _discard_outputs(
         markdown_path.unlink(missing_ok=True)
 
 
+def _count_document(index: EmbeddingIndex) -> None:
+    index.documents_total += 1
+    index.documents_done += 1
+
+
 async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename: str) -> None:
     async for session in get_session_for_job():
         await refresh_provider_runtime(session)
@@ -63,9 +70,16 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
         markdown_path: Path | None = None
 
         try:
+            # The active index, and any being built (specs/013-bedrock-models).
+            indexes = await live_indexes(session)
             markdown, _page_count = parse_document(file_bytes, filename)
             chunks: list[Chunk] = chunk_markdown(markdown)
-            chunk_ids = await embed_and_store_chunks(doc_id, chunks, project_id=document.project_id)
+            chunk_ids, written = await embed_and_store_chunks(
+                doc_id,
+                chunks,
+                project_id=document.project_id,
+                targets=[target(index) for index in indexes],
+            )
             points_written = bool(chunk_ids)
 
             # Embedding takes seconds; the paper may have been deleted
@@ -88,6 +102,11 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
                         source_locator=chunk.source_locator,
                     )
                 )
+
+            by_id = {index.id: index for index in indexes}
+            for index_target in written:
+                await record_document(session, index_target.index_id, doc_id)
+                _count_document(by_id[index_target.index_id])
 
             _DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True)
             markdown_path = _DOCUMENTS_DIR / f"{doc_id}.md"

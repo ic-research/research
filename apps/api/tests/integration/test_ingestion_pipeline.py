@@ -78,7 +78,8 @@ async def test_ingestion_job_updates_document_status(monkeypatch):
         "chunk_markdown",
         lambda markdown: [job_module.Chunk(text="text", index=0, source_locator="p.1")],
     )
-    monkeypatch.setattr(job_module, "embed_and_store_chunks", AsyncMock(return_value=None))
+    monkeypatch.setattr(job_module, "embed_and_store_chunks", AsyncMock(return_value=([], [])))
+    monkeypatch.setattr(job_module, "live_indexes", AsyncMock(return_value=[]))
 
     async def fake_session_scope():
         yield FakeSession()

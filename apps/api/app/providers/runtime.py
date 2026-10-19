@@ -333,11 +333,12 @@ def get_provider_runtime() -> ProviderRuntime:
 def set_provider_runtime(value: ProviderRuntime | None) -> None:
     global _runtime
     _runtime = value
-    from app.providers.embeddings import get_embeddings
+    from app.providers.embeddings import build_embeddings, get_embeddings
     from app.providers.llm import get_chat_model
 
     get_chat_model.cache_clear()
     get_embeddings.cache_clear()
+    build_embeddings.cache_clear()
 
 
 async def load_merged_runtime(session: AsyncSession) -> ProviderRuntime:

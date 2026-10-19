@@ -17,6 +17,7 @@ from app.db.session import get_session
 from app.models.chat_turn import ChatTurn, ChatTurnStatus
 from app.models.schemas import ChatImagePayload, ChatRequest, ChatTurnRead, NotReadyError
 from app.providers.runtime import refresh_provider_runtime
+from app.search.indexes import active_index, target
 
 router = APIRouter()
 
@@ -114,6 +115,8 @@ async def submit_chat(
             content=NotReadyError(ingestion_status=None).model_dump(mode="json"),
         )
 
+    # Chat searches the active embedding index (specs/013-bedrock-models).
+    index = target(await active_index(session))
     ready_ids = {document.id for document in ready}
     focused_id = body.focused_document_id
     if focused_id is not None and focused_id not in ready_ids:
@@ -173,6 +176,7 @@ async def submit_chat(
             body.selected_text,
             focused_document_id=focused_id,
             images=decoded,
+            index=index,
         )
 
         if result["status"] == "complete":
