@@ -86,7 +86,7 @@
       - an unavailable reason dropped;
       - ordering;
       - duplicate profiles.
-- [ ] T005 Settings API (FR-001, FR-003, FR-013):
+- [x] T005 Settings API (FR-001, FR-003, FR-013):
   - **Read and write:** `bedrock_api_key` (masked on read, and replace or clear as for the other keys) and `bedrock_region`.
   - **Provider readiness:** `providers_ready`.
   - **Model list:** `GET /settings/providers/bedrock/models[?refresh=1]`, which never writes settings.
@@ -94,6 +94,27 @@
     - the key is never returned in full;
     - each error reason gives its status and message;
     - a failed listing leaves the saved choices untouched.
+  - **Done 2026-10-19.**
+    - **Read:** `GET /settings/providers` adds `bedrock_api_key_set` and `_masked`, `bedrock_region`, `bedrock_regions` (for the select) and `providers_ready`. Readiness covers openai, anthropic, openrouter, gemini and voyage, plus bedrock, which needs both a key and a region.
+    - **Write:** `POST` and `PUT` take `bedrock_api_key` with the other keys' rules (`""` keeps it, `null` falls back to `.env`), and `bedrock_region`. A region outside the SDK's Bedrock regions is 422 `invalid_region` and nothing is saved.
+    - **Curated catalog:** models now carry `images`.
+    - **`GET /settings/providers/bedrock/models[?refresh=true]`:**
+      - without a key and a region: 409 `bedrock_not_configured`;
+      - a refused or expired key, or an unsupported region: 422;
+      - network or unexpected errors: 502.
+      - Errors return `{error, message}` with our own wording only. AWS's message, which can quote request details, is logged as its error code and never returned.
+    - **Speed:** the region list is now cached (`lru_cache`). Building a boto3 session to read it cost 0.2–0.5 s on every settings read, which the tests' timings showed.
+    - **Tests:** 13 in `test_settings_bedrock_api.py`, with `.env` excluded. One runs the endpoint through the real catalog with a stubbed client raising botocore's own `UnrecognizedClientException`.
+    - **Mutation checks:** 10 rules, all caught:
+      - the key unmasked;
+      - `""` clearing the key;
+      - the region unvalidated on PUT and on POST;
+      - a `null` region ignored;
+      - listing without configuration;
+      - refresh not passed;
+      - AWS detail leaking into the response;
+      - network errors as 422;
+      - Bedrock ready with a key alone.
 - [ ] T006 Live check with the researcher's Bedrock key, entered by them in Settings. These calls are free (list calls only, no model calls).
   - **Calls:** `ListFoundationModels`, `ListInferenceProfiles` and `GetFoundationModelAvailability` for one model, in their region.
   - **Record:** which of the three the API key is allowed. Then record redacted response shapes into `tests/fixtures/bedrock/`, re-running T004's tests against them.

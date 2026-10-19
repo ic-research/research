@@ -19,6 +19,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from typing import Any, Literal
 
 logger = logging.getLogger("ic_research.providers.bedrock")
@@ -109,9 +110,16 @@ class BedrockConnectionError(Exception):
 
 def bedrock_regions() -> list[str]:
     """The regions botocore knows Bedrock in (shipped with the SDK, no call)."""
+    return list(_bedrock_regions())
+
+
+@lru_cache
+def _bedrock_regions() -> tuple[str, ...]:
+    # Loading the SDK's endpoint data takes a few hundred milliseconds, and it
+    # only changes with the SDK.
     import boto3
 
-    return boto3.session.Session().get_available_regions("bedrock")
+    return tuple(boto3.session.Session().get_available_regions("bedrock"))
 
 
 # --- Building the list (pure) ---------------------------------------------

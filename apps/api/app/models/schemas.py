@@ -344,6 +344,8 @@ class DeskRead(BaseModel):
 class CatalogModel(BaseModel):
     id: str
     label: str
+    # Whether it reads images; None when unknown (specs/013, scenario 2.4).
+    images: bool | None = None
 
 
 class CatalogProvider(BaseModel):
@@ -366,6 +368,8 @@ class ProviderSources(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+    bedrock_api_key: str | None = None
+    bedrock_region: str | None = None
 
 
 class ProviderSettingsRead(BaseModel):
@@ -383,6 +387,13 @@ class ProviderSettingsRead(BaseModel):
     openrouter_api_key_masked: str | None = None
     gemini_api_key_set: bool
     gemini_api_key_masked: str | None = None
+    bedrock_api_key_set: bool = False
+    bedrock_api_key_masked: str | None = None
+    bedrock_region: str | None = None
+    # The regions Bedrock runs in, for the region select.
+    bedrock_regions: list[str] = []
+    # Which providers can be chosen: a key set (Bedrock: a key and a region).
+    providers_ready: dict[str, bool] = {}
     has_user_overrides: bool
     sources: ProviderSources
     catalog: ProviderCatalog
@@ -397,6 +408,8 @@ class ProviderSettingsCreate(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+    bedrock_api_key: str | None = None
+    bedrock_region: str | None = None
 
 
 class ProviderSettingsUpdate(BaseModel):
@@ -414,6 +427,34 @@ class ProviderSettingsUpdate(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+    bedrock_api_key: str | None = None
+    # null clears the override (back to .env).
+    bedrock_region: str | None = None
+
+
+class BedrockModelRead(BaseModel):
+    """One entry of a region's Bedrock models (specs/013-bedrock-models, FR-002)."""
+
+    # What a task calls: a model ID or a cross-region inference profile ID.
+    id: str
+    name: str
+    provider: str
+    accepts_images: bool
+    legacy: bool
+    # None: the key couldn't check the account's access.
+    available: bool | None
+    reason: str | None = None
+    model_id: str
+
+
+class BedrockModelsRead(BaseModel):
+    """GET /api/settings/providers/bedrock/models."""
+
+    region: str
+    fetched_at: datetime
+    availability_checked: bool
+    chat: list[BedrockModelRead]
+    embedding: list[BedrockModelRead]
 
 
 class SearchResultRead(BaseModel):

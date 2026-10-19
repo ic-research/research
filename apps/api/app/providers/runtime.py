@@ -189,6 +189,19 @@ class ProviderRuntime:
         return task not in self.task_models
 
 
+def providers_ready(runtime: ProviderRuntime) -> dict[str, bool]:
+    """Which providers a model can be chosen from: those with a key, and for
+    Bedrock a key and a region (specs/013-bedrock-models, scenario 2.3)."""
+    return {
+        "openai": runtime.openai_api_key is not None,
+        "anthropic": runtime.anthropic_api_key is not None,
+        "openrouter": runtime.openrouter_api_key is not None,
+        "gemini": runtime.gemini_api_key is not None,
+        "voyage": runtime.voyage_api_key is not None,
+        "bedrock": runtime.bedrock_api_key is not None and runtime.bedrock_region is not None,
+    }
+
+
 _runtime: ProviderRuntime | None = None
 
 
