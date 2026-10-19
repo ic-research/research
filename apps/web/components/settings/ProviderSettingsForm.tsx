@@ -8,23 +8,21 @@ import {
   type KeyId,
   type SavedKey,
 } from "@/components/settings/ConnectionsSection";
-import { type BedrockList, type Choice, FIELD } from "@/components/settings/ModelPicker";
+import { type BedrockList, type Choice } from "@/components/settings/ModelPicker";
+import { EmbeddingsSection } from "@/components/settings/EmbeddingsSection";
 import { ModelsSection, TASKS } from "@/components/settings/ModelsSection";
-import { SegmentedControl } from "@/components/settings/SegmentedControl";
 import {
   getBedrockModels,
   getProviderSettings,
   ProviderSettingsError,
   resetProviderSettings,
   TASK_IDS,
-  type CatalogProvider,
   type ProviderSettingsRead,
   type ProviderSettingsWrite,
   type TaskId,
   updateProviderSettings,
 } from "@/lib/api";
 
-const CUSTOM = "__custom__";
 const KEY_IDS: KeyId[] = ["openai", "anthropic", "openrouter", "gemini", "bedrock"];
 const NO_DRAFTS = Object.fromEntries(KEY_IDS.map((id) => [id, { value: "", clearing: false }])) as Record<
   KeyId,
@@ -36,9 +34,6 @@ export function ProviderSettingsForm() {
   const [loaded, setLoaded] = useState<ProviderSettingsRead | null>(null);
   const [defaultChoice, setDefaultChoice] = useState<Choice>({ provider: "", model: "", accepts_images: null });
   const [overrides, setOverrides] = useState<Record<TaskId, Choice | null>>(NO_OVERRIDES);
-  const [embeddingProvider, setEmbeddingProvider] = useState("");
-  const [embeddingModel, setEmbeddingModel] = useState("");
-  const [embeddingCustom, setEmbeddingCustom] = useState(false);
   const [drafts, setDrafts] = useState<Record<KeyId, KeyDraft>>(NO_DRAFTS);
   const [region, setRegion] = useState("");
   // The listing is tagged with the key and region it was fetched for.
@@ -68,9 +63,6 @@ export function ProviderSettingsForm() {
         }),
       ) as Record<TaskId, Choice | null>,
     );
-    setEmbeddingProvider(data.embedding_provider);
-    setEmbeddingModel(data.embedding_model_name);
-    setEmbeddingCustom(!inCatalog(data.catalog.embedding, data.embedding_provider, data.embedding_model_name));
     setDrafts(NO_DRAFTS);
     setRegion(data.bedrock_region ?? "");
     setSaved(false);
@@ -139,10 +131,6 @@ export function ProviderSettingsForm() {
 
   const chatCatalog = useMemo(() => loaded?.catalog.chat ?? [], [loaded]);
   const embeddingCatalog = useMemo(() => loaded?.catalog.embedding ?? [], [loaded]);
-  const embeddingModels = useMemo(
-    () => listedModels(embeddingCatalog, embeddingProvider),
-    [embeddingCatalog, embeddingProvider],
-  );
   const ready = useMemo(() => loaded?.providers_ready ?? {}, [loaded]);
   const choosable = useMemo(() => {
     const typed = (id: KeyId) => drafts[id].value.trim() !== "";
@@ -180,10 +168,6 @@ export function ProviderSettingsForm() {
       setError(`Choose a model for ${missing.title}, or let it use the default.`);
       return;
     }
-    if (!embeddingModel.trim()) {
-      setError("Choose a model for retrieval.");
-      return;
-    }
     setStatus("saving");
     setError(null);
     setSaved(false);
@@ -192,8 +176,6 @@ export function ProviderSettingsForm() {
         chat_provider: defaultChoice.provider,
         chat_model_name: defaultChoice.model.trim(),
         chat_model_accepts_images: defaultChoice.accepts_images,
-        embedding_provider: embeddingProvider,
-        embedding_model_name: embeddingModel.trim(),
         tasks: Object.fromEntries(
           TASK_IDS.map((id) => {
             const own = overrides[id];
@@ -257,36 +239,11 @@ export function ProviderSettingsForm() {
         onOverride={(task, choice) => setOverrides((current) => ({ ...current, [task]: choice }))}
       />
 
-      <RetrievalSection
-        providers={ensureCurrentProvider(embeddingCatalog, embeddingProvider)}
-        selectedProvider={embeddingProvider}
-        models={embeddingModels}
-        modelName={embeddingModel}
-        custom={embeddingCustom}
-        note={
-          embeddingProvider === "voyage"
-            ? "Voyage is set from the environment. Switch to OpenAI to override."
-            : undefined
-        }
-        onProvider={(id) => {
-          setEmbeddingProvider(id);
-          const listed = listedModels(embeddingCatalog, id);
-          if (!listed.includes(embeddingModel)) {
-            setEmbeddingModel(listed[0] ?? embeddingModel);
-            setEmbeddingCustom(listed.length === 0);
-          } else {
-            setEmbeddingCustom(false);
-          }
-        }}
-        onSelectModel={(name) => {
-          if (name === CUSTOM) {
-            setEmbeddingCustom(true);
-            return;
-          }
-          setEmbeddingCustom(false);
-          setEmbeddingModel(name);
-        }}
-        onCustomModel={setEmbeddingModel}
+      <EmbeddingsSection
+        catalog={embeddingCatalog}
+        ready={ready}
+        bedrock={bedrock}
+        providerLabels={providerLabels}
       />
 
       <ConnectionsSection
@@ -334,7 +291,7 @@ export function ProviderSettingsForm() {
 async function listBedrock(refresh: boolean): Promise<BedrockList> {
   try {
     const data = await getBedrockModels(refresh);
-    return { status: "ready", region: data.region, chat: data.chat, embeddingCount: data.embedding.length };
+    return { status: "ready", region: data.region, chat: data.chat, embedding: data.embedding };
   } catch (err) {
     return {
       status: "error",
@@ -343,94 +300,3 @@ async function listBedrock(refresh: boolean): Promise<BedrockList> {
   }
 }
 
-function inCatalog(catalog: CatalogProvider[], provider: string, name: string): boolean {
-  return catalog.find((item) => item.id === provider)?.models.some((model) => model.id === name) ?? false;
-}
-
-function listedModels(catalog: CatalogProvider[], provider: string): string[] {
-  return catalog.find((item) => item.id === provider)?.models.map((model) => model.id) ?? [];
-}
-
-function ensureCurrentProvider(catalog: CatalogProvider[], current: string): CatalogProvider[] {
-  if (!current || catalog.some((item) => item.id === current)) return catalog;
-  return [...catalog, { id: current, label: current, models: [] }];
-}
-
-/** Embeddings for indexing and search. Changing them safely is T013/T014. */
-function RetrievalSection({
-  note,
-  providers,
-  selectedProvider,
-  models,
-  modelName,
-  custom,
-  onProvider,
-  onSelectModel,
-  onCustomModel,
-}: {
-  note?: string;
-  providers: CatalogProvider[];
-  selectedProvider: string;
-  models: string[];
-  modelName: string;
-  custom: boolean;
-  onProvider: (id: string) => void;
-  onSelectModel: (name: string) => void;
-  onCustomModel: (name: string) => void;
-}) {
-  return (
-    <section aria-labelledby="retrieval-heading">
-      <h2 id="retrieval-heading" className="text-base font-semibold text-foreground">
-        Retrieval
-      </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        The embedding model that indexes your papers for Chat and search.
-      </p>
-
-      <div className="mt-5 grid gap-x-8 gap-y-3 border-y border-border py-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
-        <div>
-          <h3 className="text-sm font-medium text-foreground">Embeddings</h3>
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Indexing and search.</p>
-        </div>
-        <div className="space-y-3">
-          {providers.length > 1 && (
-            <SegmentedControl
-              ariaLabel="Retrieval provider"
-              value={selectedProvider}
-              onChange={onProvider}
-              options={providers.map((provider) => ({ id: provider.id, label: provider.label }))}
-            />
-          )}
-          <div className="flex flex-wrap gap-2">
-            {providers.length === 1 && (
-              <p className="flex h-[38px] items-center pr-2 text-sm text-foreground">{providers[0].label}</p>
-            )}
-            <select
-              aria-label="Retrieval model"
-              className={`${FIELD} min-w-[14rem] flex-1`}
-              value={custom ? CUSTOM : modelName}
-              onChange={(event) => onSelectModel(event.target.value)}
-            >
-              {models.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-              <option value={CUSTOM}>Custom…</option>
-            </select>
-          </div>
-          {custom && (
-            <input
-              className={FIELD}
-              value={modelName}
-              onChange={(event) => onCustomModel(event.target.value)}
-              placeholder="Model id"
-              aria-label="Custom retrieval model"
-            />
-          )}
-          {note && <p className="text-xs text-muted-foreground">{note}</p>}
-        </div>
-      </div>
-    </section>
-  );
-}

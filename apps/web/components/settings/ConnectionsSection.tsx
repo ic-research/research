@@ -159,7 +159,7 @@ function BedrockStatus({
         <span>
           Connected ·{" "}
           <span className="tabular-nums">
-            {bedrock.chat.length} chat and {bedrock.embeddingCount} embedding models
+            {bedrock.chat.length} chat and {bedrock.embedding.length} embedding models
           </span>{" "}
           in {bedrock.region}
         </span>

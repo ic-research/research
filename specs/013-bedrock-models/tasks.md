@@ -410,12 +410,35 @@
       - no PUT guard, the PUT not switching.
       - Two were missed at first: no test cancelled during the last paper, and the runtime check ran after a GET that refreshes it. Both tests were added or reordered.
     - **Real Postgres** (a throwaway database in a throwaway api container, from /tmp, storage stubbed): adoption of `document_chunks` with 3 papers; a cancel made in another session and transaction stopping the job after its second paper; a resume embedding only the missing paper; activation and switching back flipping the one-active index cleanly. The database was dropped.
-- [ ] T014 Embeddings UI:
+- [x] T014 Embeddings UI:
   - **Confirmation dialog:** paper and passage counts, and "billed by the provider".
   - **Progress bar:** polled while a build runs.
   - **On failure:** the reason, how far it got, and a Resume button.
   - **Instant switch back:** no dialog when no re-indexing is needed.
   - **Playwright** in `settings-embeddings.spec.ts`.
+  - **Done 2026-10-20.** `EmbeddingsSection` replaces the old Retrieval column, and the main Save no longer sends the embedding model at all.
+    - **The section shows:**
+      - "In use · OpenAI · text-embedding-3-large", with the paper and passage counts.
+      - **Change model:** a provider select (a provider without a key is disabled) and a model: curated, Bedrock's own embedding models in the searchable listbox (exported from `ModelPicker`), or an ID.
+        - A hint says whether switching is instant (that model's index holds every paper), needs confirming, or is the model in use, in which case Switch is disabled.
+      - **The confirmation:** inline (`role="group"`, "Confirm re-indexing"), not a dialog (plan updated). It reads "Switching to Amazon Bedrock · Titan Text Embeddings V2 re-indexes 3 papers (6 passages), which the provider bills for. Search and Chat keep using OpenAI · text-embedding-3-large until it's done.", with **Re-index 3 papers** and **Not now**. It's composed in the page from the API's counts, so it uses the friendly names, not the raw model ID.
+      - **While building:** "Building the … index", "2 of 3 papers", a progress bar (`role="progressbar"` with values), "Search and Chat use … until it's done", and **Stop** (switching back to the model in use, which cancels the build). It polls every 2 s, keyed on the build's id, and reports "Re-indexed. … is now in use." when the build takes over.
+      - **A stopped build:** "The … index stopped at 2 of 3 papers. … is still in use.", the explained error, and **Resume**.
+      - Errors (such as an unready provider) appear in the section's status line.
+    - **Bedrock's listing** now keeps its embedding models, not just their count.
+    - **Test mocks:** `settingsMocks` gained a phase-driven `/settings/embeddings` mock with switch and resume. Counting requests broke under React's development double-run of effects, which fetched twice on load.
+    - **Screenshots** (mocked): the confirmation, building (dark and light) and stopped. All checked.
+    - **Tests:** 8 in `settings-embeddings.spec.ts`:
+      - the model in use;
+      - confirm (and Not now), build with polling progress, take over;
+      - an instant switch back to a current index;
+      - the model in use not switchable;
+      - a stopped build resuming the right index;
+      - Stop switching back;
+      - an unready provider disabled and a refused switch explained;
+      - Save never sending the embedding model.
+    - **Mutation checks:** 7 rules, all caught: skipping the confirmation, no polling, resuming the wrong index, Stop switching elsewhere, the model in use switchable, a wrong instant hint, an unready provider choosable.
+    - **Suites:** e2e 176/176, and `tsc` and lint clean.
 
 ## Verification
 

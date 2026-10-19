@@ -24,7 +24,7 @@ export interface Choice {
 export type BedrockList =
   | { status: "off" }
   | { status: "loading" }
-  | { status: "ready"; region: string; chat: BedrockModel[]; embeddingCount: number }
+  | { status: "ready"; region: string; chat: BedrockModel[]; embedding: BedrockModel[] }
   | { status: "error"; message: string };
 
 /**
@@ -233,7 +233,7 @@ function BedrockModelField({
   );
 }
 
-function BedrockListbox({
+export function BedrockListbox({
   label,
   entries,
   selectedId,

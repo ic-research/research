@@ -840,3 +840,69 @@ export async function resetProviderSettings(): Promise<void> {
     await parseProviderSettingsError(response, "Could not reset model settings.");
   }
 }
+
+/** One embedding model's index (specs/013-bedrock-models, User Story 4). */
+export interface EmbeddingIndexRead {
+  id: string;
+  provider: string;
+  model: string;
+  status: "ready" | "building" | "failed" | "cancelled";
+  active: boolean;
+  documents_total: number;
+  documents_done: number;
+  error: string | null;
+  /** Holds every ready paper: switching to it needs no re-indexing. */
+  current: boolean;
+  similarity_cutoff: number;
+}
+
+export interface EmbeddingSettingsRead {
+  active: EmbeddingIndexRead;
+  /** A build in progress, or the last one that stopped. */
+  building: EmbeddingIndexRead | null;
+  indexes: EmbeddingIndexRead[];
+  papers: number;
+  passages: number;
+}
+
+export async function getEmbeddingSettings(): Promise<EmbeddingSettingsRead> {
+  const response = await fetch(`${API_BASE_URL}/api/settings/embeddings`);
+  if (!response.ok) await parseProviderSettingsError(response, "Could not load the embedding model.");
+  return response.json();
+}
+
+/** A switch either happened, is building, or needs confirming first. */
+export type EmbeddingSwitchResult =
+  | { kind: "switched" | "building"; state: EmbeddingSettingsRead }
+  | { kind: "confirm"; message: string; papers: number; passages: number };
+
+export async function switchEmbeddingModel(
+  provider: string,
+  model: string,
+  confirm = false,
+): Promise<EmbeddingSwitchResult> {
+  const response = await fetch(`${API_BASE_URL}/api/settings/embeddings/switch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider, model, confirm }),
+  });
+  if (response.status === 409) {
+    const body = await response.json().catch(() => null);
+    if (body?.error === "confirm_reindex") {
+      return { kind: "confirm", message: body.message, papers: body.papers, passages: body.passages };
+    }
+    throw new ProviderSettingsError(body?.message ?? "Could not change the embedding model.", body?.error ?? null);
+  }
+  if (!response.ok) await parseProviderSettingsError(response, "Could not change the embedding model.");
+  return { kind: response.status === 202 ? "building" : "switched", state: await response.json() };
+}
+
+export async function resumeEmbeddingBuild(indexId: string): Promise<EmbeddingSettingsRead> {
+  const response = await fetch(`${API_BASE_URL}/api/settings/embeddings/resume`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ index_id: indexId }),
+  });
+  if (!response.ok) await parseProviderSettingsError(response, "Could not resume the build.");
+  return response.json();
+}

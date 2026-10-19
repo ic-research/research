@@ -23,9 +23,38 @@ export const CATALOG = {
     { id: "bedrock", label: "Amazon Bedrock", models: [], live: true },
   ],
   embedding: [
-    { id: "openai", label: "OpenAI", models: [{ id: "text-embedding-3-large", label: "text-embedding-3-large" }] },
+    {
+      id: "openai",
+      label: "OpenAI",
+      models: [
+        { id: "text-embedding-3-large", label: "text-embedding-3-large" },
+        { id: "text-embedding-3-small", label: "text-embedding-3-small" },
+      ],
+    },
+    { id: "bedrock", label: "Amazon Bedrock", models: [], live: true },
   ],
 };
+
+export function embeddingIndex(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "index-large",
+    provider: "openai",
+    model: "text-embedding-3-large",
+    status: "ready",
+    active: true,
+    documents_total: 3,
+    documents_done: 3,
+    error: null,
+    current: true,
+    similarity_cutoff: 0.38,
+    ...overrides,
+  };
+}
+
+export function embeddingState(overrides: Record<string, unknown> = {}) {
+  const active = embeddingIndex();
+  return { active, building: null, indexes: [active], papers: 3, passages: 6, ...overrides };
+}
 
 function entry(id: string, name: string, provider: string, extra: Record<string, unknown> = {}) {
   return {
@@ -109,7 +138,11 @@ export interface Sent {
   puts: Record<string, unknown>[];
   tests: Record<string, unknown>[];
   listings: string[];
+  switches: Record<string, unknown>[];
+  resumes: Record<string, unknown>[];
 }
+
+type Reply = { status: number; json: unknown };
 
 /** Routes the Settings API. `onPut` returns the settings after a save. */
 export async function mockSettings(
@@ -125,14 +158,21 @@ export async function mockSettings(
       latency_ms: 840,
       message: null as string | null,
     }),
+    embeddings = embeddingState(),
+    onSwitch = () => ({ status: 200, json: embeddingState() }),
+    onResume = () => ({ status: 202, json: embeddingState() }),
   }: {
     initial?: ReturnType<typeof settings>;
     onPut?: (body: Record<string, unknown>, current: ReturnType<typeof settings>) => ReturnType<typeof settings>;
     models?: (url: string) => { status: number; json: unknown };
     test?: (body: Record<string, unknown>) => Record<string, unknown>;
+    /** What GET /settings/embeddings answers, now. */
+    embeddings?: unknown | (() => unknown);
+    onSwitch?: (body: Record<string, unknown>) => Reply;
+    onResume?: (body: Record<string, unknown>) => Reply;
   } = {},
 ): Promise<Sent> {
-  const sent: Sent = { puts: [], tests: [], listings: [] };
+  const sent: Sent = { puts: [], tests: [], listings: [], switches: [], resumes: [] };
   let current = initial;
   await page.route("**/api/settings/providers/bedrock/models*", async (route: Route) => {
     sent.listings.push(route.request().url());
@@ -143,6 +183,21 @@ export async function mockSettings(
     const body = route.request().postDataJSON();
     sent.tests.push(body);
     await route.fulfill({ json: test(body) });
+  });
+  await page.route("**/api/settings/embeddings", async (route: Route) => {
+    await route.fulfill({ json: typeof embeddings === "function" ? embeddings() : embeddings });
+  });
+  await page.route("**/api/settings/embeddings/switch", async (route: Route) => {
+    const body = route.request().postDataJSON();
+    sent.switches.push(body);
+    const { status, json } = onSwitch(body);
+    await route.fulfill({ status, json });
+  });
+  await page.route("**/api/settings/embeddings/resume", async (route: Route) => {
+    const body = route.request().postDataJSON();
+    sent.resumes.push(body);
+    const { status, json } = onResume(body);
+    await route.fulfill({ status, json });
   });
   await page.route("**/api/settings/providers", async (route: Route) => {
     if (route.request().method() === "PUT") {

@@ -151,7 +151,7 @@ The work splits into three layers:
       - A saved choice the region no longer lists is flagged.
     - **`EmbeddingsSection`:**
       - It shows the active model.
-      - Changing it opens a confirmation dialog: N papers, M passages, "billed by the provider".
+      - Changing it asks for confirmation inline, in the section, rather than in a dialog. The craft floor rules out a modal for a task that needs neither interruption nor protected focus. It shows N papers, M passages and "billed by the provider". (Changed in T014.)
       - While building it shows a progress bar.
       - If the build failed, it shows why it stopped, how far it got, and a Resume button.
       - Building progress is polled every 2 s while a build runs.
