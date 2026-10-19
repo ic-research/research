@@ -186,6 +186,8 @@ def _cause(exc: BaseException) -> str:
         cause = find(exc)
         if cause:
             return cause
+    if isinstance(exc, TimeoutError):
+        return _TIMED_OUT
     if isinstance(exc, ValueError) and str(exc):
         # The factories' own messages, e.g. a missing key or region.
         return str(exc)

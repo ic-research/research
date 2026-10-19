@@ -93,6 +93,8 @@ PROVIDER_CATALOG: dict[str, list[dict[str, Any]]] = {
         {"id": "anthropic", "label": "Anthropic", "models": _chat_models("anthropic")},
         {"id": "openrouter", "label": "OpenRouter", "models": _chat_models("openrouter")},
         {"id": "gemini", "label": "Gemini", "models": _chat_models("gemini")},
+        # Listed from the account (GET /settings/providers/bedrock/models).
+        {"id": "bedrock", "label": "Amazon Bedrock", "models": [], "live": True},
     ],
     "embedding": [
         {"id": "openai", "label": "OpenAI", "models": _models("openai", EMBEDDING_MODEL_CATALOG)},

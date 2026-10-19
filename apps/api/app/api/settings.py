@@ -1,9 +1,13 @@
 import asyncio
+import copy
 import logging
+import time
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_session
@@ -13,19 +17,32 @@ from app.models.schemas import (
     ProviderSettingsCreate,
     ProviderSettingsRead,
     ProviderSettingsUpdate,
+    ProviderTestRead,
+    ProviderTestRequest,
+    TaskModelRead,
+    TaskModelWrite,
 )
 from app.providers.bedrock_catalog import (
     BedrockConnectionError,
     bedrock_regions,
     list_bedrock_models,
 )
+from app.providers.errors import PROVIDER_LABELS, describe_failure, require_structured
+from app.providers.llm import build_chat_model
 from app.providers.runtime import (
+    CHAT_MODEL_CATALOG,
     CHAT_PROVIDERS,
+    DEFAULT_TASK,
     EMBEDDING_PROVIDERS,
     NO_EMBEDDING_CHAT_PROVIDERS,
     PROVIDER_CATALOG,
+    TASKS,
+    ModelChoice,
     ProviderRuntime,
+    catalog_accepts_images,
+    env_runtime,
     mask_secret,
+    merge_runtime,
     nonempty,
     providers_ready,
     refresh_provider_runtime,
@@ -96,6 +113,16 @@ def _to_read(runtime: ProviderRuntime) -> ProviderSettingsRead:
         bedrock_region=runtime.bedrock_region,
         bedrock_regions=bedrock_regions(),
         providers_ready=providers_ready(runtime),
+        default_accepts_images=runtime.default_choice().accepts_images,
+        tasks={
+            task: TaskModelRead(
+                provider=runtime.model_for(task).provider,
+                model=runtime.model_for(task).model,
+                accepts_images=runtime.model_for(task).accepts_images,
+                follows_default=runtime.follows_default(task),
+            )
+            for task in TASKS
+        },
         has_user_overrides=runtime.has_user_overrides,
         sources=runtime.sources,
         catalog=PROVIDER_CATALOG,
@@ -123,6 +150,77 @@ def _apply_key(row: ProviderSettings, field: str, value: str | None, fields_set:
     if stripped == "":
         return
     setattr(row, field, stripped)
+
+
+def _snapshot(row: ProviderSettings) -> dict:
+    return {
+        column.key: copy.deepcopy(getattr(row, column.key))
+        for column in sa_inspect(ProviderSettings).columns
+    }
+
+
+def _restore(row: ProviderSettings, values: dict) -> None:
+    for key, value in values.items():
+        setattr(row, key, value)
+
+
+def _apply_tasks(
+    row: ProviderSettings, tasks: dict[str, TaskModelWrite | None]
+) -> JSONResponse | None:
+    """Per-task overrides (specs/013-bedrock-models, FR-004): null follows the
+    default again; tasks left out keep what they have."""
+    stored = dict(row.task_models or {})
+    for task, choice in tasks.items():
+        if task not in TASKS:
+            return _invalid(
+                f"Unknown task {task!r}. Choose chat, writing, evaluate or extend.",
+                error="invalid_task",
+            )
+        if choice is None:
+            stored.pop(task, None)
+            continue
+        provider = _validate_chat_provider(choice.provider.strip())
+        if isinstance(provider, JSONResponse):
+            return provider
+        model = _validate_model_name(choice.model, f"{task} model")
+        if isinstance(model, JSONResponse):
+            return model
+        # The curated catalog answers for its own providers; for Bedrock, what
+        # the live list said when the model was chosen.
+        images = (
+            catalog_accepts_images(provider, model)
+            if provider in CHAT_MODEL_CATALOG
+            else choice.accepts_images
+        )
+        stored[task] = {"provider": provider, "model": model, "accepts_images": images}
+    row.task_models = stored or None
+    return None
+
+
+def _not_ready(provider: str) -> JSONResponse:
+    if provider == "bedrock":
+        message = "Bedrock isn't set up yet. Add a Bedrock API key and a region under Keys first."
+    else:
+        label = PROVIDER_LABELS.get(provider, provider)
+        message = f"{label} has no API key yet. Add one under Keys first."
+    return _invalid(message, error="provider_not_ready")
+
+
+def _check_ready(row: ProviderSettings, body: ProviderSettingsUpdate) -> JSONResponse | None:
+    """A model can only be chosen from a provider with a key (scenario 2.3).
+    Only the choices this request makes are checked: clearing a key is allowed."""
+    runtime = merge_runtime(env_runtime(), row)
+    ready = providers_ready(runtime)
+    chosen: list[str] = []
+    if {"chat_provider", "chat_model_name"} & body.model_fields_set:
+        chosen.append(runtime.chat_provider)
+    for task, choice in (body.tasks or {}).items():
+        if choice is not None:
+            chosen.append(runtime.model_for(task).provider)
+    for provider in chosen:
+        if not ready.get(provider, False):
+            return _not_ready(provider)
+    return None
 
 
 async def _persist(session: AsyncSession, row: ProviderSettings) -> ProviderSettingsRead:
@@ -184,6 +282,8 @@ async def create_provider_settings(
     row.gemini_api_key = nonempty(body.gemini_api_key)
     row.bedrock_api_key = nonempty(body.bedrock_api_key)
     row.bedrock_region = region
+    if not providers_ready(merge_runtime(env_runtime(), row)).get(chat_provider, False):
+        return _not_ready(chat_provider)
     session.add(row)
     return await _persist(session, row)
 
@@ -193,12 +293,24 @@ async def update_provider_settings(
     body: ProviderSettingsUpdate,
     session: AsyncSession = Depends(get_session),
 ):
-    fields_set = body.model_fields_set
     row = await session.get(ProviderSettings, SINGLETON_ID)
     if row is None:
         row = _new_row()
         session.add(row)
 
+    # A refused request changes nothing: the row is put back as it was.
+    before = _snapshot(row)
+    error = _apply_update(row, body)
+    if error is None:
+        error = _check_ready(row, body)
+    if error is not None:
+        _restore(row, before)
+        return error
+    return await _persist(session, row)
+
+
+def _apply_update(row: ProviderSettings, body: ProviderSettingsUpdate) -> JSONResponse | None:
+    fields_set = body.model_fields_set
     if "chat_provider" in fields_set:
         value = nonempty(body.chat_provider)
         if value is not None:
@@ -255,7 +367,15 @@ async def update_provider_settings(
         else:
             _apply_non_key(row, "bedrock_region", None)
 
-    return await _persist(session, row)
+    if "chat_provider" in fields_set or "chat_model_name" in fields_set:
+        # The flag belongs to the model it was sent with.
+        row.chat_model_accepts_images = body.chat_model_accepts_images
+
+    if "tasks" in fields_set and body.tasks is not None:
+        error = _apply_tasks(row, body.tasks)
+        if error is not None:
+            return error
+    return None
 
 
 # A refused or expired key and a wrong region are the researcher's to fix;
@@ -299,6 +419,60 @@ async def get_bedrock_models(refresh: bool = False, session: AsyncSession = Depe
         availability_checked=catalog.availability_checked,
         chat=[entry.as_dict() for entry in catalog.chat],
         embedding=[entry.as_dict() for entry in catalog.embedding],
+    )
+
+
+class _Ping(BaseModel):
+    ok: bool = Field(description="Always true.")
+
+
+PING_PROMPT = "This is a connection test. Answer with ok set to true."
+TEST_TIMEOUT_SECONDS = 60
+
+
+@router.post("/settings/providers/test", response_model=ProviderTestRead)
+async def test_provider(body: ProviderTestRequest, session: AsyncSession = Depends(get_session)):
+    """One minimal structured request through the same factory the task uses
+    (specs/013-bedrock-models, FR-008). Billed, but tiny. A failed test is a
+    result, not an error: it answers 200 with what the provider said."""
+    runtime = await refresh_provider_runtime(session)
+    task = body.task or DEFAULT_TASK
+    if task not in (*TASKS, DEFAULT_TASK):
+        return _invalid(
+            f"Unknown task {task!r}. Choose chat, writing, evaluate or extend.",
+            error="invalid_task",
+        )
+    if body.provider is not None or body.model is not None:
+        provider, model = nonempty(body.provider), nonempty(body.model)
+        if provider is None or model is None:
+            return _invalid("Give both a provider and a model to test.", error="invalid_model")
+        checked = _validate_chat_provider(provider)
+        if isinstance(checked, JSONResponse):
+            return checked
+        choice = ModelChoice(checked, model)
+    else:
+        choice = runtime.model_for(task)
+    if not providers_ready(runtime).get(choice.provider, False):
+        return _not_ready(choice.provider)
+
+    started = time.monotonic()
+    try:
+        structured = build_chat_model(choice).with_structured_output(_Ping)
+        require_structured(
+            await asyncio.wait_for(structured.ainvoke(PING_PROMPT), TEST_TIMEOUT_SECONDS)
+        )
+    except Exception as exc:  # noqa: BLE001 - every failure is the test's answer
+        return ProviderTestRead(
+            ok=False,
+            provider=choice.provider,
+            model=choice.model,
+            message=describe_failure(exc, task, choice),
+        )
+    return ProviderTestRead(
+        ok=True,
+        provider=choice.provider,
+        model=choice.model,
+        latency_ms=round((time.monotonic() - started) * 1000),
     )
 
 

@@ -352,6 +352,8 @@ class CatalogProvider(BaseModel):
     id: str
     label: str
     models: list[CatalogModel]
+    # The models come from the account, live (Bedrock), not from this list.
+    live: bool = False
 
 
 class ProviderCatalog(BaseModel):
@@ -394,6 +396,10 @@ class ProviderSettingsRead(BaseModel):
     bedrock_regions: list[str] = []
     # Which providers can be chosen: a key set (Bedrock: a key and a region).
     providers_ready: dict[str, bool] = {}
+    # Whether the default model reads images; None when unknown.
+    default_accepts_images: bool | None = None
+    # Each AI task's model: its own, or the default's (specs/013, FR-004).
+    tasks: dict[str, "TaskModelRead"] = {}
     has_user_overrides: bool
     sources: ProviderSources
     catalog: ProviderCatalog
@@ -410,6 +416,20 @@ class ProviderSettingsCreate(BaseModel):
     gemini_api_key: str | None = None
     bedrock_api_key: str | None = None
     bedrock_region: str | None = None
+
+
+class TaskModelRead(BaseModel):
+    provider: str
+    model: str
+    accepts_images: bool | None = None
+    follows_default: bool
+
+
+class TaskModelWrite(BaseModel):
+    provider: str
+    model: str
+    # From the live Bedrock list; the curated catalog answers for its own models.
+    accepts_images: bool | None = None
 
 
 class ProviderSettingsUpdate(BaseModel):
@@ -430,6 +450,28 @@ class ProviderSettingsUpdate(BaseModel):
     bedrock_api_key: str | None = None
     # null clears the override (back to .env).
     bedrock_region: str | None = None
+    # Whether the default model reads images, sent with a Bedrock default.
+    chat_model_accepts_images: bool | None = None
+    # Per-task overrides; a task set to null follows the default again, and
+    # tasks left out keep what they have.
+    tasks: dict[str, TaskModelWrite | None] | None = None
+
+
+class ProviderTestRequest(BaseModel):
+    """POST /api/settings/providers/test: a saved task's model, or a choice not
+    saved yet (provider and model), or the default when neither is given."""
+
+    task: str | None = None
+    provider: str | None = None
+    model: str | None = None
+
+
+class ProviderTestRead(BaseModel):
+    ok: bool
+    provider: str
+    model: str
+    latency_ms: int | None = None
+    message: str | None = None
 
 
 class BedrockModelRead(BaseModel):
@@ -539,3 +581,6 @@ class HighlightsPut(BaseModel):
     """PUT /api/documents/{id}/highlights request body — replaces the document's marks."""
 
     highlights: list[HighlightMark]
+
+
+ProviderSettingsRead.model_rebuild()

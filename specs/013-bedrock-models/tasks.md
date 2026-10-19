@@ -206,7 +206,7 @@
       - a real explainer search failure;
       - the generate route's 502 naming the task with the key hidden.
     - **Mutation checks:** 13 rules, all caught: no redaction, the task's override ignored, the embedding failure as chat, throttling, use-case, Marketplace and profile hints unmapped, expiry by message, truncation, SDK names, `None` passing, the writer back on `str(exc)`, and the search failure not wrapped. The last was missed at first, until the explainer test was added.
-- [ ] T009 Settings API for tasks (FR-004, FR-007, FR-008):
+- [x] T009 Settings API for tasks (FR-004, FR-007, FR-008):
   - **Read:** `tasks` (the resolved choice, and whether the task follows the default) and `default_accepts_images`.
   - **Write:** `PUT tasks`, where a task set to `null` follows the default. It returns 422 `provider_not_ready` for a provider without a key.
   - **Test:** `POST /settings/providers/test` for a saved task or an unsaved choice, using one minimal structured request through the factory.
@@ -214,6 +214,32 @@
     - a pre-feature row reads every task as following the default;
     - overrides round-trip;
     - Test reports success and the `describe_failure` text, using a stub model, with no live call.
+  - **Done 2026-10-19.**
+    - **Read:** `GET` returns `tasks`: each task's resolved provider, model, `accepts_images` and `follows_default`. It also returns `default_accepts_images`.
+    - **Bedrock in the catalog:** it's now listed with `live: true` and no curated models. The UI reads its models from the account.
+    - **Write:** `PUT tasks` takes `{task: {provider, model, accepts_images} | null}`.
+      - `null` follows the default again, and tasks left out keep what they have.
+      - The image flag comes from the curated catalog for its own providers (a custom ID is unknown). For Bedrock it's what the client sends from the live list.
+      - `chat_model_accepts_images` travels with a default model and resets when the model changes.
+    - **Readiness (scenario 2.3):** a default or task can only be set to a provider that's ready, otherwise 422 `provider_not_ready` naming the provider. A key sent in the same request counts. Only the choices a request makes are checked, so clearing a key a task uses is allowed, and that task then fails with T008's message. `POST` checks its default too.
+    - **A refused PUT changes nothing:** the row is snapshotted and restored on any error. Before, a validation error halfway through left earlier fields changed in the session; the real database never committed them, but the test session kept them.
+    - **Test:** `POST /settings/providers/test {task?, provider?, model?}` runs one structured request (`_Ping`) through `build_chat_model`, with a 60 s timeout.
+      - Success: 200 `{ok: true, latency_ms}`.
+      - Failure: 200 `{ok: false, message}` from `describe_failure`, covering throttling, access, a missing structured answer and timeouts. `TimeoutError` is now mapped too.
+      - Unknown tasks, half-given choices, unknown providers and unready providers are 422s without building a model. Testing never saves.
+    - **Tests:** 21 in `test_settings_tasks_api.py`, all on a stub model. The existing catalog test now expects bedrock.
+    - **Mutation checks:** 16 rules, all caught:
+      - no restore;
+      - no readiness check, or none for tasks;
+      - clearing keys blocked;
+      - `null` not clearing;
+      - left-out tasks dropped;
+      - the client's image flag beating the catalog;
+      - unknown tasks accepted;
+      - the flag kept across a model change;
+      - `POST` skipping readiness;
+      - Test ignoring the task, skipping readiness, having no timeout, accepting `None`, or returning the raw error;
+      - `follows_default` ignored.
 - [ ] T010 Settings UI: Connections and Models (User Stories 1 and 2). Use the `impeccable` workflow (read the Settings page first, then a batched screenshot round).
   - **`ConnectionsSection`:**
     - Bedrock key and region select, with a status line: connected with counts, or the specific error;
