@@ -299,3 +299,119 @@ def _removed_entry(document_id: str) -> Entry:
         "missing_details": False,
         "removed": True,
     }
+
+
+# --- Adjacent citations (specs/012-merged-citations) ---------------------------
+
+
+class GroupMarker(TypedDict):
+    number: int
+    document_id: str
+    page: int
+
+
+class Segment(TypedDict):
+    """What one marker of a run displays. `target` is the citation that text
+    stands for, which a click opens; None when the marker shows nothing (a
+    duplicate, or a number inside a range)."""
+
+    text: str
+    target: GroupMarker | None
+
+
+REMOVED_NAME = "source removed"
+# Three or more consecutive numbers read as a range: [1–3].
+MIN_RANGE = 3
+
+
+def group_citations(
+    markers: list[GroupMarker],
+    style: CitationStyle,
+    names: dict[str, str],
+    order: dict[str, int],
+) -> list[Segment]:
+    """How a run of adjacent citation markers reads, one segment per marker
+    in document order: the k-th marker shows the k-th citation of the group
+    as sorted, so the text at each spot is a citation its click opens
+    (FR-005). `names` are the in-text names (`citation_display`); `order`
+    ranks papers as References does. The TypeScript twin in
+    apps/web/lib/citationGroups.ts must pass the same golden cases
+    (tests/fixtures/citation_groups.json)."""
+    if style == "numbered":
+        items = _numbered_items(markers)
+        opening, closing = "[", "]"
+    else:
+        items = _author_year_items(markers, names, order)
+        opening, closing = "(", ")"
+    segments: list[Segment] = []
+    for index, (connector, text, target) in enumerate(items):
+        segments.append(
+            {
+                "text": (opening if index == 0 else connector)
+                + text
+                + (closing if index == len(items) - 1 else ""),
+                "target": target,
+            }
+        )
+    segments += [{"text": "", "target": None} for _ in range(len(markers) - len(items))]
+    return segments
+
+
+def _paper_key(document_id: str, names: dict[str, str], order: dict[str, int]) -> tuple:
+    """References order; a paper not there yet after those that are, by name;
+    a removed one last."""
+    if document_id not in names:
+        return (2, "", document_id)
+    if document_id in order:
+        return (0, order[document_id], document_id)
+    return (1, _fold(names[document_id]), document_id)
+
+
+def _author_year_items(
+    markers: list[GroupMarker], names: dict[str, str], order: dict[str, int]
+) -> list[tuple[str, str, GroupMarker]]:
+    unique: dict[tuple[str, int], GroupMarker] = {}
+    for marker in markers:
+        unique.setdefault((str(marker["document_id"]), marker["page"]), marker)
+    cited = sorted(
+        unique.values(),
+        key=lambda m: (_paper_key(str(m["document_id"]), names, order), m["page"]),
+    )
+    pages_of: dict[str, int] = {}
+    for marker in cited:
+        pages_of[str(marker["document_id"])] = pages_of.get(str(marker["document_id"]), 0) + 1
+
+    items: list[tuple[str, str, GroupMarker]] = []
+    previous: str | None = None
+    for marker in cited:
+        document_id = str(marker["document_id"])
+        if document_id == previous:
+            items.append((", ", str(marker["page"]), marker))
+        else:
+            name = names.get(document_id, REMOVED_NAME)
+            pages = "pp." if pages_of[document_id] > 1 else "p."
+            items.append(("; ", f"{name}, {pages} {marker['page']}", marker))
+        previous = document_id
+    return items
+
+
+def _numbered_items(markers: list[GroupMarker]) -> list[tuple[str, str, GroupMarker]]:
+    first_by_number: dict[int, GroupMarker] = {}
+    for marker in markers:
+        first_by_number.setdefault(marker["number"], marker)
+    numbers = sorted(first_by_number)
+
+    runs: list[list[int]] = []
+    for number in numbers:
+        if runs and number == runs[-1][-1] + 1:
+            runs[-1].append(number)
+        else:
+            runs.append([number])
+
+    items: list[tuple[str, str, GroupMarker]] = []
+    for run in runs:
+        shown = [run[0], run[-1]] if len(run) >= MIN_RANGE else run
+        for position, number in enumerate(shown):
+            connector = "–" if position > 0 and len(run) >= MIN_RANGE else ", "
+            items.append((connector, str(number), first_by_number[number]))
+    return items

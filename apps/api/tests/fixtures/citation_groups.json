@@ -1,0 +1,993 @@
+{
+ "_about": "Golden cases for grouping adjacent citations (specs/012-merged-citations). Run by apps/api/tests/unit/test_citation_groups.py and apps/web/tests/e2e/citation-groups.spec.ts: both implementations must give exactly these segments.",
+ "cases": [
+  {
+   "name": "lone author-year marker",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Vaswani et al., 2017, p. 3)",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    }
+   ],
+   "reads": "(Vaswani et al., 2017, p. 3)"
+  },
+  {
+   "name": "lone removed source",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "removed",
+     "page": 2
+    }
+   ],
+   "segments": [
+    {
+     "text": "(source removed, p. 2)",
+     "target": {
+      "number": 1,
+      "document_id": "removed",
+      "page": 2
+     }
+    }
+   ],
+   "reads": "(source removed, p. 2)"
+  },
+  {
+   "name": "lone numbered marker",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 4,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "[4]",
+     "target": {
+      "number": 4,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    }
+   ],
+   "reads": "[4]"
+  },
+  {
+   "name": "two papers in References order",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "ng",
+     "page": 2
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Ng, 2019, p. 2",
+     "target": {
+      "number": 1,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": "; Vaswani et al., 2017, p. 3)",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    }
+   ],
+   "reads": "(Ng, 2019, p. 2; Vaswani et al., 2017, p. 3)"
+  },
+  {
+   "name": "two papers written in reverse: what you click is what you see",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 2,
+     "document_id": "ng",
+     "page": 2
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Ng, 2019, p. 2",
+     "target": {
+      "number": 2,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": "; Vaswani et al., 2017, p. 3)",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    }
+   ],
+   "reads": "(Ng, 2019, p. 2; Vaswani et al., 2017, p. 3)"
+  },
+  {
+   "name": "same paper at two pages combines them",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 9
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Vaswani et al., 2017, pp. 3",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": ", 9)",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    }
+   ],
+   "reads": "(Vaswani et al., 2017, pp. 3, 9)"
+  },
+  {
+   "name": "same paper's pages written out of order are ascending",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 9
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Vaswani et al., 2017, pp. 3",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": ", 9)",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    }
+   ],
+   "reads": "(Vaswani et al., 2017, pp. 3, 9)"
+  },
+  {
+   "name": "same paper and page twice appears once",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Vaswani et al., 2017, p. 3)",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": "",
+     "target": null
+    }
+   ],
+   "reads": "(Vaswani et al., 2017, p. 3)"
+  },
+  {
+   "name": "three consecutive pages are not shortened",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 4
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 3,
+     "document_id": "vaswani",
+     "page": 5
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Vaswani et al., 2017, pp. 3",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": ", 4",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 4
+     }
+    },
+    {
+     "text": ", 5)",
+     "target": {
+      "number": 3,
+      "document_id": "vaswani",
+      "page": 5
+     }
+    }
+   ],
+   "reads": "(Vaswani et al., 2017, pp. 3, 4, 5)"
+  },
+  {
+   "name": "papers and combined pages together",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 9
+    },
+    {
+     "number": 2,
+     "document_id": "ng",
+     "page": 2
+    },
+    {
+     "number": 3,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Ng, 2019, p. 2",
+     "target": {
+      "number": 2,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": "; Vaswani et al., 2017, pp. 3",
+     "target": {
+      "number": 3,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": ", 9)",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    }
+   ],
+   "reads": "(Ng, 2019, p. 2; Vaswani et al., 2017, pp. 3, 9)"
+  },
+  {
+   "name": "a removed source sorts last",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "removed",
+     "page": 2
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Vaswani et al., 2017, p. 3",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": "; source removed, p. 2)",
+     "target": {
+      "number": 1,
+      "document_id": "removed",
+      "page": 2
+     }
+    }
+   ],
+   "reads": "(Vaswani et al., 2017, p. 3; source removed, p. 2)"
+  },
+  {
+   "name": "letters keep same-name papers apart, in References order",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "smith-b",
+     "page": 9
+    },
+    {
+     "number": 2,
+     "document_id": "smith-a",
+     "page": 2
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Smith et al., 2020a, p. 2",
+     "target": {
+      "number": 2,
+      "document_id": "smith-a",
+      "page": 2
+     }
+    },
+    {
+     "text": "; Smith et al., 2020b, p. 9)",
+     "target": {
+      "number": 1,
+      "document_id": "smith-b",
+      "page": 9
+     }
+    }
+   ],
+   "reads": "(Smith et al., 2020a, p. 2; Smith et al., 2020b, p. 9)"
+  },
+  {
+   "name": "a paper not in References yet sorts after those that are, by name",
+   "style": "author_year",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "lee",
+     "page": 1
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Vaswani et al., 2017, p. 3",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": "; Lee, 2021, p. 1)",
+     "target": {
+      "number": 1,
+      "document_id": "lee",
+      "page": 1
+     }
+    }
+   ],
+   "reads": "(Vaswani et al., 2017, p. 3; Lee, 2021, p. 1)"
+  },
+  {
+   "name": "two numbers",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "ng",
+     "page": 2
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "[1",
+     "target": {
+      "number": 1,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": ", 2]",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    }
+   ],
+   "reads": "[1, 2]"
+  },
+  {
+   "name": "three in a row become a range",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "ng",
+     "page": 2
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 3,
+     "document_id": "vaswani",
+     "page": 9
+    }
+   ],
+   "segments": [
+    {
+     "text": "[1",
+     "target": {
+      "number": 1,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": "–3]",
+     "target": {
+      "number": 3,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    },
+    {
+     "text": "",
+     "target": null
+    }
+   ],
+   "reads": "[1–3]"
+  },
+  {
+   "name": "a range and a lone number",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "ng",
+     "page": 2
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 3,
+     "document_id": "vaswani",
+     "page": 9
+    },
+    {
+     "number": 5,
+     "document_id": "smith-a",
+     "page": 1
+    }
+   ],
+   "segments": [
+    {
+     "text": "[1",
+     "target": {
+      "number": 1,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": "–3",
+     "target": {
+      "number": 3,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    },
+    {
+     "text": ", 5]",
+     "target": {
+      "number": 5,
+      "document_id": "smith-a",
+      "page": 1
+     }
+    },
+    {
+     "text": "",
+     "target": null
+    }
+   ],
+   "reads": "[1–3, 5]"
+  },
+  {
+   "name": "numbers written out of order are ascending",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 3,
+     "document_id": "vaswani",
+     "page": 9
+    },
+    {
+     "number": 1,
+     "document_id": "ng",
+     "page": 2
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    }
+   ],
+   "segments": [
+    {
+     "text": "[1",
+     "target": {
+      "number": 1,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": "–3]",
+     "target": {
+      "number": 3,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    },
+    {
+     "text": "",
+     "target": null
+    }
+   ],
+   "reads": "[1–3]"
+  },
+  {
+   "name": "a repeated number appears once",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 4,
+     "document_id": "ng",
+     "page": 2
+    }
+   ],
+   "segments": [
+    {
+     "text": "[2",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": ", 4]",
+     "target": {
+      "number": 4,
+      "document_id": "ng",
+      "page": 2
+     }
+    },
+    {
+     "text": "",
+     "target": null
+    }
+   ],
+   "reads": "[2, 4]"
+  },
+  {
+   "name": "two ranges",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017",
+    "ng": "Ng, 2019",
+    "smith-a": "Smith et al., 2020a",
+    "smith-b": "Smith et al., 2020b",
+    "lee": "Lee, 2021"
+   },
+   "order": {
+    "ng": 0,
+    "smith-a": 1,
+    "smith-b": 2,
+    "vaswani": 3
+   },
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "vaswani",
+     "page": 1
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 2
+    },
+    {
+     "number": 3,
+     "document_id": "vaswani",
+     "page": 3
+    },
+    {
+     "number": 7,
+     "document_id": "vaswani",
+     "page": 7
+    },
+    {
+     "number": 8,
+     "document_id": "vaswani",
+     "page": 8
+    },
+    {
+     "number": 9,
+     "document_id": "vaswani",
+     "page": 9
+    }
+   ],
+   "segments": [
+    {
+     "text": "[1",
+     "target": {
+      "number": 1,
+      "document_id": "vaswani",
+      "page": 1
+     }
+    },
+    {
+     "text": "–3",
+     "target": {
+      "number": 3,
+      "document_id": "vaswani",
+      "page": 3
+     }
+    },
+    {
+     "text": ", 7",
+     "target": {
+      "number": 7,
+      "document_id": "vaswani",
+      "page": 7
+     }
+    },
+    {
+     "text": "–9]",
+     "target": {
+      "number": 9,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    },
+    {
+     "text": "",
+     "target": null
+    },
+    {
+     "text": "",
+     "target": null
+    }
+   ],
+   "reads": "[1–3, 7–9]"
+  }
+ ]
+}
