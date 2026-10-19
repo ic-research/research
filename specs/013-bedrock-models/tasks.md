@@ -45,7 +45,7 @@
 
 ## Bedrock connection and model list (User Story 1)
 
-- [ ] T004 `app/providers/bedrock_catalog.py` (FR-002, FR-003): build chat and embedding entries from `list_foundation_models`, `list_inference_profiles` (paginated) and `get_foundation_model_availability`.
+- [x] T004 `app/providers/bedrock_catalog.py` (FR-002, FR-003): build chat and embedding entries from `list_foundation_models`, `list_inference_profiles` (paginated) and `get_foundation_model_availability`.
   - **Filtering:**
     - text-output models are chat;
     - embedding-output models are embedding;
@@ -56,6 +56,36 @@
   - **Cache:** 10 minutes, keyed by region and a hash of the key, with a refresh bypass.
   - **Error reasons:** `key_refused`, `key_expired`, `region_unsupported` and `network`.
   - **Tests** with botocore `Stubber` on recorded shapes, in `test_bedrock_catalog.py`.
+  - **Done 2026-10-19.**
+    - **Found in botocore's service model:** the `InferenceType` enum lists only `ON_DEMAND` and `PROVISIONED`, although models that need a profile report `INFERENCE_PROFILE`. So the rule doesn't depend on that string. A model with `ON_DEMAND` is listed under its own ID, even when a profile also offers it. A model without it is listed under each system profile containing it, labelled "Claude Sonnet 4.5 · US cross-region" (prefixes us, eu, apac, global, us-gov, jp, au, ca). A model with neither (provisioned only) is left out.
+    - **Kinds:** embedding output is an embedding model. Text in and text out is a chat model. Image, video and speech models aren't offered.
+    - **Order:** by maker, then current models before legacy ones, then by name.
+    - **Availability:** checked per model on a pool of 8 threads.
+      - Unavailable reasons cover region, permissions, entitlement, and agreement pending or not accepted.
+      - If the key is refused on the first check, every model is `unknown` and `availability_checked` is false.
+      - If one model's check fails, only that model is unknown.
+    - **Errors:**
+      - `UnrecognizedClientException`, `InvalidSignatureException`, `AccessDeniedException`, `UnauthorizedException`, 401 and 403 are `key_refused`;
+      - `ExpiredTokenException`, or any message mentioning expiry, is `key_expired`;
+      - transport errors are `network`;
+      - anything else is `unexpected`.
+      - A region outside the SDK's own list of Bedrock regions is `region_unsupported` before any call. That list is also what the region select will use.
+    - **Cache:** 10 minutes, keyed by region and a SHA-256 of the key (never the key itself), with a refresh bypass. Failures aren't cached. `cached_catalog()` never calls AWS.
+    - **Fixtures:** hand-built in botocore's shapes, which the Stubber validates: 13 models and 5 profiles over two pages. T006 checks them against a real account.
+    - **Tests:** 22 in `test_bedrock_catalog.py`.
+    - **Mutation checks:** 17 rules, all caught:
+      - profile-only models under their own ID;
+      - on-demand models also listed through profiles;
+      - speech and image models kept;
+      - the legacy and images flags;
+      - a refused availability check raising;
+      - pagination;
+      - both expiry signals;
+      - the cache ignoring region, refresh or age;
+      - the region check;
+      - an unavailable reason dropped;
+      - ordering;
+      - duplicate profiles.
 - [ ] T005 Settings API (FR-001, FR-003, FR-013):
   - **Read and write:** `bedrock_api_key` (masked on read, and replace or clear as for the other keys) and `bedrock_region`.
   - **Provider readiness:** `providers_ready`.

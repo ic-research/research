@@ -1,0 +1,52 @@
+{
+  "inferenceProfileSummaries": [
+    {
+      "inferenceProfileName": "Global Claude Sonnet 4.5",
+      "description": "Routes requests to Global Claude Sonnet 4.5 across regions.",
+      "createdAt": "2025-09-29T00:00:00Z",
+      "updatedAt": "2025-09-29T00:00:00Z",
+      "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "models": [
+        {
+          "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:eu-west-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        }
+      ],
+      "inferenceProfileId": "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "status": "ACTIVE",
+      "type": "SYSTEM_DEFINED"
+    },
+    {
+      "inferenceProfileName": "US DeepSeek-R1",
+      "description": "Routes requests to US DeepSeek-R1 across regions.",
+      "createdAt": "2025-09-29T00:00:00Z",
+      "updatedAt": "2025-09-29T00:00:00Z",
+      "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.deepseek.r1-v1:0",
+      "models": [
+        {
+          "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/deepseek.r1-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-east-2::foundation-model/deepseek.r1-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-west-2::foundation-model/deepseek.r1-v1:0"
+        }
+      ],
+      "inferenceProfileId": "us.deepseek.r1-v1:0",
+      "status": "ACTIVE",
+      "type": "SYSTEM_DEFINED"
+    }
+  ]
+}

@@ -1,0 +1,68 @@
+{
+  "inferenceProfileSummaries": [
+    {
+      "inferenceProfileName": "US Claude Sonnet 4.5",
+      "description": "Routes requests to US Claude Sonnet 4.5 across regions.",
+      "createdAt": "2025-09-29T00:00:00Z",
+      "updatedAt": "2025-09-29T00:00:00Z",
+      "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "models": [
+        {
+          "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-east-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-west-2::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+        }
+      ],
+      "inferenceProfileId": "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+      "status": "ACTIVE",
+      "type": "SYSTEM_DEFINED"
+    },
+    {
+      "inferenceProfileName": "US Meta Llama 3.3 70B Instruct",
+      "description": "Routes requests to US Meta Llama 3.3 70B Instruct across regions.",
+      "createdAt": "2025-09-29T00:00:00Z",
+      "updatedAt": "2025-09-29T00:00:00Z",
+      "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.meta.llama3-3-70b-instruct-v1:0",
+      "models": [
+        {
+          "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/meta.llama3-3-70b-instruct-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-east-2::foundation-model/meta.llama3-3-70b-instruct-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-west-2::foundation-model/meta.llama3-3-70b-instruct-v1:0"
+        }
+      ],
+      "inferenceProfileId": "us.meta.llama3-3-70b-instruct-v1:0",
+      "status": "ACTIVE",
+      "type": "SYSTEM_DEFINED"
+    },
+    {
+      "inferenceProfileName": "US Nova Pro",
+      "description": "Routes requests to US Nova Pro across regions.",
+      "createdAt": "2025-09-29T00:00:00Z",
+      "updatedAt": "2025-09-29T00:00:00Z",
+      "inferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.amazon.nova-pro-v1:0",
+      "models": [
+        {
+          "modelArn": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-pro-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-east-2::foundation-model/amazon.nova-pro-v1:0"
+        },
+        {
+          "modelArn": "arn:aws:bedrock:us-west-2::foundation-model/amazon.nova-pro-v1:0"
+        }
+      ],
+      "inferenceProfileId": "us.amazon.nova-pro-v1:0",
+      "status": "ACTIVE",
+      "type": "SYSTEM_DEFINED"
+    }
+  ],
+  "nextToken": "page-2"
+}
