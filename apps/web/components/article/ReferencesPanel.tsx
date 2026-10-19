@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, PencilLine } from "lucide-react";
+import { PencilLine } from "lucide-react";
 
 import type { CitationStyle, ReferenceEntry } from "@/lib/api";
 
@@ -22,12 +22,10 @@ export function ReferencesPanel({
   if (entries.length === 0) return null;
 
   return (
-    <section aria-label="References" className="references-panel rounded-md border border-border bg-card p-3">
-      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        <BookOpen aria-hidden className="h-3.5 w-3.5" />
-        References
-      </h3>
-      <ol className="space-y-1.5 text-sm">
+    // The end of the document, as in a paper: it scrolls with the article.
+    <section aria-label="References" className="references-panel mt-14 border-t border-border pt-6">
+      <h2 className="mb-3 text-base font-semibold text-foreground">References</h2>
+      <ol className="space-y-2.5 text-sm leading-relaxed">
         {entries.map((entry) => (
           <li
             key={entry.key}

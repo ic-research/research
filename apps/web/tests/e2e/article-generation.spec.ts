@@ -127,7 +127,9 @@ test("evaluating shows the report, and regenerating flags it stale", async ({ pa
   await openStudio(page);
   await expect(page.getByLabel("article-title")).toHaveValue("Draft v1");
 
-  await page.getByRole("button", { name: "Evaluate" }).first().click();
+  // Evaluate lives in the Review tab, beside its report (Write layout).
+  await page.getByRole("tab", { name: "Review" }).click();
+  await page.getByRole("button", { name: "Evaluate" }).click();
   await expect(page.getByText("No issues found.")).toBeVisible();
 
   await page.getByRole("button", { name: "Regenerate" }).click();
@@ -174,16 +176,23 @@ test("the editor keeps typed text", async ({ page }) => {
   });
 
   await openStudio(page);
+  // The main row: what's used while writing.
   await expect(page.getByLabel("Title style")).toBeVisible();
-  await expect(page.getByLabel("Font")).toBeVisible();
-  await expect(page.getByLabel("Size")).toBeVisible();
-  await expect(page.getByRole("radiogroup", { name: "Color" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bold" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Bullet list" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Link" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Insert table" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Insert image" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Find and replace" })).toBeVisible();
+  // The rest is one click away, in More.
+  await expect(page.getByLabel("Font")).toHaveCount(0);
+  await page.getByRole("button", { name: "More formatting" }).click();
+  const more = page.getByRole("dialog", { name: "More formatting" });
+  await expect(more.getByLabel("Font")).toBeVisible();
+  await expect(more.getByLabel("Size")).toBeVisible();
+  await expect(more.getByRole("radiogroup", { name: "Color" })).toBeVisible();
+  await expect(more.getByRole("button", { name: "Insert table" })).toBeVisible();
+  await expect(more.getByRole("button", { name: "Insert image" })).toBeVisible();
+  await expect(more.getByRole("button", { name: "Find and replace" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(more).toHaveCount(0);
 
   await page.getByLabel("article-title").fill("My draft");
   await page.getByLabel("article-editor").fill("Hello from the editor.");
@@ -314,6 +323,7 @@ test("the editor keeps an inserted image", async ({ page }) => {
   });
 
   await openStudio(page);
+  await page.getByRole("button", { name: "More formatting" }).click();
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
     page.getByRole("button", { name: "Insert image" }).click(),

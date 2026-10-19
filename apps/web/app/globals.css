@@ -525,6 +525,53 @@ body {
   background-color: rgb(var(--primary) / 0.18);
 }
 
+/* Write studio layout: columns follow the studio's own width, not the
+   viewport (the app sidebar takes part of it). Narrow: article and rail stack
+   and the page scrolls. From 760px: article + a rail capped at 22rem; with
+   Paper peek, peek + article and the rail below. From 1180px: three columns. */
+.write-studio {
+  container: studio / inline-size;
+}
+
+.write-grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-rows: minmax(min(70vh, 42rem), auto);
+  overflow-y: auto;
+}
+
+@container studio (min-width: 760px) {
+  .write-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 22rem);
+    grid-template-rows: minmax(0, 1fr);
+    grid-auto-rows: auto;
+    overflow: visible;
+  }
+
+  .write-grid[data-peek="true"] {
+    grid-template-columns: minmax(16rem, 0.9fr) minmax(0, 1.3fr);
+    grid-template-rows: minmax(min(70vh, 42rem), 1fr) minmax(24rem, auto);
+    overflow-y: auto;
+  }
+
+  .write-grid[data-peek="true"] > .write-rail {
+    grid-column: 1 / -1;
+  }
+}
+
+@container studio (min-width: 1180px) {
+  .write-grid[data-peek="true"] {
+    grid-template-columns: minmax(16rem, 0.9fr) minmax(0, 1.3fr) minmax(18rem, 22rem);
+    grid-template-rows: minmax(0, 1fr);
+    overflow: visible;
+  }
+
+  .write-grid[data-peek="true"] > .write-rail {
+    grid-column: auto;
+  }
+}
+
 /* Print stylesheet for article PDF export via window.print(). Hides the
    app chrome (navbar, sidebar, toolbar, panels) and shows only the
    article canvas on a white background with readable typography. */

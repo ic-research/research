@@ -1,13 +1,11 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useRef, useState } from "react";
-import type { Editor } from "@tiptap/react";
+import { useState } from "react";
 import { ArrowRightToLine, ClipboardCheck, RefreshCw, Wand2 } from "lucide-react";
 
+import { ArticleMenu } from "@/components/article/ArticleMenu";
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
-import { CitationStyleSelect } from "@/components/article/CitationStyleSelect";
-import { ExportMenu } from "@/components/article/ExportMenu";
 import { ReferencesPanel } from "@/components/article/ReferencesPanel";
 import { useArticle } from "@/components/article/useArticle";
 import { DocumentDetailsDialog } from "@/components/library/DocumentDetailsDialog";
@@ -25,9 +23,51 @@ const RichEditor = dynamic(
 
 export type ArticleSession = ReturnType<typeof useArticle>;
 
-function selectedPlainText(editor: Editor): string {
-  const { from, to } = editor.state.selection;
-  return editor.state.doc.textBetween(from, to, "\n");
+/**
+ * The article's actions for the studio header (Write layout): the one
+ * primary action, Generate or Regenerate, and the ⋯ menu with the citation
+ * style and exports. Extend lives on the selection menu, where it acts;
+ * Evaluate lives in the Review tab, beside its report.
+ */
+export function ArticleActions({ session }: { session: ArticleSession }) {
+  const { article, title, content, loaded, busy, stylePending, changeCitationStyle, generate } = session;
+  const { showToast } = useToast();
+  if (!loaded || !article) return null;
+
+  const locked = busy !== null;
+  const hasDraft = Boolean(title.trim() || !isBlankEditorContent(content));
+
+  async function handleExport(format: ExportFormat | "pdf") {
+    if (format === "pdf") {
+      window.print();
+      return;
+    }
+    try {
+      await exportArticle(article!.id, format);
+    } catch {
+      showToast("Export failed.", "error");
+    }
+  }
+
+  return (
+    <div className="flex items-center gap-1.5 print:hidden">
+      <ActionButton
+        icon={hasDraft ? RefreshCw : Wand2}
+        label={busy === "generate" ? "Drafting…" : hasDraft ? "Regenerate" : "Generate article"}
+        tone="primary"
+        onClick={() => void generate()}
+        disabled={locked}
+      />
+      <ArticleMenu
+        citationStyle={article.citation_style ?? "numbered"}
+        onCitationStyle={(style) => void changeCitationStyle(style)}
+        styleDisabled={locked}
+        stylePending={stylePending}
+        canExport={hasDraft}
+        onExport={(format) => void handleExport(format)}
+      />
+    </div>
+  );
 }
 
 export function ArticleCanvas({
@@ -55,18 +95,13 @@ export function ArticleCanvas({
     loaded,
     busy,
     proposal,
-    stylePending,
-    changeCitationStyle,
     refresh,
     updateTitle,
     updateContent,
-    generate,
-    evaluate,
     extend,
     accept,
     discard,
   } = session;
-  const editorRef = useRef<Editor | null>(null);
   const { showToast } = useToast();
   // The paper whose details are being edited from the References panel.
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
@@ -76,7 +111,6 @@ export function ArticleCanvas({
   }
 
   const locked = busy !== null;
-  const hasDraft = Boolean(title.trim() || !isBlankEditorContent(content));
 
   function handleCitationClick(payload: { documentId: string; page: number }) {
     if (!documents.some((doc) => doc.id === payload.documentId)) {
@@ -86,58 +120,8 @@ export function ArticleCanvas({
     onCitationClick?.(payload);
   }
 
-  async function handleExport(format: ExportFormat | "pdf") {
-    if (format === "pdf") {
-      window.print();
-      return;
-    }
-    try {
-      await exportArticle(article!.id, format);
-    } catch {
-      showToast("Export failed.", "error");
-    }
-  }
-
   return (
     <div className="print-flow flex min-h-0 flex-1 flex-col">
-      {/* The action row (actions, Export, citation style) is not part of the article. */}
-      <div className="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2 print:hidden">
-        <h2 className="text-sm font-medium text-foreground">Article</h2>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <ActionButton
-            icon={hasDraft ? RefreshCw : Wand2}
-            label={busy === "generate" ? "Drafting…" : hasDraft ? "Regenerate" : "Generate article"}
-            tone="primary"
-            onClick={() => void generate()}
-            disabled={locked}
-          />
-          <ActionButton
-            icon={ArrowRightToLine}
-            label={busy === "extend" ? "Extending…" : "Extend"}
-            tone="ai"
-            onClick={() => {
-              const editor = editorRef.current;
-              void extend(editor ? selectedPlainText(editor) : "");
-            }}
-            disabled={locked}
-          />
-          <ActionButton
-            icon={ClipboardCheck}
-            label={busy === "evaluate" ? "Evaluating…" : "Evaluate"}
-            tone="primary"
-            onClick={() => void evaluate()}
-            disabled={locked || !hasDraft}
-          />
-          <ExportMenu disabled={!hasDraft} onExport={(format) => void handleExport(format)} />
-          <CitationStyleSelect
-            value={article.citation_style ?? "numbered"}
-            onChange={(style) => void changeCitationStyle(style)}
-            disabled={locked}
-            pending={stylePending}
-          />
-        </div>
-      </div>
-
       {busy === "generate" && (
         <BusyOverlay
           kicker="Drafting"
@@ -163,38 +147,46 @@ export function ArticleCanvas({
         />
       )}
 
-      <input
-        aria-label="article-title"
-        value={title}
-        onChange={(event) => updateTitle(event.target.value)}
-        placeholder="Title"
-        className="mb-3 w-full border-0 bg-transparent text-base font-semibold text-foreground outline-none placeholder:text-muted-foreground print:hidden"
-      />
-      {/* An input can't wrap, so a long title printed cut off: print it as text. */}
-      {title.trim() && <h1 className="article-print-title hidden print:block">{title}</h1>}
       <RichEditor
         content={content}
         editable={!locked}
         onChange={updateContent}
-        onReady={(next) => {
-          editorRef.current = next;
-        }}
         onCitationClick={handleCitationClick}
         citableDocuments={documents}
         citationStyle={article.citation_style}
         citationNames={article.citation_display?.names}
         citationOrder={article.citation_display?.entries.map((entry) => entry.document_id)}
+        onExtend={(passage) => void extend(passage)}
+        extendDisabled={locked}
+        header={
+          <>
+            {/* Wraps instead of cutting a long title off; Enter moves on to
+                the body. */}
+            <textarea
+              aria-label="article-title"
+              value={title}
+              rows={1}
+              onChange={(event) => updateTitle(event.target.value.replace(/\s*\n\s*/g, " "))}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.preventDefault();
+              }}
+              placeholder="Untitled article"
+              className="article-title-field mb-6 block w-full resize-none overflow-hidden border-0 bg-transparent text-[1.625rem] font-semibold leading-tight tracking-[-0.015em] text-foreground outline-none [field-sizing:content] [text-wrap:balance] placeholder:text-muted-foreground/70 print:hidden"
+            />
+            {/* An input can't wrap, so a long title printed cut off: print it as text. */}
+            {title.trim() && <h1 className="article-print-title hidden print:block">{title}</h1>}
+          </>
+        }
+        footer={
+          (article.citation_display?.entries ?? []).length > 0 ? (
+            <ReferencesPanel
+              entries={article.citation_display.entries}
+              style={article.citation_style}
+              onEditDetails={(documentId) => setDetailsFor(documentId)}
+            />
+          ) : null
+        }
       />
-
-      {(article.citation_display?.entries ?? []).length > 0 && (
-        <div className="mt-3">
-          <ReferencesPanel
-            entries={article.citation_display.entries}
-            style={article.citation_style}
-            onEditDetails={(documentId) => setDetailsFor(documentId)}
-          />
-        </div>
-      )}
 
       {detailsFor && documents.some((doc) => doc.id === detailsFor) && (
         <DocumentDetailsDialog

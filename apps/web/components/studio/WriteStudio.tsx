@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, BookOpen, ClipboardCheck } from "lucide-react";
 
-import { ArticleCanvas } from "@/components/article/ArticleView";
+import { ArticleActions, ArticleCanvas } from "@/components/article/ArticleView";
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
 import { useArticle } from "@/components/article/useArticle";
 import { NotesEditor } from "@/components/notes/NotesEditor";
@@ -88,16 +88,21 @@ export function WriteStudio({ projectId }: { projectId: string }) {
   const paperHref = `/projects/${projectId}`;
 
   return (
-    <main className="print-flow flex h-full min-h-0 flex-col gap-4 p-4">
+    <main className="print-flow write-studio flex h-full min-h-0 flex-col gap-4 p-4">
+      {/* Where you are on the left; the article's actions on the right:
+          the view toggle, the one primary action, and the ⋯ menu. */}
       <header className="flex shrink-0 items-center gap-3">
-        <Link
-          href={paperHref}
-          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Research
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{project.title}</h1>
+        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1 text-sm">
+          <Link
+            href={paperHref}
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Research
+          </Link>
+          <span aria-hidden className="text-muted-foreground/60">/</span>
+          <h1 className="min-w-0 truncate px-1 font-medium text-foreground">{project.title}</h1>
+        </nav>
         {peekDocument?.normalized_content_url && (
           <button
             type="button"
@@ -113,19 +118,17 @@ export function WriteStudio({ projectId }: { projectId: string }) {
             Paper peek
           </button>
         )}
+        <span aria-hidden className="h-5 w-px bg-border" />
+        <ArticleActions session={session} />
       </header>
 
-      <div
-        className={`print-flow grid min-h-0 flex-1 gap-4 overflow-x-auto ${
-          paperPeek
-            ? "grid-cols-[minmax(16rem,0.9fr)_minmax(22rem,1.4fr)_minmax(18rem,0.9fr)]"
-            : "grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]"
-        }`}
-      >
+      {/* Columns follow the studio's own width (globals.css, .write-grid):
+          the rail drops below the article rather than squeezing it. */}
+      <div className="print-flow write-grid min-h-0 flex-1" data-peek={paperPeek && Boolean(peekDocument?.normalized_content_url)}>
         {paperPeek && peekDocument?.normalized_content_url && (
           <section
             aria-label="Paper peek"
-            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-2 print:hidden"
+            className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card p-2 print:hidden"
           >
             {/* Which paper is open: citations can switch it, so it isn't always the first one. */}
             <header className="mb-1.5 flex min-w-0 shrink-0 items-center gap-1.5 px-1 pt-0.5">
@@ -148,7 +151,10 @@ export function WriteStudio({ projectId }: { projectId: string }) {
           </section>
         )}
 
-        <section className="print-flow flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-4">
+        <section
+          aria-label="Article"
+          className="print-flow flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card"
+        >
           <ArticleCanvas
             session={session}
             documents={project.documents}
@@ -164,7 +170,7 @@ export function WriteStudio({ projectId }: { projectId: string }) {
           />
         </section>
 
-        <aside className="flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card">
+        <aside className="write-rail flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card">
           <div role="tablist" aria-label="Source" className="flex shrink-0 gap-1 border-b border-border px-2">
             <RailTabButton id="notes" label="Notes" selected={rail === "notes"} onSelect={setRail} />
             <RailTabButton id="review" label="Review" selected={rail === "review"} onSelect={setRail} />
@@ -254,5 +260,20 @@ function ReviewPane({
       </div>
     );
   }
-  return <EvaluationPanel evaluation={article.evaluation} />;
+  // Re-running is always at hand: the report says when it's out of date.
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">Checked against your notes</p>
+        <ActionButton
+          icon={ClipboardCheck}
+          label={busy === "evaluate" ? "Evaluating…" : "Evaluate"}
+          tone="primary"
+          onClick={onEvaluate}
+          disabled={busy !== null}
+        />
+      </div>
+      <EvaluationPanel evaluation={article.evaluation} />
+    </div>
+  );
 }

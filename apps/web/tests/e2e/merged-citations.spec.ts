@@ -228,9 +228,10 @@ test("switching style regroups the same citations", async ({ page }) => {
   await page.goto(`/projects/${PROJECT_ID}/write`);
   await reads(page, "Claim.[1, 2]");
 
-  await page.getByLabel("Citation style").selectOption("author_year");
+  await page.getByRole("button", { name: "Article options" }).click();
+  await page.getByRole("radio", { name: /^Author-year/ }).click();
   await reads(page, "Claim.(Ng, 2019, p. 1; Vaswani & Shazeer, 2017, p. 3)");
-  await page.getByLabel("Citation style").selectOption("numbered");
+  await page.getByRole("radio", { name: /^Numbered/ }).click();
   await reads(page, "Claim.[1, 2]");
 });
 

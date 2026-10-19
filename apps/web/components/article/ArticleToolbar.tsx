@@ -8,6 +8,7 @@ import {
   AlignRight,
   Bold,
   BookMarked,
+  ChevronDown,
   Code,
   Highlighter,
   ImagePlus,
@@ -27,8 +28,9 @@ import {
   Underline,
   Undo2,
 } from "lucide-react";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
+import { Popover } from "@/components/ui/Popover";
 import { getDocument } from "@/lib/api";
 
 const FONTS = [
@@ -158,6 +160,9 @@ export function ArticleToolbar({
   const [findQuery, setFindQuery] = useState("");
   const [replaceQuery, setReplaceQuery] = useState("");
   const [citeOpen, setCiteOpen] = useState(false);
+  // Formatting used now and then lives in the More panel (Write layout).
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const refresh = () => setTick((value) => value + 1);
@@ -204,9 +209,11 @@ export function ArticleToolbar({
     findNext();
   }
 
+  const closeMore = () => setMoreOpen(false);
+
   return (
-    <div className="mb-2 shrink-0 print:hidden">
-      <div className="flex flex-wrap items-center gap-0.5 rounded-md border border-border bg-card px-1 py-1">
+    <div className="shrink-0 border-b border-border print:hidden">
+      <div role="toolbar" aria-label="Formatting" className="flex items-center gap-0.5 px-2 py-1.5">
         <ToolbarIconButton
           label="Undo"
           disabled={!editor.can().undo()}
@@ -241,55 +248,9 @@ export function ArticleToolbar({
               .toggleHeading({ level: Number(value) as 1 | 2 | 3 })
               .run();
           }}
-          className="h-7 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none"
+          className="h-7 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           {TITLE_OPTIONS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="article-font">
-          Font
-        </label>
-        <select
-          id="article-font"
-          aria-label="Font"
-          value={font}
-          onChange={(event) => {
-            const next = FONTS.find((item) => item.id === event.target.value);
-            if (!next || next.id === "sans") {
-              editor.chain().focus().unsetFontFamily().run();
-              return;
-            }
-            editor.chain().focus().setFontFamily(next.css).run();
-          }}
-          className="h-7 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none"
-        >
-          {FONTS.map((option) => (
-            <option key={option.id} value={option.id}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <label className="sr-only" htmlFor="article-size">
-          Size
-        </label>
-        <select
-          id="article-size"
-          aria-label="Size"
-          value={size}
-          onChange={(event) => {
-            const next = SIZES.find((item) => item.id === event.target.value);
-            if (!next || next.id === "md") {
-              editor.chain().focus().unsetFontSize().run();
-              return;
-            }
-            editor.chain().focus().setFontSize(next.css).run();
-          }}
-          className="h-7 rounded-md bg-transparent px-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground focus:outline-none"
-        >
-          {SIZES.map((option) => (
             <option key={option.id} value={option.id}>
               {option.label}
             </option>
@@ -317,85 +278,6 @@ export function ArticleToolbar({
         >
           <Underline className="h-3.5 w-3.5" />
         </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Strikethrough"
-          active={editor.isActive("strike")}
-          onClick={() => editor.chain().focus().toggleStrike().run()}
-        >
-          <Strikethrough className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Inline code"
-          active={editor.isActive("code")}
-          onClick={() => editor.chain().focus().toggleCode().run()}
-        >
-          <Code className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Superscript"
-          active={editor.isActive("superscript")}
-          onClick={() => editor.chain().focus().unsetSubscript().toggleSuperscript().run()}
-        >
-          <Superscript className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Subscript"
-          active={editor.isActive("subscript")}
-          onClick={() => editor.chain().focus().unsetSuperscript().toggleSubscript().run()}
-        >
-          <Subscript className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <Divider />
-        <div role="radiogroup" aria-label="Color" className="flex items-center gap-0.5 px-0.5">
-          {COLORS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-label={item.label}
-              aria-checked={color === item.id}
-              onClick={() => {
-                if (item.id === "ink") {
-                  editor.chain().focus().unsetColor().run();
-                  return;
-                }
-                editor.chain().focus().setColor(item.css).run();
-              }}
-              className={`flex h-6 w-6 items-center justify-center rounded-md ${
-                color === item.id ? "bg-accent" : "hover:bg-accent"
-              }`}
-            >
-              <span className="h-3 w-3 rounded-sm border border-border" style={{ background: item.css }} />
-            </button>
-          ))}
-        </div>
-        <div role="radiogroup" aria-label="Highlight" className="flex items-center gap-0.5 px-0.5">
-          {HIGHLIGHTS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              role="radio"
-              aria-label={item.label}
-              aria-checked={highlight === item.id}
-              onClick={() => {
-                if (!item.css) {
-                  editor.chain().focus().unsetHighlight().run();
-                  return;
-                }
-                editor.chain().focus().toggleHighlight({ color: item.css }).run();
-              }}
-              className={`flex h-6 w-6 items-center justify-center rounded-md ${
-                highlight === item.id ? "bg-accent" : "hover:bg-accent"
-              }`}
-            >
-              {item.css ? (
-                <span className="h-3 w-3 rounded-sm border border-border" style={{ background: item.css }} />
-              ) : (
-                <Highlighter className="h-3 w-3 text-muted-foreground" />
-              )}
-            </button>
-          ))}
-        </div>
         <Divider />
         <ToolbarIconButton
           label="Bullet list"
@@ -412,54 +294,11 @@ export function ArticleToolbar({
           <ListOrdered className="h-3.5 w-3.5" />
         </ToolbarIconButton>
         <ToolbarIconButton
-          label="Checklist"
-          active={editor.isActive("taskList")}
-          onClick={() => editor.chain().focus().toggleTaskList().run()}
-        >
-          <ListTodo className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
           label="Quote"
           active={editor.isActive("blockquote")}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         >
           <Quote className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Code block"
-          active={editor.isActive("codeBlock")}
-          onClick={() => editor.chain().focus().toggleCodeBlock().run()}
-        >
-          <SquareCode className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <Divider />
-        <ToolbarIconButton
-          label="Align left"
-          active={editor.isActive({ textAlign: "left" })}
-          onClick={() => editor.chain().focus().setTextAlign("left").run()}
-        >
-          <AlignLeft className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Align center"
-          active={editor.isActive({ textAlign: "center" })}
-          onClick={() => editor.chain().focus().setTextAlign("center").run()}
-        >
-          <AlignCenter className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Align right"
-          active={editor.isActive({ textAlign: "right" })}
-          onClick={() => editor.chain().focus().setTextAlign("right").run()}
-        >
-          <AlignRight className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Justify"
-          active={editor.isActive({ textAlign: "justify" })}
-          onClick={() => editor.chain().focus().setTextAlign("justify").run()}
-        >
-          <AlignJustify className="h-3.5 w-3.5" />
         </ToolbarIconButton>
         <Divider />
         <ToolbarIconButton
@@ -485,33 +324,232 @@ export function ArticleToolbar({
         >
           <BookMarked className="h-3.5 w-3.5" />
         </ToolbarIconButton>
-        <ToolbarIconButton label="Insert image" onClick={onInsertImage}>
-          <ImagePlus className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Insert table"
-          active={inTable}
-          onClick={() => {
-            if (inTable) return;
-            editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
-          }}
+        <span className="flex-1" />
+        <button
+          ref={moreRef}
+          type="button"
+          aria-label="More formatting"
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
+          onClick={() => setMoreOpen((open) => !open)}
+          className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors ${
+            moreOpen ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+          }`}
         >
-          <Table className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
-        <ToolbarIconButton
-          label="Find and replace"
-          active={findOpen}
-          onClick={() => {
-            setLinkOpen(false);
-            setCiteOpen(false);
-            setFindOpen((open) => !open);
-          }}
-        >
-          <Search className="h-3.5 w-3.5" />
-        </ToolbarIconButton>
+          More
+          <ChevronDown className={`h-3 w-3 transition-transform ${moreOpen ? "rotate-180" : ""}`} aria-hidden />
+        </button>
       </div>
+
+      <Popover open={moreOpen} onClose={closeMore} anchorRef={moreRef} label="More formatting" width={264}>
+        <MoreGroup label="Format">
+          <ToolbarIconButton
+            label="Strikethrough"
+            active={editor.isActive("strike")}
+            onClick={() => editor.chain().focus().toggleStrike().run()}
+          >
+            <Strikethrough className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Inline code"
+            active={editor.isActive("code")}
+            onClick={() => editor.chain().focus().toggleCode().run()}
+          >
+            <Code className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Superscript"
+            active={editor.isActive("superscript")}
+            onClick={() => editor.chain().focus().unsetSubscript().toggleSuperscript().run()}
+          >
+            <Superscript className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Subscript"
+            active={editor.isActive("subscript")}
+            onClick={() => editor.chain().focus().unsetSuperscript().toggleSubscript().run()}
+          >
+            <Subscript className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Checklist"
+            active={editor.isActive("taskList")}
+            onClick={() => editor.chain().focus().toggleTaskList().run()}
+          >
+            <ListTodo className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Code block"
+            active={editor.isActive("codeBlock")}
+            onClick={() => editor.chain().focus().toggleCodeBlock().run()}
+          >
+            <SquareCode className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+        </MoreGroup>
+        <MoreGroup label="Align">
+          <ToolbarIconButton
+            label="Align left"
+            active={editor.isActive({ textAlign: "left" })}
+            onClick={() => editor.chain().focus().setTextAlign("left").run()}
+          >
+            <AlignLeft className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Align center"
+            active={editor.isActive({ textAlign: "center" })}
+            onClick={() => editor.chain().focus().setTextAlign("center").run()}
+          >
+            <AlignCenter className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Align right"
+            active={editor.isActive({ textAlign: "right" })}
+            onClick={() => editor.chain().focus().setTextAlign("right").run()}
+          >
+            <AlignRight className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+          <ToolbarIconButton
+            label="Justify"
+            active={editor.isActive({ textAlign: "justify" })}
+            onClick={() => editor.chain().focus().setTextAlign("justify").run()}
+          >
+            <AlignJustify className="h-3.5 w-3.5" />
+          </ToolbarIconButton>
+        </MoreGroup>
+        <MoreGroup label="Text">
+          <label className="sr-only" htmlFor="article-font">
+            Font
+          </label>
+          <select
+            id="article-font"
+            aria-label="Font"
+            value={font}
+            onChange={(event) => {
+              const next = FONTS.find((item) => item.id === event.target.value);
+              if (!next || next.id === "sans") {
+                editor.chain().focus().unsetFontFamily().run();
+                return;
+              }
+              editor.chain().focus().setFontFamily(next.css).run();
+            }}
+            className="h-7 rounded-md border border-input bg-transparent px-1.5 text-xs text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            {FONTS.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <label className="sr-only" htmlFor="article-size">
+            Size
+          </label>
+          <select
+            id="article-size"
+            aria-label="Size"
+            value={size}
+            onChange={(event) => {
+              const next = SIZES.find((item) => item.id === event.target.value);
+              if (!next || next.id === "md") {
+                editor.chain().focus().unsetFontSize().run();
+                return;
+              }
+              editor.chain().focus().setFontSize(next.css).run();
+            }}
+            className="h-7 rounded-md border border-input bg-transparent px-1.5 text-xs text-foreground focus:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            {SIZES.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <div className="basis-full" />
+          <div role="radiogroup" aria-label="Color" className="flex items-center gap-0.5">
+            {COLORS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-label={item.label}
+                aria-checked={color === item.id}
+                onClick={() => {
+                  if (item.id === "ink") {
+                    editor.chain().focus().unsetColor().run();
+                    return;
+                  }
+                  editor.chain().focus().setColor(item.css).run();
+                }}
+                className={`flex h-7 w-7 items-center justify-center rounded-md ${
+                  color === item.id ? "bg-accent" : "hover:bg-accent"
+                }`}
+              >
+                <span className="h-3 w-3 rounded-sm border border-border" style={{ background: item.css }} />
+              </button>
+            ))}
+          </div>
+          <Divider />
+          <div role="radiogroup" aria-label="Highlight" className="flex items-center gap-0.5">
+            {HIGHLIGHTS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                role="radio"
+                aria-label={item.label}
+                aria-checked={highlight === item.id}
+                onClick={() => {
+                  if (!item.css) {
+                    editor.chain().focus().unsetHighlight().run();
+                    return;
+                  }
+                  editor.chain().focus().toggleHighlight({ color: item.css }).run();
+                }}
+                className={`flex h-7 w-7 items-center justify-center rounded-md ${
+                  highlight === item.id ? "bg-accent" : "hover:bg-accent"
+                }`}
+              >
+                {item.css ? (
+                  <span className="h-3 w-3 rounded-sm border border-border" style={{ background: item.css }} />
+                ) : (
+                  <Highlighter className="h-3 w-3 text-muted-foreground" />
+                )}
+              </button>
+            ))}
+          </div>
+        </MoreGroup>
+        <MoreGroup label="Insert" last>
+          <MoreAction
+            label="Insert image"
+            icon={<ImagePlus className="h-3.5 w-3.5" />}
+            onClick={() => {
+              closeMore();
+              onInsertImage();
+            }}
+          />
+          <MoreAction
+            label="Insert table"
+            icon={<Table className="h-3.5 w-3.5" />}
+            disabled={inTable}
+            onClick={() => {
+              closeMore();
+              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+            }}
+          />
+          <MoreAction
+            label="Find and replace"
+            icon={<Search className="h-3.5 w-3.5" />}
+            onClick={() => {
+              closeMore();
+              setLinkOpen(false);
+              setCiteOpen(false);
+              setFindOpen(true);
+            }}
+          />
+        </MoreGroup>
+      </Popover>
+
       {inTable && (
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-2 py-1.5">
+          <span className="text-xs text-muted-foreground">Table</span>
           <ToolbarTextButton
             label="Add column"
             onClick={() => editor.chain().focus().addColumnAfter().run()}
@@ -529,7 +567,7 @@ export function ArticleToolbar({
       {linkOpen && (
         <form
           onSubmit={applyLink}
-          className="mt-1 flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5"
+          className="flex items-center gap-1.5 border-t border-border px-2 py-1.5"
         >
           <label className="sr-only" htmlFor="article-link-href">
             Link URL
@@ -571,12 +609,13 @@ export function ArticleToolbar({
         />
       )}
       {findOpen && (
-        <div className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5">
+        <div className="flex flex-wrap items-center gap-1.5 border-t border-border px-2 py-1.5">
           <label className="sr-only" htmlFor="article-find">
             Find
           </label>
           <input
             id="article-find"
+            autoFocus
             value={findQuery}
             onChange={(event) => setFindQuery(event.target.value)}
             placeholder="Find"
@@ -594,9 +633,47 @@ export function ArticleToolbar({
           />
           <ToolbarTextButton label="Find next" onClick={findNext} />
           <ToolbarTextButton label="Replace" onClick={replaceCurrent} />
+          <span className="flex-1" />
+          <ToolbarTextButton label="Close" onClick={() => setFindOpen(false)} />
         </div>
       )}
     </div>
+  );
+}
+
+/** One labelled row of controls in the More panel. */
+function MoreGroup({ label, last = false, children }: { label: string; last?: boolean; children: ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className={`px-1.5 py-1.5 ${last ? "" : "border-b border-border"}`}>
+      <p aria-hidden className="mb-1 px-0.5 text-[11px] font-medium text-muted-foreground">
+        {label}
+      </p>
+      <div className="flex flex-wrap items-center gap-0.5">{children}</div>
+    </div>
+  );
+}
+
+function MoreAction({
+  label,
+  icon,
+  onClick,
+  disabled = false,
+}: {
+  label: string;
+  icon: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex w-full items-center gap-2.5 rounded-md px-1.5 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      <span className="text-muted-foreground">{icon}</span>
+      {label}
+    </button>
   );
 }
 
@@ -628,7 +705,7 @@ function CitationForm({
 
   if (documents.length === 0) {
     return (
-      <div className="mt-1 flex items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5 text-xs text-muted-foreground">
+      <div className="flex items-center gap-1.5 border-t border-border px-2 py-1.5 text-xs text-muted-foreground">
         Add a paper to this project to cite it.
         <ToolbarTextButton label="Close" onClick={onCancel} />
       </div>
@@ -649,7 +726,7 @@ function CitationForm({
     <form
       onSubmit={submit}
       aria-label="Insert citation"
-      className="mt-1 flex flex-wrap items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1.5"
+      className="flex flex-wrap items-center gap-1.5 border-t border-border px-2 py-1.5"
     >
       <label className="sr-only" htmlFor="article-cite-paper">
         Paper

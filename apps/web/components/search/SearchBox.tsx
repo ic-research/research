@@ -153,7 +153,7 @@ function Group({ group, showPassages, onOpen }: { group: SearchGroup; showPassag
  * A newer search always wins: the previous request is aborted, and a
  * response that isn't the latest one is ignored.
  *
- * The panel is absolutely positioned (no portal): unlike ExportMenu's
+ * The panel is absolutely positioned (no portal): unlike the Popover's
  * trigger, the navbar has no overflow-hidden ancestor that would clip it.
  */
 export function SearchBox() {

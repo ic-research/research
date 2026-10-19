@@ -17,9 +17,10 @@ import TaskList from "@tiptap/extension-task-list";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextStyle } from "@tiptap/extension-text-style";
 import Underline from "@tiptap/extension-underline";
-import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { BubbleMenu, EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { ArrowRightToLine, Bold as BoldIcon, Italic as ItalicIcon } from "lucide-react";
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 
 import { ArticleToolbar, type CitableDocument } from "@/components/article/ArticleToolbar";
 import { Citation } from "@/components/article/citationNode";
@@ -62,6 +63,10 @@ export function RichEditor({
   citationStyle = "numbered",
   citationNames,
   citationOrder,
+  header,
+  footer,
+  onExtend,
+  extendDisabled = false,
 }: {
   content: string;
   editable: boolean;
@@ -76,6 +81,14 @@ export function RichEditor({
   /** Paper ids in References order, which author-year groups follow
    * (specs/012-merged-citations). */
   citationOrder?: string[];
+  /** Shown above the body in the same scroll (the article title). */
+  header?: ReactNode;
+  /** Shown below the body in the same scroll (the References). */
+  footer?: ReactNode;
+  /** Extend the selected passage; offered on the selection menu. */
+  onExtend?: (selectedText: string) => void;
+  /** An AI action is running: Extend stays visible but can't be used. */
+  extendDisabled?: boolean;
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -140,7 +153,7 @@ export function RichEditor({
     editorProps: {
       attributes: {
         "aria-label": "article-editor",
-        class: "article-prose min-h-full px-3 py-3 text-sm leading-relaxed text-foreground focus:outline-none",
+        class: "article-prose min-h-[40vh] text-[0.9375rem] leading-[1.7] text-foreground focus:outline-none",
       },
       handlePaste(_view, event) {
         const file = [...(event.clipboardData?.files ?? [])].find((item) => item.type.startsWith("image/"));
@@ -238,10 +251,88 @@ export function RichEditor({
           if (file) void insertImageRef.current(file);
         }}
       />
-      {error && <p className="mb-2 shrink-0 text-xs text-destructive">{error}</p>}
-      <div className="print-flow min-h-0 flex-1 overflow-y-auto rounded-md border border-input bg-muted/40">
-        <EditorContent editor={editor} className="article-editor-shell h-full min-h-full" />
+      {error && <p className="shrink-0 border-b border-border px-4 py-1.5 text-xs text-destructive">{error}</p>}
+      {/* One page: the title, the body and the references scroll together,
+          at a reading measure, with no box inside the panel. */}
+      <div className="print-flow min-h-0 flex-1 overflow-y-auto">
+        <div className="article-page mx-auto w-full max-w-[72ch] px-[clamp(1.25rem,4%,2.5rem)] pb-20 pt-8">
+          {header}
+          <EditorContent editor={editor} className="article-editor-shell" />
+          {footer}
+        </div>
       </div>
+      {/* Always mounted: tippy moves this element out of React's tree, so
+          unmounting it while it's away (e.g. when Generate locks the
+          editor) throws in removeChild. Locked, Extend is just disabled. */}
+      {onExtend && (
+        <BubbleMenu
+          editor={editor}
+          tippyOptions={{ duration: 120, placement: "top", maxWidth: "none" }}
+          shouldShow={({ editor: current, from, to }) =>
+            current.isEditable && from !== to && current.state.doc.textBetween(from, to, " ").trim().length > 0
+          }
+        >
+          <div
+            role="toolbar"
+            aria-label="Selection"
+            className="flex items-center gap-0.5 rounded-lg border border-border bg-popover p-1 shadow-[0_8px_24px_-8px_rgb(0_0_0/0.45)]"
+          >
+            <button
+              type="button"
+              disabled={extendDisabled}
+              onClick={() => {
+                const { from, to } = editor.state.selection;
+                onExtend(editor.state.doc.textBetween(from, to, "\n"));
+              }}
+              className="inline-flex h-7 items-center gap-1.5 rounded-md bg-ai/15 px-2 text-xs font-medium text-foreground transition-colors hover:bg-ai/25 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <ArrowRightToLine className="h-3.5 w-3.5 text-ai" aria-hidden />
+              Extend
+            </button>
+            <span className="mx-0.5 h-4 w-px bg-border" />
+            <SelectionButton
+              label="Bold"
+              active={editor.isActive("bold")}
+              onClick={() => editor.chain().focus().toggleBold().run()}
+            >
+              <BoldIcon className="h-3.5 w-3.5" />
+            </SelectionButton>
+            <SelectionButton
+              label="Italic"
+              active={editor.isActive("italic")}
+              onClick={() => editor.chain().focus().toggleItalic().run()}
+            >
+              <ItalicIcon className="h-3.5 w-3.5" />
+            </SelectionButton>
+          </div>
+        </BubbleMenu>
+      )}
     </div>
+  );
+}
+
+function SelectionButton({
+  label,
+  active,
+  onClick,
+  children,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={active}
+      onClick={onClick}
+      className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+        active ? "bg-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"
+      }`}
+    >
+      {children}
+    </button>
   );
 }

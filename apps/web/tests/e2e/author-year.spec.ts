@@ -107,7 +107,28 @@ function gate() {
   return { opened, open };
 }
 
-const styleSelect = (page: Page) => page.getByLabel("Citation style");
+// The citation style lives in the ⋯ Article options menu (Write layout).
+const STYLE_LABELS = { numbered: "Numbered", author_year: "Author-year" } as const;
+type Style = keyof typeof STYLE_LABELS;
+const optionsPanel = (page: Page) => page.getByRole("dialog", { name: "Article options" });
+const styleRadio = (page: Page, style: Style) =>
+  optionsPanel(page).getByRole("radio", { name: new RegExp(`^${STYLE_LABELS[style]}`) });
+
+async function openOptions(page: Page) {
+  if (!(await optionsPanel(page).isVisible())) await page.getByRole("button", { name: "Article options" }).click();
+  await expect(optionsPanel(page)).toBeVisible();
+}
+
+async function chooseStyle(page: Page, style: Style) {
+  await openOptions(page);
+  await styleRadio(page, style).click();
+}
+
+async function expectStyle(page: Page, style: Style) {
+  await openOptions(page);
+  await expect(styleRadio(page, style)).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+}
 
 /** The 5-page fixture as DOCUMENT_ID, so pages 3 and 4 exist. */
 async function mockMultipagePaper(page: Page) {
@@ -240,14 +261,14 @@ test("switching style relabels every citation and saves only the style", async (
 
   await page.goto(`/projects/${PROJECT_ID}/write`);
   await expect(citations(page)).toHaveText(["[1]", "[2]"]);
-  await expect(styleSelect(page)).toHaveValue("numbered");
+  await expectStyle(page, "numbered");
 
-  await styleSelect(page).selectOption("author_year");
+  await chooseStyle(page, "author_year");
 
   await expect(citations(page)).toHaveText(["(Vaswani & Shazeer, 2017, p. 3)", "(source removed, p. 2)"]);
   expect(state.saves).toEqual([{ citation_style: "author_year" }]);
 
-  await styleSelect(page).selectOption("numbered");
+  await chooseStyle(page, "numbered");
   await expect(citations(page)).toHaveText(["[1]", "[2]"]);
   expect(state.saves).toEqual([{ citation_style: "author_year" }, { citation_style: "numbered" }]);
   // Switching is not an edit: no content save followed.
@@ -260,12 +281,12 @@ test("the chosen style is still there after a reload", async ({ page }) => {
   await mockArticle(page, { style: "numbered" });
 
   await page.goto(`/projects/${PROJECT_ID}/write`);
-  await styleSelect(page).selectOption("author_year");
+  await chooseStyle(page, "author_year");
   await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)");
 
   await page.reload();
 
-  await expect(styleSelect(page)).toHaveValue("author_year");
+  await expectStyle(page, "author_year");
   await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)");
 });
 
@@ -275,15 +296,15 @@ test("the switch waits for a slow change and can't be used meanwhile", async ({ 
   await mockArticle(page, { style: "numbered", styleGate: held.opened });
 
   await page.goto(`/projects/${PROJECT_ID}/write`);
-  await styleSelect(page).selectOption("author_year");
+  await chooseStyle(page, "author_year");
 
   // E.g. the server looking up older imports' authors.
-  await expect(styleSelect(page)).toBeDisabled();
-  await expect(styleSelect(page)).toHaveAttribute("aria-busy", "true");
+  await expect(styleRadio(page, "author_year")).toBeDisabled();
+  await expect(optionsPanel(page).getByRole("radiogroup")).toHaveAttribute("aria-busy", "true");
   await expect(citations(page).first()).toHaveText("[1]");
 
   held.open();
-  await expect(styleSelect(page)).toBeEnabled();
+  await expect(styleRadio(page, "author_year")).toBeEnabled();
   await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)");
 });
 
@@ -292,11 +313,11 @@ test("a failed switch says so and keeps the style", async ({ page }) => {
   await mockArticle(page, { style: "numbered", styleStatus: 500 });
 
   await page.goto(`/projects/${PROJECT_ID}/write`);
-  await styleSelect(page).selectOption("author_year");
+  await chooseStyle(page, "author_year");
 
   await expect(page.getByText("Couldn't change the citation style. Try again.")).toBeVisible();
-  await expect(styleSelect(page)).toHaveValue("numbered");
-  await expect(styleSelect(page)).toBeEnabled();
+  await expect(styleRadio(page, "numbered")).toHaveAttribute("aria-checked", "true");
+  await expect(styleRadio(page, "author_year")).toBeEnabled();
   await expect(citations(page).first()).toHaveText("[1]");
 });
 
@@ -310,12 +331,16 @@ test("the switch is disabled while an AI action runs", async ({ page }) => {
   });
 
   await page.goto(`/projects/${PROJECT_ID}/write`);
-  await expect(styleSelect(page)).toBeEnabled();
+  await page.getByRole("tab", { name: "Review" }).click();
   await page.getByRole("button", { name: "Evaluate" }).click();
 
-  await expect(styleSelect(page)).toBeDisabled();
+  // While it runs, the busy overlay covers the page: the options can't be
+  // reached (and the switch is disabled underneath as well).
+  await expect(page.getByRole("status", { name: "Evaluating article" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Article options" }).click({ timeout: 1_000 })).rejects.toThrow();
   held.open();
-  await expect(styleSelect(page)).toBeEnabled();
+  await openOptions(page);
+  await expect(styleRadio(page, "author_year")).toBeEnabled();
 });
 
 test("an autosave answered after a style change doesn't bring the old style back", async ({ page }) => {
@@ -331,13 +356,13 @@ test("an autosave answered after a style change doesn't bring the old style back
   await expect.poll(() => state.saves.filter((s) => "content" in s).length).toBe(1);
 
   // ...the style change is sent after it and answered first...
-  await styleSelect(page).selectOption("author_year");
+  await chooseStyle(page, "author_year");
   await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)");
 
   // ...then the autosave's (older) answer arrives, still saying numbered.
   held.open();
   await page.waitForTimeout(500);
-  await expect(styleSelect(page)).toHaveValue("author_year");
+  await expectStyle(page, "author_year");
   await expect(citations(page).first()).toHaveText("(Vaswani & Shazeer, 2017, p. 3)");
 });
 
