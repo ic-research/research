@@ -2,40 +2,79 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import {
+  ConnectionsSection,
+  type KeyDraft,
+  type KeyId,
+  type SavedKey,
+} from "@/components/settings/ConnectionsSection";
+import { type BedrockList, type Choice, FIELD } from "@/components/settings/ModelPicker";
+import { ModelsSection, TASKS } from "@/components/settings/ModelsSection";
 import { SegmentedControl } from "@/components/settings/SegmentedControl";
 import {
+  getBedrockModels,
   getProviderSettings,
   ProviderSettingsError,
   resetProviderSettings,
-  updateProviderSettings,
+  TASK_IDS,
   type CatalogProvider,
   type ProviderSettingsRead,
+  type ProviderSettingsWrite,
+  type TaskId,
+  updateProviderSettings,
 } from "@/lib/api";
 
-const FIELD =
-  "w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-ring";
-
 const CUSTOM = "__custom__";
+const KEY_IDS: KeyId[] = ["openai", "anthropic", "openrouter", "gemini", "bedrock"];
+const NO_DRAFTS = Object.fromEntries(KEY_IDS.map((id) => [id, { value: "", clearing: false }])) as Record<
+  KeyId,
+  KeyDraft
+>;
+const NO_OVERRIDES = Object.fromEntries(TASK_IDS.map((id) => [id, null])) as Record<TaskId, Choice | null>;
 
 export function ProviderSettingsForm() {
   const [loaded, setLoaded] = useState<ProviderSettingsRead | null>(null);
-  const [chatProvider, setChatProvider] = useState("");
-  const [chatModel, setChatModel] = useState("");
+  const [defaultChoice, setDefaultChoice] = useState<Choice>({ provider: "", model: "", accepts_images: null });
+  const [overrides, setOverrides] = useState<Record<TaskId, Choice | null>>(NO_OVERRIDES);
   const [embeddingProvider, setEmbeddingProvider] = useState("");
   const [embeddingModel, setEmbeddingModel] = useState("");
-  const [chatCustom, setChatCustom] = useState(false);
   const [embeddingCustom, setEmbeddingCustom] = useState(false);
-  const [openaiKey, setOpenaiKey] = useState("");
-  const [anthropicKey, setAnthropicKey] = useState("");
-  const [openrouterKey, setOpenrouterKey] = useState("");
-  const [geminiKey, setGeminiKey] = useState("");
-  const [clearOpenai, setClearOpenai] = useState(false);
-  const [clearAnthropic, setClearAnthropic] = useState(false);
-  const [clearOpenrouter, setClearOpenrouter] = useState(false);
-  const [clearGemini, setClearGemini] = useState(false);
+  const [drafts, setDrafts] = useState<Record<KeyId, KeyDraft>>(NO_DRAFTS);
+  const [region, setRegion] = useState("");
+  // The listing is tagged with the key and region it was fetched for.
+  const [listing, setListing] = useState<{ of: string; list: BedrockList } | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "loading" | "saving" | "resetting">("loading");
   const [saved, setSaved] = useState(false);
+
+  function apply(data: ProviderSettingsRead) {
+    setLoaded(data);
+    setDefaultChoice({
+      provider: data.chat_provider,
+      model: data.chat_model_name,
+      accepts_images: data.default_accepts_images,
+    });
+    setOverrides(
+      Object.fromEntries(
+        TASK_IDS.map((id) => {
+          const task = data.tasks?.[id];
+          return [
+            id,
+            task && !task.follows_default
+              ? { provider: task.provider, model: task.model, accepts_images: task.accepts_images }
+              : null,
+          ];
+        }),
+      ) as Record<TaskId, Choice | null>,
+    );
+    setEmbeddingProvider(data.embedding_provider);
+    setEmbeddingModel(data.embedding_model_name);
+    setEmbeddingCustom(!inCatalog(data.catalog.embedding, data.embedding_provider, data.embedding_model_name));
+    setDrafts(NO_DRAFTS);
+    setRegion(data.bedrock_region ?? "");
+    setSaved(false);
+  }
 
   async function load() {
     setStatus("loading");
@@ -47,27 +86,6 @@ export function ProviderSettingsForm() {
     } finally {
       setStatus("idle");
     }
-  }
-
-  function apply(data: ProviderSettingsRead) {
-    setLoaded(data);
-    setChatProvider(data.chat_provider);
-    setChatModel(data.chat_model_name);
-    setEmbeddingProvider(data.embedding_provider);
-    setEmbeddingModel(data.embedding_model_name);
-    setChatCustom(!inCatalog(data.catalog.chat, data.chat_provider, data.chat_model_name));
-    setEmbeddingCustom(
-      !inCatalog(data.catalog.embedding, data.embedding_provider, data.embedding_model_name),
-    );
-    setOpenaiKey("");
-    setAnthropicKey("");
-    setOpenrouterKey("");
-    setGeminiKey("");
-    setClearOpenai(false);
-    setClearAnthropic(false);
-    setClearOpenrouter(false);
-    setClearGemini(false);
-    setSaved(false);
   }
 
   useEffect(() => {
@@ -91,41 +109,107 @@ export function ProviderSettingsForm() {
     };
   }, []);
 
-  const chatCatalog = loaded?.catalog.chat ?? [];
-  const embeddingCatalog = loaded?.catalog.embedding ?? [];
-  const chatModels = useMemo(
-    () => listedModels(chatCatalog, chatProvider),
-    [chatCatalog, chatProvider],
-  );
+  const bedrockReady = Boolean(loaded?.providers_ready?.bedrock);
+  // A saved key or region change lists the models again.
+  const listingOf = bedrockReady ? `${loaded?.bedrock_region}|${loaded?.bedrock_api_key_masked}` : null;
+  useEffect(() => {
+    if (!listingOf) return;
+    let cancelled = false;
+    void listBedrock(false).then((list) => {
+      if (!cancelled) setListing({ of: listingOf, list });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [listingOf]);
+
+  const bedrock: BedrockList = !listingOf
+    ? { status: "off" }
+    : listing?.of === listingOf && !refreshing
+      ? listing.list
+      : { status: "loading" };
+
+  async function refreshBedrock() {
+    if (!listingOf) return;
+    setRefreshing(true);
+    const list = await listBedrock(true);
+    setListing({ of: listingOf, list });
+    setRefreshing(false);
+  }
+
+  const chatCatalog = useMemo(() => loaded?.catalog.chat ?? [], [loaded]);
+  const embeddingCatalog = useMemo(() => loaded?.catalog.embedding ?? [], [loaded]);
   const embeddingModels = useMemo(
     () => listedModels(embeddingCatalog, embeddingProvider),
     [embeddingCatalog, embeddingProvider],
   );
+  const ready = useMemo(() => loaded?.providers_ready ?? {}, [loaded]);
+  const choosable = useMemo(() => {
+    const typed = (id: KeyId) => drafts[id].value.trim() !== "";
+    return {
+      ...ready,
+      openai: Boolean(ready.openai) || typed("openai"),
+      anthropic: Boolean(ready.anthropic) || typed("anthropic"),
+      openrouter: Boolean(ready.openrouter) || typed("openrouter"),
+      gemini: Boolean(ready.gemini) || typed("gemini"),
+      bedrock: Boolean(region) && (Boolean(loaded?.bedrock_api_key_set) || typed("bedrock")),
+    };
+  }, [ready, drafts, region, loaded?.bedrock_api_key_set]);
+  const providerLabels = Object.fromEntries(chatCatalog.map((item) => [item.id, item.label]));
+  const savedKeys: Record<KeyId, SavedKey> = {
+    openai: { masked: loaded?.openai_api_key_masked ?? null, source: loaded?.sources.openai_api_key },
+    anthropic: { masked: loaded?.anthropic_api_key_masked ?? null, source: loaded?.sources.anthropic_api_key },
+    openrouter: {
+      masked: loaded?.openrouter_api_key_masked ?? null,
+      source: loaded?.sources.openrouter_api_key,
+    },
+    gemini: { masked: loaded?.gemini_api_key_masked ?? null, source: loaded?.sources.gemini_api_key },
+    bedrock: { masked: loaded?.bedrock_api_key_masked ?? null, source: loaded?.sources.bedrock_api_key },
+  };
+  const bedrockSaved =
+    bedrockReady && drafts.bedrock.value.trim() === "" && !drafts.bedrock.clearing && region === loaded?.bedrock_region;
 
   async function onSave(event: React.FormEvent) {
     event.preventDefault();
-    if (!chatModel.trim() || !embeddingModel.trim()) {
-      setError("Choose a model for both chat and retrieval.");
+    if (!defaultChoice.model.trim()) {
+      setError("Choose a default model.");
+      return;
+    }
+    const missing = TASKS.find((task) => overrides[task.id] && !overrides[task.id]!.model.trim());
+    if (missing) {
+      setError(`Choose a model for ${missing.title}, or let it use the default.`);
+      return;
+    }
+    if (!embeddingModel.trim()) {
+      setError("Choose a model for retrieval.");
       return;
     }
     setStatus("saving");
     setError(null);
     setSaved(false);
     try {
-      const body: Parameters<typeof updateProviderSettings>[0] = {
-        chat_provider: chatProvider,
-        chat_model_name: chatModel.trim(),
+      const body: ProviderSettingsWrite = {
+        chat_provider: defaultChoice.provider,
+        chat_model_name: defaultChoice.model.trim(),
+        chat_model_accepts_images: defaultChoice.accepts_images,
         embedding_provider: embeddingProvider,
         embedding_model_name: embeddingModel.trim(),
+        tasks: Object.fromEntries(
+          TASK_IDS.map((id) => {
+            const own = overrides[id];
+            return [
+              id,
+              own ? { provider: own.provider, model: own.model.trim(), accepts_images: own.accepts_images } : null,
+            ];
+          }),
+        ),
       };
-      if (clearOpenai) body.openai_api_key = null;
-      else if (openaiKey.trim()) body.openai_api_key = openaiKey.trim();
-      if (clearAnthropic) body.anthropic_api_key = null;
-      else if (anthropicKey.trim()) body.anthropic_api_key = anthropicKey.trim();
-      if (clearOpenrouter) body.openrouter_api_key = null;
-      else if (openrouterKey.trim()) body.openrouter_api_key = openrouterKey.trim();
-      if (clearGemini) body.gemini_api_key = null;
-      else if (geminiKey.trim()) body.gemini_api_key = geminiKey.trim();
+      for (const id of KEY_IDS) {
+        const field = `${id}_api_key` as const;
+        if (drafts[id].clearing) body[field] = null;
+        else if (drafts[id].value.trim()) body[field] = drafts[id].value.trim();
+      }
+      if (region && region !== loaded?.bedrock_region) body.bedrock_region = region;
       apply(await updateProviderSettings(body));
       setSaved(true);
     } catch (err) {
@@ -160,148 +244,69 @@ export function ProviderSettingsForm() {
   }
 
   return (
-    <form onSubmit={onSave}>
-      <div className="grid gap-10 lg:grid-cols-2 lg:gap-0">
-        <ModelColumn
-          kicker="Chat"
-          hint="Explanations, notes, articles"
-          className="lg:pr-16"
-          providers={ensureCurrentProvider(chatCatalog, chatProvider)}
-          selectedProvider={chatProvider}
-          models={chatModels}
-          modelName={chatModel}
-          custom={chatCustom}
-          onProvider={(id) => {
-            setChatProvider(id);
-            const listed = listedModels(chatCatalog, id);
-            if (!listed.includes(chatModel)) {
-              setChatModel(listed[0] ?? chatModel);
-              setChatCustom(listed.length === 0);
-            } else {
-              setChatCustom(false);
-            }
-          }}
-          onSelectModel={(name) => {
-            if (name === CUSTOM) {
-              setChatCustom(true);
-              return;
-            }
-            setChatCustom(false);
-            setChatModel(name);
-          }}
-          onCustomModel={setChatModel}
-        />
-        <ModelColumn
-          kicker="Retrieval"
-          hint="Ingest and search"
-          className="lg:border-l lg:border-border lg:pl-16"
-          providers={ensureCurrentProvider(embeddingCatalog, embeddingProvider)}
-          selectedProvider={embeddingProvider}
-          models={embeddingModels}
-          modelName={embeddingModel}
-          custom={embeddingCustom}
-          note={
-            embeddingProvider === "voyage"
-              ? "Voyage is set from the environment. Switch to OpenAI to override."
-              : undefined
-          }
-          onProvider={(id) => {
-            setEmbeddingProvider(id);
-            const listed = listedModels(embeddingCatalog, id);
-            if (!listed.includes(embeddingModel)) {
-              setEmbeddingModel(listed[0] ?? embeddingModel);
-              setEmbeddingCustom(listed.length === 0);
-            } else {
-              setEmbeddingCustom(false);
-            }
-          }}
-          onSelectModel={(name) => {
-            if (name === CUSTOM) {
-              setEmbeddingCustom(true);
-              return;
-            }
+    <form onSubmit={onSave} className="space-y-12">
+      <ModelsSection
+        defaultChoice={defaultChoice}
+        overrides={overrides}
+        catalog={chatCatalog}
+        ready={ready}
+        choosable={choosable}
+        bedrock={bedrock}
+        providerLabels={providerLabels}
+        onDefault={setDefaultChoice}
+        onOverride={(task, choice) => setOverrides((current) => ({ ...current, [task]: choice }))}
+      />
+
+      <RetrievalSection
+        providers={ensureCurrentProvider(embeddingCatalog, embeddingProvider)}
+        selectedProvider={embeddingProvider}
+        models={embeddingModels}
+        modelName={embeddingModel}
+        custom={embeddingCustom}
+        note={
+          embeddingProvider === "voyage"
+            ? "Voyage is set from the environment. Switch to OpenAI to override."
+            : undefined
+        }
+        onProvider={(id) => {
+          setEmbeddingProvider(id);
+          const listed = listedModels(embeddingCatalog, id);
+          if (!listed.includes(embeddingModel)) {
+            setEmbeddingModel(listed[0] ?? embeddingModel);
+            setEmbeddingCustom(listed.length === 0);
+          } else {
             setEmbeddingCustom(false);
-            setEmbeddingModel(name);
-          }}
-          onCustomModel={setEmbeddingModel}
-        />
-      </div>
+          }
+        }}
+        onSelectModel={(name) => {
+          if (name === CUSTOM) {
+            setEmbeddingCustom(true);
+            return;
+          }
+          setEmbeddingCustom(false);
+          setEmbeddingModel(name);
+        }}
+        onCustomModel={setEmbeddingModel}
+      />
 
-      <section className="mt-10 border-t border-border pt-8">
-        <div className="mb-5 flex items-baseline justify-between gap-4">
-          <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Keys</h2>
-          <p className="text-xs text-muted-foreground">Blank keeps the current key.</p>
-        </div>
-        <div className="grid gap-6 sm:grid-cols-2">
-          <KeyField
-            label="OpenAI"
-            masked={loaded?.openai_api_key_masked ?? null}
-            source={loaded?.sources.openai_api_key ?? null}
-            value={openaiKey}
-            onChange={(value) => {
-              setOpenaiKey(value);
-              setClearOpenai(false);
-            }}
-            clearing={clearOpenai}
-            onClear={() => {
-              setOpenaiKey("");
-              setClearOpenai(true);
-            }}
-            showClear={loaded?.sources.openai_api_key === "user"}
-          />
-          <KeyField
-            label="Anthropic"
-            masked={loaded?.anthropic_api_key_masked ?? null}
-            source={loaded?.sources.anthropic_api_key ?? null}
-            value={anthropicKey}
-            onChange={(value) => {
-              setAnthropicKey(value);
-              setClearAnthropic(false);
-            }}
-            clearing={clearAnthropic}
-            onClear={() => {
-              setAnthropicKey("");
-              setClearAnthropic(true);
-            }}
-            showClear={loaded?.sources.anthropic_api_key === "user"}
-          />
-          <KeyField
-            label="OpenRouter"
-            masked={loaded?.openrouter_api_key_masked ?? null}
-            source={loaded?.sources.openrouter_api_key ?? null}
-            value={openrouterKey}
-            onChange={(value) => {
-              setOpenrouterKey(value);
-              setClearOpenrouter(false);
-            }}
-            clearing={clearOpenrouter}
-            onClear={() => {
-              setOpenrouterKey("");
-              setClearOpenrouter(true);
-            }}
-            showClear={loaded?.sources.openrouter_api_key === "user"}
-          />
-          <KeyField
-            label="Gemini"
-            masked={loaded?.gemini_api_key_masked ?? null}
-            source={loaded?.sources.gemini_api_key ?? null}
-            value={geminiKey}
-            onChange={(value) => {
-              setGeminiKey(value);
-              setClearGemini(false);
-            }}
-            clearing={clearGemini}
-            onClear={() => {
-              setGeminiKey("");
-              setClearGemini(true);
-            }}
-            showClear={loaded?.sources.gemini_api_key === "user"}
-          />
-        </div>
-      </section>
+      <ConnectionsSection
+        drafts={drafts}
+        saved={savedKeys}
+        onDraft={(id, draft) => setDrafts((current) => ({ ...current, [id]: draft }))}
+        region={region}
+        regions={loaded?.bedrock_regions ?? []}
+        onRegion={setRegion}
+        bedrock={bedrock}
+        bedrockSaved={bedrockSaved}
+        onRefresh={() => void refreshBedrock()}
+      />
 
-      <div className="mt-8 flex flex-wrap items-center justify-end gap-3 border-t border-border pt-6">
-        {error && <p className="mr-auto text-sm text-destructive">{error}</p>}
+      <div className="flex flex-wrap items-center justify-end gap-3 border-t border-border pt-6">
+        {error && (
+          <p role="alert" className="mr-auto text-sm text-destructive">
+            {error}
+          </p>
+        )}
         {saved && !error && <p className="mr-auto text-sm text-muted-foreground">Saved.</p>}
         {loaded?.has_user_overrides && (
           <button
@@ -325,6 +330,19 @@ export function ProviderSettingsForm() {
   );
 }
 
+/** The region's models, or why they couldn't be listed; never throws. */
+async function listBedrock(refresh: boolean): Promise<BedrockList> {
+  try {
+    const data = await getBedrockModels(refresh);
+    return { status: "ready", region: data.region, chat: data.chat, embeddingCount: data.embedding.length };
+  } catch (err) {
+    return {
+      status: "error",
+      message: err instanceof ProviderSettingsError ? err.message : "Could not list Bedrock models.",
+    };
+  }
+}
+
 function inCatalog(catalog: CatalogProvider[], provider: string, name: string): boolean {
   return catalog.find((item) => item.id === provider)?.models.some((model) => model.id === name) ?? false;
 }
@@ -338,11 +356,9 @@ function ensureCurrentProvider(catalog: CatalogProvider[], current: string): Cat
   return [...catalog, { id: current, label: current, models: [] }];
 }
 
-function ModelColumn({
-  kicker,
-  hint,
+/** Embeddings for indexing and search. Changing them safely is T013/T014. */
+function RetrievalSection({
   note,
-  className = "",
   providers,
   selectedProvider,
   models,
@@ -352,10 +368,7 @@ function ModelColumn({
   onSelectModel,
   onCustomModel,
 }: {
-  kicker: string;
-  hint: string;
   note?: string;
-  className?: string;
   providers: CatalogProvider[];
   selectedProvider: string;
   models: string[];
@@ -366,102 +379,58 @@ function ModelColumn({
   onCustomModel: (name: string) => void;
 }) {
   return (
-    <section className={className}>
-      <h2 className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{kicker}</h2>
-      <p className="mt-1 text-sm text-muted-foreground">{hint}</p>
+    <section aria-labelledby="retrieval-heading">
+      <h2 id="retrieval-heading" className="text-base font-semibold text-foreground">
+        Retrieval
+      </h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        The embedding model that indexes your papers for Chat and search.
+      </p>
 
-      <div className="mt-5 space-y-4">
+      <div className="mt-5 grid gap-x-8 gap-y-3 border-y border-border py-5 lg:grid-cols-[13rem_minmax(0,1fr)]">
         <div>
-          <p className="mb-2 text-xs text-muted-foreground">Provider</p>
-          {providers.length === 1 ? (
-            <p className="text-sm text-foreground">{providers[0].label}</p>
-          ) : (
+          <h3 className="text-sm font-medium text-foreground">Embeddings</h3>
+          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">Indexing and search.</p>
+        </div>
+        <div className="space-y-3">
+          {providers.length > 1 && (
             <SegmentedControl
-              ariaLabel={`${kicker} provider`}
+              ariaLabel="Retrieval provider"
               value={selectedProvider}
               onChange={onProvider}
               options={providers.map((provider) => ({ id: provider.id, label: provider.label }))}
             />
           )}
-        </div>
-        <div>
-          <label className="mb-2 block text-xs text-muted-foreground" htmlFor={`model-${kicker}`}>
-            Model
-          </label>
-          <select
-            id={`model-${kicker}`}
-            className={FIELD}
-            value={custom ? CUSTOM : modelName}
-            onChange={(event) => onSelectModel(event.target.value)}
-          >
-            {models.map((name) => (
-              <option key={name} value={name}>
-                {name}
-              </option>
-            ))}
-            <option value={CUSTOM}>Custom…</option>
-          </select>
+          <div className="flex flex-wrap gap-2">
+            {providers.length === 1 && (
+              <p className="flex h-[38px] items-center pr-2 text-sm text-foreground">{providers[0].label}</p>
+            )}
+            <select
+              aria-label="Retrieval model"
+              className={`${FIELD} min-w-[14rem] flex-1`}
+              value={custom ? CUSTOM : modelName}
+              onChange={(event) => onSelectModel(event.target.value)}
+            >
+              {models.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+              <option value={CUSTOM}>Custom…</option>
+            </select>
+          </div>
           {custom && (
             <input
-              className={`${FIELD} mt-2`}
+              className={FIELD}
               value={modelName}
               onChange={(event) => onCustomModel(event.target.value)}
               placeholder="Model id"
-              aria-label={`Custom ${kicker} model`}
+              aria-label="Custom retrieval model"
             />
           )}
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
         </div>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
     </section>
-  );
-}
-
-function KeyField({
-  label,
-  masked,
-  source,
-  value,
-  onChange,
-  clearing,
-  onClear,
-  showClear,
-}: {
-  label: string;
-  masked: string | null;
-  source: string | null;
-  value: string;
-  onChange: (value: string) => void;
-  clearing: boolean;
-  onClear: () => void;
-  showClear: boolean;
-}) {
-  const sourceLabel = source === "user" ? "saved" : source === "env" ? "environment" : null;
-  return (
-    <div>
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <label className="text-sm text-foreground">{label}</label>
-        <span className="text-xs text-muted-foreground">
-          {clearing ? "Will use environment" : masked ? `${masked}${sourceLabel ? ` · ${sourceLabel}` : ""}` : "Not set"}
-        </span>
-      </div>
-      <input
-        type="password"
-        autoComplete="off"
-        className={FIELD}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={clearing ? "Clears on save" : "New key"}
-      />
-      {showClear && !clearing && (
-        <button
-          type="button"
-          onClick={onClear}
-          className="mt-1.5 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-        >
-          Clear saved key
-        </button>
-      )}
-    </div>
   );
 }

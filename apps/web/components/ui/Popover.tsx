@@ -4,13 +4,17 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefO
 import { createPortal } from "react-dom";
 
 const VIEWPORT_MARGIN = 8;
+const GAP = 6;
+
+type Placement = { top?: number; bottom?: number; left: number; maxHeight: number };
 
 /**
  * A panel anchored under a trigger, portaled to document.body: the article
  * panel clips its descendants (`overflow-hidden`), so a panel positioned
  * inside it would be cut off. Positioned from the trigger's rect and kept
- * inside the viewport. Closes on a click outside or Escape, which also
- * returns focus to the trigger.
+ * inside the viewport: below the trigger, or above it when there's more room
+ * there, and never taller than the room it has. Closes on a click outside or
+ * Escape, which also returns focus to the trigger.
  */
 export function Popover({
   open,
@@ -32,14 +36,24 @@ export function Popover({
   children: ReactNode;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState<Placement | null>(null);
 
+  // The panel renders hidden first, so its height is known before it's placed.
   useLayoutEffect(() => {
-    if (!open || !anchorRef.current) return;
+    if (!open || !anchorRef.current || !panelRef.current) return;
     const rect = anchorRef.current.getBoundingClientRect();
     const preferred = align === "end" ? rect.right - width : rect.left;
     const left = Math.min(Math.max(VIEWPORT_MARGIN, preferred), window.innerWidth - width - VIEWPORT_MARGIN);
-    setPosition({ top: rect.bottom + 6, left });
+    const below = window.innerHeight - rect.bottom - GAP - VIEWPORT_MARGIN;
+    const above = rect.top - GAP - VIEWPORT_MARGIN;
+    const height = panelRef.current.scrollHeight;
+    // Above only when it doesn't fit below and there's more room above;
+    // anchored by its bottom edge so it stays on the trigger as it shrinks.
+    setPosition(
+      height > below && above > below
+        ? { bottom: window.innerHeight - rect.top + GAP, left, maxHeight: above }
+        : { top: rect.bottom + GAP, left, maxHeight: below },
+    );
   }, [open, anchorRef, align, width]);
 
   useEffect(() => {
@@ -64,14 +78,18 @@ export function Popover({
     };
   }, [open, onClose, anchorRef]);
 
-  if (!open || !position) return null;
+  if (!open) return null;
   return createPortal(
     <div
       ref={panelRef}
       role="dialog"
       aria-label={label}
-      style={{ top: position.top, left: position.left, width }}
-      className="popover-panel fixed z-[60] rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_8px_24px_-8px_rgb(0_0_0/0.45)] print:hidden"
+      style={
+        position
+          ? { top: position.top, bottom: position.bottom, left: position.left, width, maxHeight: position.maxHeight }
+          : { top: 0, left: 0, width, visibility: "hidden" }
+      }
+      className="popover-panel fixed z-[60] overflow-y-auto rounded-lg border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_8px_24px_-8px_rgb(0_0_0/0.45)] print:hidden"
     >
       {children}
     </div>,

@@ -240,7 +240,7 @@
       - `POST` skipping readiness;
       - Test ignoring the task, skipping readiness, having no timeout, accepting `None`, or returning the raw error;
       - `follows_default` ignored.
-- [ ] T010 Settings UI: Connections and Models (User Stories 1 and 2). Use the `impeccable` workflow (read the Settings page first, then a batched screenshot round).
+- [x] T010 Settings UI: Connections and Models (User Stories 1 and 2). Use the `impeccable` workflow (read the Settings page first, then a batched screenshot round).
   - **`ConnectionsSection`:**
     - Bedrock key and region select, with a status line: connected with counts, or the specific error;
     - Refresh;
@@ -259,6 +259,54 @@
     - overrides save and clear;
     - Test success and failure;
     - existing settings untouched.
+  - **Done 2026-10-19.** A refinement of the incumbent look: same tokens, fields, hairlines and segmented control. Per the craft floor, the uppercase kickers became real sentence-case headings.
+    - **Page order:** Models, then Retrieval (unchanged until T014), then Keys, then Save.
+    - **Models:**
+      - Each row is a title and description on the left, the choice on the right.
+      - A task that follows the default reads "Uses the default · OpenAI · gpt-4.1" with **Choose a model**.
+      - A task with its own model shows the picker, **Test** and **Use default**.
+      - The Chat row warns when its model can't read images.
+    - **`ModelPicker`:**
+      - Provider: a select. A provider without a key is disabled "(add a key)", unless a key has been typed here, since it's saved with the choice.
+      - Curated providers: a select plus "Custom model ID…".
+      - Bedrock: a searchable combobox listbox (`aria-activedescendant`, arrow keys, Enter, Escape), grouped by maker.
+        - Each option shows its name, the ID it calls, and Images, Legacy and "Subscribes on first use" tags (the full note goes in the title, and under the picker once chosen).
+        - An unavailable model shows its reason and can't be picked by click or keys.
+        - "Enter a model or profile ID instead" is at the foot.
+        - A saved ID the region doesn't list is flagged.
+        - Without a list (no connection, or an error), the model ID is a text field with a hint.
+    - **Test:**
+      - It runs on what the row shows now, saved or not, and needs the provider's key saved.
+      - The result is tied to the model it ran on, and disappears when the choice changes.
+      - Success shows "Works · answered in 0.8 s"; a failure shows the API's explained message.
+    - **Keys:**
+      - The four keys as before, plus Amazon Bedrock (key and Region select, from the API's `bedrock_regions`).
+      - A status line shows one of: "Paste a key and choose its region", "Save to connect with this key and region", "Connecting…", "Connected · 79 chat and 5 embedding models in ap-south-1" with **Refresh list**, or the error with **Try again**.
+      - The list is fetched for the saved key and region, and again whenever either changes.
+    - **Save:** one `PUT` with the default (and its image flag) and all four tasks (`null` for those following the default). Keys are sent only when typed or cleared, and the region only when changed. A task without a model, or a refused save, shows the reason in an alert.
+    - **Found and fixed while building it:**
+      - **Popover placement:** the shared `Popover` opened downward from a row low on the page and put the list's footer below the window, unreachable, because a fixed panel doesn't scroll. It now renders hidden for one frame to measure itself, then opens upward (anchored by its bottom edge) when there's more room above, and is capped to the room it has. Search focus moved from `autoFocus`, which can't focus a hidden element, to after placement. This benefits the Write screen's ⋯ and More menus too.
+      - **Field widths:** the shared field class's `w-full` beat `w-auto`, stretching the provider select. It's now split into a width-free base.
+      - **Rows:** they now go two-column at `lg`, not `md`, because at 820 px the controls overlapped.
+      - **Lint:** four of the React compiler's set-state-in-effect errors were rewritten, not silenced:
+        - custom mode is derived, with the picker keyed by provider;
+        - the highlighted option is set in the open and search handlers;
+        - Test results are tagged with their model;
+        - the Bedrock listing is tagged with its key and region, with loading derived.
+    - **Screenshots** (mocked API, the region's real model list built from the recorded fixtures): dark and light at 1440, dark at 820, the picker open and searched. Every one was checked.
+    - **Tests:** 16 in `settings-bedrock.spec.ts` and `settings-tasks.spec.ts`, using the mocks in `settingsMocks.ts`.
+    - **Mutation checks:** 10 rules, all caught:
+      - a stale Test result;
+      - typed keys not counting;
+      - unavailable models pickable;
+      - a provider switch picking an unavailable model;
+      - cleared tasks not sent;
+      - the image flag dropped;
+      - the region always sent;
+      - no unlisted warning;
+      - the popover never flipping.
+      - The last was missed at first, because the height cap alone kept the footer reachable, until the up-and-down placement test was added.
+    - **Suites:** e2e 164/164 and `tsc` clean. Three author-year tests timed out once in a 5-file run under load and passed 25/25 alone.
 - [ ] T011 Chat image warning (scenario 2.4): with the Chat task's `accepts_images` false, attaching a figure shows a warning before sending, naming the model and linking to Settings. There's no warning when it's true or unknown. Tested in Playwright.
 
 ## Embedding indexes (User Story 4)

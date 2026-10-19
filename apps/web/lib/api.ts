@@ -660,12 +660,33 @@ export type ConfigSource = "user" | "env" | null;
 export interface CatalogModel {
   id: string;
   label: string;
+  /** Whether it reads images; null when unknown (specs/013, scenario 2.4). */
+  images?: boolean | null;
 }
 
 export interface CatalogProvider {
   id: string;
   label: string;
   models: CatalogModel[];
+  /** Models come live from the account (Bedrock), not from `models`. */
+  live?: boolean;
+}
+
+/** The AI tasks that can each have their own model (specs/013, FR-004). */
+export type TaskId = "chat" | "writing" | "evaluate" | "extend";
+export const TASK_IDS: TaskId[] = ["chat", "writing", "evaluate", "extend"];
+
+export interface TaskModelRead {
+  provider: string;
+  model: string;
+  accepts_images: boolean | null;
+  follows_default: boolean;
+}
+
+export interface TaskModelWrite {
+  provider: string;
+  model: string;
+  accepts_images?: boolean | null;
 }
 
 export interface ProviderSettingsRead {
@@ -681,6 +702,14 @@ export interface ProviderSettingsRead {
   openrouter_api_key_masked: string | null;
   gemini_api_key_set: boolean;
   gemini_api_key_masked: string | null;
+  bedrock_api_key_set: boolean;
+  bedrock_api_key_masked: string | null;
+  bedrock_region: string | null;
+  bedrock_regions: string[];
+  /** Providers a model can be chosen from: a key set (Bedrock: key and region). */
+  providers_ready: Record<string, boolean>;
+  default_accepts_images: boolean | null;
+  tasks: Record<TaskId, TaskModelRead>;
   has_user_overrides: boolean;
   sources: {
     chat_provider: ConfigSource;
@@ -691,6 +720,8 @@ export interface ProviderSettingsRead {
     anthropic_api_key: ConfigSource;
     openrouter_api_key: ConfigSource;
     gemini_api_key: ConfigSource;
+    bedrock_api_key?: ConfigSource;
+    bedrock_region?: ConfigSource;
   };
   catalog: {
     chat: CatalogProvider[];
@@ -707,13 +738,82 @@ export interface ProviderSettingsWrite {
   anthropic_api_key?: string | null;
   openrouter_api_key?: string | null;
   gemini_api_key?: string | null;
+  bedrock_api_key?: string | null;
+  bedrock_region?: string | null;
+  chat_model_accepts_images?: boolean | null;
+  /** A task set to null follows the default again. */
+  tasks?: Partial<Record<TaskId, TaskModelWrite | null>>;
 }
 
-export class ProviderSettingsError extends Error {}
+export class ProviderSettingsError extends Error {
+  /** The API's error code, e.g. `key_refused` or `provider_not_ready`. */
+  code: string | null;
+
+  constructor(message: string, code: string | null = null) {
+    super(message);
+    this.code = code;
+  }
+}
 
 async function parseProviderSettingsError(response: Response, fallback: string): Promise<never> {
   const body = await response.json().catch(() => null);
-  throw new ProviderSettingsError(body?.message ?? body?.detail ?? fallback);
+  throw new ProviderSettingsError(body?.message ?? body?.detail ?? fallback, body?.error ?? null);
+}
+
+/** One of a region's Bedrock models, as the account lists it (specs/013, FR-002). */
+export interface BedrockModel {
+  /** What a task calls: a model ID or a cross-region inference profile ID. */
+  id: string;
+  name: string;
+  /** Who makes it (Anthropic, Amazon, ...). */
+  provider: string;
+  accepts_images: boolean;
+  legacy: boolean;
+  /** null: the key couldn't check the account's access. */
+  available: boolean | null;
+  reason: string | null;
+  model_id: string;
+  /** Something to know before choosing it, e.g. a first-call subscription. */
+  note: string | null;
+}
+
+export interface BedrockModelsRead {
+  region: string;
+  fetched_at: string;
+  availability_checked: boolean;
+  chat: BedrockModel[];
+  embedding: BedrockModel[];
+}
+
+export async function getBedrockModels(refresh = false): Promise<BedrockModelsRead> {
+  const response = await fetch(
+    `${API_BASE_URL}/api/settings/providers/bedrock/models${refresh ? "?refresh=true" : ""}`,
+  );
+  if (!response.ok) await parseProviderSettingsError(response, "Could not list Bedrock models.");
+  return response.json();
+}
+
+export interface ProviderTestRead {
+  ok: boolean;
+  provider: string;
+  model: string;
+  latency_ms: number | null;
+  message: string | null;
+}
+
+/** One tiny structured request on a task's model, or an unsaved choice (FR-008). */
+export async function testProviderModel(body: {
+  task?: TaskId | "default";
+  provider?: string;
+  model?: string;
+}): Promise<ProviderTestRead> {
+  const response = await fetch(`${API_BASE_URL}/api/settings/providers/test`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!response.ok) await parseProviderSettingsError(response, "Could not run the test.");
+  return response.json();
 }
 
 export async function getProviderSettings(): Promise<ProviderSettingsRead> {
