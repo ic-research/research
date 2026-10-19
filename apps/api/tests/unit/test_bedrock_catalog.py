@@ -210,7 +210,7 @@ def test_availability_reasons():
         assert words in reason
         assert note is None
     # A missing agreement or one being finalised still lets the model be called.
-    for status, words in [("NOT_AVAILABLE", "first call subscribes"), ("PENDING", "finalised")]:
+    for status, words in [("NOT_AVAILABLE", "tries to subscribe"), ("PENDING", "finalised")]:
         available, reason, note = bedrock_catalog.availability_of(
             {**ok, "agreementAvailability": {"status": status}}
         )

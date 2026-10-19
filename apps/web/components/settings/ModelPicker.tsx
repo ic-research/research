@@ -467,7 +467,7 @@ function BedrockOption({
           <span className="ml-auto flex shrink-0 gap-1">
             {entry.accepts_images && <Tag>Images</Tag>}
             {entry.legacy && <Tag>Legacy</Tag>}
-            {entry.note && !unavailable && <Tag title={entry.note}>Subscribes on first use</Tag>}
+            {entry.note && !unavailable && <Tag title={entry.note}>Not subscribed yet</Tag>}
           </span>
         </div>
         {unavailable && entry.reason && <p className="mt-0.5 text-xs text-muted-foreground">{entry.reason}</p>}

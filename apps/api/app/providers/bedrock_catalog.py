@@ -58,12 +58,14 @@ def model_maker(model: str) -> str:
 
 # The first call to a model sold through AWS Marketplace subscribes the account
 # to its provider's terms (T006: AWS reports these as agreement NOT_AVAILABLE
-# while authorized and entitled). Choosable, but the researcher should know.
+# while authorized and entitled). Choosable, but the researcher should know,
+# and it isn't a promise: in T015 such a model was still refused as "not
+# available for this account", which only a call shows.
 SUBSCRIBE_NOTE = (
-    "Not subscribed yet: the first call subscribes this AWS account to the "
-    "provider's terms through AWS Marketplace, which needs Marketplace "
-    "permissions. Anthropic models may also need a one-time use-case form in "
-    "the Bedrock console."
+    "Not subscribed yet: the first call tries to subscribe this AWS account to "
+    "the provider's terms through AWS Marketplace, which needs Marketplace "
+    "permissions. Some accounts can't use a model until AWS enables it, so use "
+    "Test to check before relying on it."
 )
 
 # (available, why not, something to know first); None when unknown.

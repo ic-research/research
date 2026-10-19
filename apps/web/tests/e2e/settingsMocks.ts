@@ -72,7 +72,7 @@ function entry(id: string, name: string, provider: string, extra: Record<string,
 }
 
 export const SUBSCRIBE_NOTE =
-  "Not subscribed yet: the first call subscribes this AWS account to the provider's terms through AWS Marketplace.";
+  "Not subscribed yet: the first call tries to subscribe this AWS account to the provider's terms through AWS Marketplace.";
 
 export const BEDROCK_MODELS = {
   region: "ap-south-1",

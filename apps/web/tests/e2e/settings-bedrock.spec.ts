@@ -112,7 +112,7 @@ test("the picker searches the account's models and saves the ID to call", async 
 
   await search.fill("sonnet");
   await expect(list.getByRole("option")).toHaveCount(1);
-  await expect(list.getByRole("option").first()).toContainText("Subscribes on first use");
+  await expect(list.getByRole("option").first()).toContainText("Not subscribed yet");
   await page.keyboard.press("Enter");
 
   await expect(list).toHaveCount(0);

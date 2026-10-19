@@ -60,6 +60,24 @@ PREFIX = f"Article writing (Bedrock · {WRITING}): "
     [
         (_aws("ThrottlingException", "Too many requests, please wait.", 429), "limiting requests"),
         (_aws("ServiceQuotaExceededException", "", 429), "limiting requests"),
+        # Seen live in T015.
+        (
+            _aws(
+                "ThrottlingException",
+                "Too many tokens per day, please wait before trying again.",
+                429,
+            ),
+            "daily token quota",
+        ),
+        (
+            _aws(
+                "AccessDeniedException",
+                "anthropic.claude-sonnet-5 is not available for this account. You can explore "
+                "other available models on Amazon Bedrock.",
+                403,
+            ),
+            "isn't available for this account yet",
+        ),
         (
             _aws("ExpiredTokenException", "The security token included in the request is expired"),
             "expired",

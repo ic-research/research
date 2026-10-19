@@ -446,3 +446,21 @@
   - **Every task on a Bedrock model:** Chat with and without a figure, Generate, Evaluate, and Extend in the notes and the article. Also one task on a different provider at the same time.
   - **An embedding switch:** to a Bedrock model, on a throwaway database with one paper, from a temporary working directory (nothing reaches `apps/api/data`). Then calibrate that model's similarity cut-off with the spec 010 method.
   - **Full suites:** backend, e2e and `tsc`.
+  - **First attempt, 2026-10-20 (blocked by the AWS account, not the app).**
+    - **Setup:** api and worker restarted onto the new code. The live Settings API listed 84 chat and 5 embedding models in ap-south-1 and showed Bedrock ready.
+    - **How the run was isolated:** a throwaway database, the real app in-process in a throwaway api container from /tmp, an in-memory Qdrant, ingestion and rebuild run inline.
+    - **What worked:**
+      - Bedrock listing; Test on OpenAI (`gpt-4.1-mini`, 3.7 s);
+      - per-task settings saved with all four tasks on `in.anthropic.claude-sonnet-5`;
+      - importing and indexing "Attention Is All You Need" by arXiv URL (15 s, OpenAI embeddings);
+      - every task built on the model chosen for it.
+    - **What AWS refused, for every Bedrock call:**
+      - **Claude Sonnet 5** (`in.` and `global.` profiles) and **GPT-5.5**: `AccessDeniedException` "… is not available for this account … contact AWS Sales". That's although `GetFoundationModelAvailability` reported them authorized and entitled, with the agreement not yet in place.
+      - **Every other chat model tried** (Claude Haiku 4.5, gpt-oss-120b, Mistral Large 3, DeepSeek V3.2, Qwen3 32B, Kimi K2.5, Nova Micro): `ThrottlingException` "Too many tokens per day". The account's daily on-demand token quota was used up.
+      - **Titan embeddings:** `ThrottlingException` "Too many requests".
+      - Refused calls aren't billed. The only billed calls were OpenAI: one Test, and indexing one paper.
+    - **Fixed from what it showed:**
+      - **`describe_failure`:** a "per day" throttle now says the daily token quota is used up (try tomorrow, another provider, or a Service Quotas increase), instead of "wait a minute". "Not available for this account" now says AWS hasn't enabled the model for this account (choose another, or ask AWS), instead of the generic no-access message. 2 cases were added to `test_provider_errors.py`.
+      - **`SUBSCRIBE_NOTE`:** no longer promises that the first call subscribes. It says the call tries, and that some accounts can't use a model until AWS enables it, so check with Test. The picker's tag "Subscribes on first use" became "Not subscribed yet".
+    - The throwaway database was dropped.
+    - **Still to do:** the billed task runs (Chat with and without a figure, Generate, Evaluate, Extend ×2, two providers at once), the switch to Titan, and calibrating its cut-off. They wait on the account's quota (or another region) and a model AWS has enabled.

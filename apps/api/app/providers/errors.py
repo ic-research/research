@@ -115,12 +115,25 @@ def _bedrock_cause(exc: BaseException) -> str | None:
     lowered = message.casefold()
 
     if code in ("ThrottlingException", "ServiceQuotaExceededException", "TooManyRequestsException"):
+        # Seen live (T015): a daily token quota, which waiting a minute won't fix.
+        if "per day" in lowered:
+            return (
+                "this AWS account has used its daily token quota for the model. Try again "
+                "tomorrow, choose another provider, or ask AWS for a higher quota (Service "
+                "Quotas, Amazon Bedrock)."
+            )
         return _THROTTLED
     if code == "ExpiredTokenException" or ("expired" in lowered and "token" in lowered):
         return _KEY_EXPIRED
     if code in ("UnrecognizedClientException", "InvalidSignatureException"):
         return _KEY_REFUSED
     if code == "AccessDeniedException":
+        # Seen live (T015), though AWS's own availability check said authorized.
+        if "not available for this account" in lowered:
+            return (
+                "AWS says this model isn't available for this account yet. Choose another "
+                "model, or ask AWS (support or your account team) to enable it."
+            )
         if "use case" in lowered:
             return (
                 "Anthropic needs this account's use-case details first. Submit them once "
