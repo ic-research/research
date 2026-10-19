@@ -10,6 +10,7 @@ from typing import TypedDict
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel
 
+from app.providers.errors import describe_failure, require_structured
 from app.providers.llm import get_chat_model
 
 
@@ -42,7 +43,7 @@ async def generate_node(state: GenerateState) -> GenerateState:
         "support.\n\n"
         f"Notes:\n{state['notes_content']}"
     )
-    result: _GenerateResponse = await structured_model.ainvoke(prompt)
+    result: _GenerateResponse = require_structured(await structured_model.ainvoke(prompt))
     return {
         **state,
         "title": result.title,
@@ -79,7 +80,7 @@ async def run_article_writer(notes_content: str) -> GenerateState:
     try:
         return await get_generate_graph().ainvoke(initial_state)
     except Exception as exc:  # noqa: BLE001 - any node failure surfaces as a failed generation
-        return {**initial_state, "status": "failed", "error": str(exc)}
+        return {**initial_state, "status": "failed", "error": describe_failure(exc, "writing")}
 
 
 class ReviseSectionState(TypedDict):
@@ -118,7 +119,9 @@ def _build_revise_prompt(state: ReviseSectionState) -> str:
 async def revise_section_node(state: ReviseSectionState) -> ReviseSectionState:
     model = get_chat_model("writing")
     structured_model = model.with_structured_output(_SectionOutput)
-    result: _SectionOutput = await structured_model.ainvoke(_build_revise_prompt(state))
+    result: _SectionOutput = require_structured(
+        await structured_model.ainvoke(_build_revise_prompt(state))
+    )
     return {**state, "section": result.model_dump(), "status": "complete", "error": None}
 
 
@@ -158,4 +161,4 @@ async def run_revise_section(
     try:
         return await get_revise_section_graph().ainvoke(initial_state)
     except Exception as exc:  # noqa: BLE001
-        return {**initial_state, "status": "failed", "error": str(exc)}
+        return {**initial_state, "status": "failed", "error": describe_failure(exc, "writing")}

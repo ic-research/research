@@ -14,6 +14,7 @@ from pydantic import BaseModel
 
 from app.db.qdrant import get_qdrant_client
 from app.providers.embeddings import get_embeddings
+from app.providers.errors import EmbeddingCallError, describe_failure, require_structured
 from app.providers.llm import get_chat_model
 
 TOP_K = 5
@@ -68,7 +69,10 @@ async def retrieve_node(state: ExplainerState) -> ExplainerState:
     from app.config import get_settings
 
     embeddings = get_embeddings()
-    vector = embeddings.embed_query(_query_text(state))
+    try:
+        vector = embeddings.embed_query(_query_text(state))
+    except Exception as exc:  # noqa: BLE001 - reported as the embedding model's failure
+        raise EmbeddingCallError(exc) from exc
     client = get_qdrant_client()
     collection = get_settings().qdrant_collection
 
@@ -164,9 +168,9 @@ async def generate_node(state: ExplainerState) -> ExplainerState:
                     "image_url": {"url": f"data:{media_type};base64,{image['base64']}"},
                 }
             )
-        result = await structured_model.ainvoke([HumanMessage(content=content)])
+        result = require_structured(await structured_model.ainvoke([HumanMessage(content=content)]))
     else:
-        result = await structured_model.ainvoke(prompt)
+        result = require_structured(await structured_model.ainvoke(prompt))
     return {**state, "answer": result.answer, "cited_indices": result.cited_indices}
 
 
@@ -236,4 +240,4 @@ async def run_explainer(
     try:
         return await get_explainer_graph().ainvoke(initial_state)
     except Exception as exc:  # noqa: BLE001 - any node failure surfaces as a failed turn
-        return {**initial_state, "status": "failed", "error": str(exc)}
+        return {**initial_state, "status": "failed", "error": describe_failure(exc, "chat")}

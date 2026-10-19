@@ -173,11 +173,39 @@
       - Bedrock embeddings.
     - **Mutation checks:** 10 rules, all caught: two agents' tasks, the task ignored, base model and maker not passed, no cap, no limit, no retries, no key check, and the embeddings maker.
     - **Still unchecked:** whether Bedrock accepts forced tool calls on models that think by default (Claude Sonnet 5 and Opus 5). That needs a live call, which T009's Test and T015 make.
-- [ ] T008 Failures (FR-012, FR-013):
+- [x] T008 Failures (FR-012, FR-013):
   - **`describe_failure(exc, task, choice)`** in `app/providers/errors.py` maps throttling after retries, access denied, a model not in the region, no on-demand support, refused or expired keys, and missing structured output. The message names the task, the provider and the model.
   - **`redact()`** removes every configured key's value from the message.
   - **Agents:** the five `except` blocks use it.
   - **Tests** in `test_provider_errors.py`: each mapping, plus a key planted in an exception's message never appearing in the result or in the route's response.
+  - **Done 2026-10-19.**
+    - **Message format:** "Article writing (Bedrock · global.anthropic.claude-sonnet-5): <cause>", for the task's resolved model, or an unsaved choice when given.
+    - **Bedrock causes:** throttling and quota (after the adaptive retries), an expired key (by code, or a message about an expired token), a refused key, and three kinds of access denied:
+      - the Anthropic use-case form;
+      - a Marketplace subscription the role can't make (naming `aws-marketplace:Subscribe`);
+      - no access at all.
+    - **Bedrock validation errors:** on-demand not supported ("choose its cross-region profile"), a model ID the region lacks, no tool support. Other validation errors pass on AWS's message, truncated to 300 characters.
+    - **Bedrock service errors:** not found, not ready, timeouts, service errors, and transport errors.
+    - **Other providers:** the SDKs' failures are mapped by class name (authentication, permission, rate limit, timeout, connection, not found, server).
+    - **Other failures:** the factories' own `ValueError`s pass through. Anything else keeps its text.
+    - **Found while writing it:**
+      - **A model that doesn't call the tool:** langchain's tool parser returns `None`, so the agent would have failed with `'NoneType' object has no attribute …`. The four structured calls now go through `require_structured()`, which raises `NoStructuredAnswer` ("Choose a model that supports tool use").
+      - **A Chat failure can be the embedding model's:** the explainer's search step wraps that failure in `EmbeddingCallError`, so the message names it: "Chat, searching your papers (Bedrock · amazon.titan-embed-text-v2:0): …".
+    - **Redaction:** `redact()` hides every configured key, longest first.
+    - **Tests:** 40 in `test_provider_errors.py`:
+      - 18 Bedrock cases;
+      - AWS's own message and truncation;
+      - 8 SDK class names;
+      - the missing structured answer;
+      - the factories' messages;
+      - unknown failures;
+      - the embedding failure named;
+      - an unsaved choice;
+      - keys planted in four kinds of failure never appearing, for every task;
+      - all four agents reporting through it;
+      - a real explainer search failure;
+      - the generate route's 502 naming the task with the key hidden.
+    - **Mutation checks:** 13 rules, all caught: no redaction, the task's override ignored, the embedding failure as chat, throttling, use-case, Marketplace and profile hints unmapped, expiry by message, truncation, SDK names, `None` passing, the writer back on `str(exc)`, and the search failure not wrapped. The last was missed at first, until the explainer test was added.
 - [ ] T009 Settings API for tasks (FR-004, FR-007, FR-008):
   - **Read:** `tasks` (the resolved choice, and whether the task follows the default) and `default_accepts_images`.
   - **Write:** `PUT tasks`, where a task set to `null` follows the default. It returns 422 `provider_not_ready` for a provider without a key.

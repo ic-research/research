@@ -8,6 +8,7 @@ from typing import TypedDict
 
 from langgraph.graph import END, StateGraph
 
+from app.providers.errors import describe_failure
 from app.providers.llm import get_chat_model
 
 
@@ -68,4 +69,4 @@ async def run_note_extender(
     try:
         return await get_note_extender_graph().ainvoke(initial_state)
     except Exception as exc:  # noqa: BLE001 - any node failure surfaces as a failed extend
-        return {**initial_state, "status": "failed", "error": str(exc)}
+        return {**initial_state, "status": "failed", "error": describe_failure(exc, "extend")}

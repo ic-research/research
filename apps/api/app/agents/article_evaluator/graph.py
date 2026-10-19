@@ -8,6 +8,7 @@ from typing import TypedDict
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel
 
+from app.providers.errors import describe_failure, require_structured
 from app.providers.llm import get_chat_model
 
 
@@ -56,7 +57,9 @@ def _build_prompt(state: EvaluateState) -> str:
 async def evaluate_node(state: EvaluateState) -> EvaluateState:
     model = get_chat_model("evaluate")
     structured_model = model.with_structured_output(_EvaluateResponse)
-    result: _EvaluateResponse = await structured_model.ainvoke(_build_prompt(state))
+    result: _EvaluateResponse = require_structured(
+        await structured_model.ainvoke(_build_prompt(state))
+    )
     return {
         **state,
         "coverage_gaps": result.coverage_gaps,
@@ -102,4 +105,4 @@ async def run_article_evaluator(
     try:
         return await get_evaluate_graph().ainvoke(initial_state)
     except Exception as exc:  # noqa: BLE001
-        return {**initial_state, "status": "failed", "error": str(exc)}
+        return {**initial_state, "status": "failed", "error": describe_failure(exc, "evaluate")}
