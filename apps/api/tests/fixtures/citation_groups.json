@@ -988,6 +988,137 @@
     }
    ],
    "reads": "[1–3, 7–9]"
+  },
+  {
+   "name": "papers not in References sort by folded name (accents dropped, ß as ss)",
+   "style": "author_year",
+   "names": {
+    "o": "Öztürk, 2020",
+    "s": "Straße, 2021",
+    "t": "Strauss, 2019",
+    "p": "Peters, 2018"
+   },
+   "order": {},
+   "markers": [
+    {
+     "number": 1,
+     "document_id": "t",
+     "page": 1
+    },
+    {
+     "number": 2,
+     "document_id": "s",
+     "page": 1
+    },
+    {
+     "number": 3,
+     "document_id": "p",
+     "page": 1
+    },
+    {
+     "number": 4,
+     "document_id": "o",
+     "page": 1
+    }
+   ],
+   "segments": [
+    {
+     "text": "(Öztürk, 2020, p. 1",
+     "target": {
+      "number": 4,
+      "document_id": "o",
+      "page": 1
+     }
+    },
+    {
+     "text": "; Peters, 2018, p. 1",
+     "target": {
+      "number": 3,
+      "document_id": "p",
+      "page": 1
+     }
+    },
+    {
+     "text": "; Straße, 2021, p. 1",
+     "target": {
+      "number": 2,
+      "document_id": "s",
+      "page": 1
+     }
+    },
+    {
+     "text": "; Strauss, 2019, p. 1)",
+     "target": {
+      "number": 1,
+      "document_id": "t",
+      "page": 1
+     }
+    }
+   ],
+   "reads": "(Öztürk, 2020, p. 1; Peters, 2018, p. 1; Straße, 2021, p. 1; Strauss, 2019, p. 1)"
+  },
+  {
+   "name": "double-digit numbers sort as numbers, not text",
+   "style": "numbered",
+   "names": {
+    "vaswani": "Vaswani et al., 2017"
+   },
+   "order": {
+    "vaswani": 0
+   },
+   "markers": [
+    {
+     "number": 10,
+     "document_id": "vaswani",
+     "page": 10
+    },
+    {
+     "number": 9,
+     "document_id": "vaswani",
+     "page": 9
+    },
+    {
+     "number": 11,
+     "document_id": "vaswani",
+     "page": 11
+    },
+    {
+     "number": 2,
+     "document_id": "vaswani",
+     "page": 2
+    }
+   ],
+   "segments": [
+    {
+     "text": "[2",
+     "target": {
+      "number": 2,
+      "document_id": "vaswani",
+      "page": 2
+     }
+    },
+    {
+     "text": ", 9",
+     "target": {
+      "number": 9,
+      "document_id": "vaswani",
+      "page": 9
+     }
+    },
+    {
+     "text": "–11]",
+     "target": {
+      "number": 11,
+      "document_id": "vaswani",
+      "page": 11
+     }
+    },
+    {
+     "text": "",
+     "target": null
+    }
+   ],
+   "reads": "[2, 9–11]"
   }
  ]
 }
