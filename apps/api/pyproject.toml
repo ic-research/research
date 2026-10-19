@@ -12,7 +12,7 @@ dependencies = [
     "alembic>=1.13",
     "asyncpg>=0.30",
     "qdrant-client>=1.12",
-    "langchain-core>=0.3",
+    "langchain-core>=1.6.10",
     "langchain-text-splitters>=0.3",
     "langchain>=0.3",
     "langgraph>=0.2",
@@ -20,9 +20,15 @@ dependencies = [
     "langchain-openai>=0.2",
     "langchain-google-genai>=2.0",
     "langchain-voyageai>=0.1",
+    # Pinned: it reaches into botocore internals to send a Bedrock API key
+    # (specs/013-bedrock-models, plan Risks).
+    "langchain-aws==1.9.0",
     "arq>=0.26",
     "redis>=5.2",
-    "pymupdf4llm>=0.0.17",
+    # Imported directly (fitz) for parsing and page search; pymupdf4llm 2.0
+    # no longer brings it along.
+    "pymupdf>=1.24",
+    "pymupdf4llm>=0.0.17,<2",
     "python-docx>=1.1",
     "python-multipart>=0.0.12",
     "httpx>=0.27",

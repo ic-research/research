@@ -8,7 +8,18 @@
 
 ## Foundation
 
-- [ ] T002 Dependencies: add `langchain-aws==1.9.0`, bump `langchain-core` to satisfy it, and rebuild the api and worker images. Then run the full backend suite and e2e suite on the bump alone, before any feature code.
+- [x] T002 Dependencies: add `langchain-aws==1.9.0`, bump `langchain-core` to satisfy it, and rebuild the api and worker images. Then run the full backend suite and e2e suite on the bump alone, before any feature code.
+  - **Local venv:** `langchain-aws` 1.9.0 is pinned exactly, because it relies on botocore internals. The `langchain-core` minimum is now 1.6.10. pip changed only `langchain-core` (1.6.5 → 1.6.12), `langsmith` (0.14.1 → 0.14.11) and the new boto stack (`boto3`/`botocore` 1.43.114). `pip check` is clean.
+  - **No-network smoke test:**
+    - `ChatBedrockConverse(api_key=…)` builds a `bedrock-runtime` client with `auth_scheme_preference=httpBearerAuth`;
+    - `BedrockEmbeddings` takes a client from `create_aws_client(api_key=…)`;
+    - all four existing providers still build structured-output models.
+  - **The image is resolved fresh on every build**, because `pyproject` only sets minimums. So it moved further than the venv: `openai` 3.19 → 3.35, `langchain-openai` 1.6 → 1.7, `anthropic` 1.8 → 1.15, `pydantic` 2.13 → 2.14, `fastapi` → 0.148.
+  - **Found on the first image build:** `pymupdf4llm` 2.0 (released since the last build) no longer depends on PyMuPDF. The app imports `fitz` directly (parsing, page search, documents), so the image had no `fitz` at all, and 2 test modules failed to import. Any rebuild would have hit this, with or without Bedrock. Fixed by declaring `pymupdf>=1.24` and capping `pymupdf4llm<2`. The image is back on 1.28.2 for both, the versions the running app uses.
+  - **Suites:**
+    - backend: 823 passed in the venv before and after the bump, and 823 in the new image (run in a throwaway container with every provider key blanked);
+    - e2e: 148/148.
+  - **The running api and worker containers are still on the old image** until they're recreated.
 - [ ] T003 Migration `0016` and runtime (FR-004, FR-007):
   - **Columns:** `provider_settings.bedrock_api_key`, `bedrock_region` and `task_models` (JSONB).
   - **Tables:** `embedding_index` and `embedding_index_document`, with a partial unique index on `active`.
