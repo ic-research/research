@@ -10,11 +10,8 @@ import { DocumentMenu } from "@/components/library/DocumentMenu";
 import { UploadDialog } from "@/components/library/UploadDialog";
 import { NotesEditor } from "@/components/notes/NotesEditor";
 import { useToast } from "@/components/toast/ToastProvider";
-import {
-  CompanionPanel,
-  CompanionTab,
-  WriteLink,
-} from "@/components/workspace/CompanionPanel";
+import { StudioHeader } from "@/components/studio/StudioHeader";
+import { CompanionPanel, CompanionTab } from "@/components/workspace/CompanionPanel";
 import {
   DocumentDetail,
   DocumentSummary,
@@ -241,135 +238,121 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
   const chatLocked = !anyReady;
 
   return (
-    <main
-      className={`grid h-full min-h-0 gap-4 p-4 ${
-        companionOpen ? "grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]" : "grid-cols-1"
-      }`}
-    >
-      <section className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card p-2">
-        <div className="mb-2 flex shrink-0 items-center gap-2 px-1">
-          <h1 className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{project.title}</h1>
+    <main className="flex h-full min-h-0 flex-col gap-4 p-4">
+      <StudioHeader projectId={projectId} projectTitle={project.title} mode="read">
+        <button
+          type="button"
+          onClick={() => setUploadOpen(true)}
+          className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          Add paper
+        </button>
+        {!companionOpen && (
           <button
             type="button"
-            onClick={() => setUploadOpen(true)}
-            className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+            onClick={() => setCompanionOpen(true)}
+            aria-label="Show companion"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
-            <Plus className="h-3.5 w-3.5" />
-            Add paper
+            <PanelRightOpen className="h-4 w-4" />
           </button>
-        </div>
-        {project.documents.length > 0 && (
-          <ul className="mb-2 flex shrink-0 gap-1 overflow-x-auto px-1">
-            {project.documents.map((paper) => (
-              <PaperPill
-                key={paper.id}
-                paper={paper}
-                selected={paper.id === paperId}
-                onSelect={() => selectPaper(paper.id)}
-                onChanged={refreshProject}
-              />
-            ))}
-          </ul>
         )}
-        {lock && !companionOpen && (
-          <div className="mb-2 flex shrink-0 items-start gap-2">
-            <p className="min-w-0 flex-1 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs leading-relaxed text-muted-foreground">
+      </StudioHeader>
+      <div
+        className={`grid min-h-0 flex-1 gap-4 ${
+          companionOpen ? "grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)]" : "grid-cols-1"
+        }`}
+      >
+        <section className="relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card p-2">
+          {project.documents.length > 0 && (
+            <ul className="mb-2 flex shrink-0 gap-1 overflow-x-auto px-1">
+              {project.documents.map((paper) => (
+                <PaperPill
+                  key={paper.id}
+                  paper={paper}
+                  selected={paper.id === paperId}
+                  onSelect={() => selectPaper(paper.id)}
+                  onChanged={refreshProject}
+                />
+              ))}
+            </ul>
+          )}
+          {lock && !companionOpen && (
+            <p className="mb-2 shrink-0 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs leading-relaxed text-muted-foreground">
               {lock.title}. {lock.body}
             </p>
-            <button
-              type="button"
-              onClick={() => setCompanionOpen(true)}
-              aria-label="Show companion"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <PanelRightOpen className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-        {document && requestedSection && !initialPage && document.id === requestedPaper &&
-          dismissedSection !== requestedSection && (
-            <div
-              role="status"
-              className="mb-2 flex shrink-0 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground"
-            >
-              <TextQuote className="h-3.5 w-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1">
-                This passage is in <span className="font-medium text-foreground">{requestedSection}</span>.
-              </span>
-              <button
-                type="button"
-                aria-label="Dismiss"
-                onClick={() => setDismissedSection(requestedSection)}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-foreground"
+          )}
+          {document && requestedSection && !initialPage && document.id === requestedPaper &&
+            dismissedSection !== requestedSection && (
+              <div
+                role="status"
+                className="mb-2 flex shrink-0 items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground"
               >
-                <X className="h-3 w-3" />
-              </button>
+                <TextQuote className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  This passage is in <span className="font-medium text-foreground">{requestedSection}</span>.
+                </span>
+                <button
+                  type="button"
+                  aria-label="Dismiss"
+                  onClick={() => setDismissedSection(requestedSection)}
+                  className="flex h-5 w-5 shrink-0 items-center justify-center rounded hover:bg-accent hover:text-foreground"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            )}
+          {document?.normalized_content_url && (
+            <PdfViewer
+              documentId={document.id}
+              initialPage={document.id === requestedPaper ? initialPage : undefined}
+              fileUrl={getDocumentFileUrl(document.id)}
+              fileName={document.title}
+              askEnabled={paperReady}
+              onTextSelected={handleTextSelected}
+              onAddToNotes={handlePdfAddToNotes}
+              onRegionCaptured={handleRegionCaptured}
+            />
+          )}
+          {!document && (
+            <div className="flex flex-1 items-center justify-center p-8">
+              <p className="text-sm text-muted-foreground">Add a paper to start reading.</p>
             </div>
           )}
-        {document?.normalized_content_url && (
-          <PdfViewer
-            documentId={document.id}
-            initialPage={document.id === requestedPaper ? initialPage : undefined}
-            fileUrl={getDocumentFileUrl(document.id)}
-            fileName={document.title}
-            askEnabled={paperReady}
-            onTextSelected={handleTextSelected}
-            onAddToNotes={handlePdfAddToNotes}
-            onRegionCaptured={handleRegionCaptured}
-          />
-        )}
-        {!document && (
-          <div className="flex flex-1 items-center justify-center p-8">
-            <p className="text-sm text-muted-foreground">Add a paper to start reading.</p>
-          </div>
-        )}
-        {!companionOpen && !lock && (
-          <div className="absolute right-3 top-3 z-20 flex items-center gap-1 rounded-md border border-border bg-card p-0.5">
-            <WriteLink href={`/projects/${projectId}/write`} />
-            <button
-              type="button"
-              onClick={() => setCompanionOpen(true)}
-              aria-label="Show companion"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-            >
-              <PanelRightOpen className="h-4 w-4" />
-            </button>
-          </div>
-        )}
-      </section>
-      <div className={companionOpen ? "flex h-full min-h-0 min-w-0 flex-col" : "hidden"}>
-        <CompanionPanel
-          tab={companionTab}
-          onTabChange={setCompanionTab}
-          onCollapse={() => setCompanionOpen(false)}
-          writeHref={`/projects/${projectId}/write`}
-          writeDisabled={false}
-          chatDisabled={chatLocked}
-          lock={chatLocked && companionTab === "chat" ? lock : null}
-          chat={
-            anyReady ? (
-              <ChatPanel
+        </section>
+        <div className={companionOpen ? "flex h-full min-h-0 min-w-0 flex-col" : "hidden"}>
+          <CompanionPanel
+            tab={companionTab}
+            onTabChange={setCompanionTab}
+            onCollapse={() => setCompanionOpen(false)}
+            chatDisabled={chatLocked}
+            lock={chatLocked && companionTab === "chat" ? lock : null}
+            chat={
+              anyReady ? (
+                <ChatPanel
+                  projectId={projectId}
+                  focusedDocumentId={document?.id}
+                  inputValue={chatInput}
+                  onInputChange={setChatInput}
+                  attachedImages={chatImages}
+                  onAttachedImagesChange={setChatImages}
+                  onAddToChat={handleTextSelected}
+                  onAddToNotes={handleAddToNotes}
+                />
+              ) : null
+            }
+            notes={
+              <NotesEditor
                 projectId={projectId}
-                focusedDocumentId={document?.id}
-                inputValue={chatInput}
-                onInputChange={setChatInput}
-                attachedImages={chatImages}
-                onAttachedImagesChange={setChatImages}
-                onAddToChat={handleTextSelected}
-                onAddToNotes={handleAddToNotes}
+                quoteToAppend={noteQuote}
+                onQuoteConsumed={clearNoteQuote}
+                externalContent={noteSyncContent}
+                onExternalContentConsumed={clearNoteSyncContent}
               />
-            ) : null
-          }
-          notes={
-            <NotesEditor
-              projectId={projectId}
-              quoteToAppend={noteQuote}
-              onQuoteConsumed={clearNoteQuote}
-              externalContent={noteSyncContent}
-              onExternalContentConsumed={clearNoteSyncContent}
-            />
-          }
-        />
+            }
+          />
+        </div>
       </div>
       {uploadOpen && (
         <UploadDialog

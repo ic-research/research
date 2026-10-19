@@ -1,14 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, BookOpen, ClipboardCheck } from "lucide-react";
+import { BookOpen, ClipboardCheck, PanelLeft } from "lucide-react";
 
 import { ArticleActions, ArticleCanvas } from "@/components/article/ArticleView";
 import { EvaluationPanel } from "@/components/article/EvaluationPanel";
 import { useArticle } from "@/components/article/useArticle";
 import { NotesEditor } from "@/components/notes/NotesEditor";
+import { StudioHeader } from "@/components/studio/StudioHeader";
 import { useToast } from "@/components/toast/ToastProvider";
 import { ActionButton } from "@/components/ui/ActionButton";
 import {
@@ -85,24 +85,9 @@ export function WriteStudio({ projectId }: { projectId: string }) {
     );
   }
 
-  const paperHref = `/projects/${projectId}`;
-
   return (
     <main className="print-flow write-studio flex h-full min-h-0 flex-col gap-4 p-4">
-      {/* Where you are on the left; the article's actions on the right:
-          the view toggle, the one primary action, and the ⋯ menu. */}
-      <header className="flex shrink-0 items-center gap-3">
-        <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1 text-sm">
-          <Link
-            href={paperHref}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Research
-          </Link>
-          <span aria-hidden className="text-muted-foreground/60">/</span>
-          <h1 className="min-w-0 truncate px-1 font-medium text-foreground">{project.title}</h1>
-        </nav>
+      <StudioHeader projectId={projectId} projectTitle={project.title} mode="write">
         {peekDocument?.normalized_content_url && (
           <button
             type="button"
@@ -114,13 +99,13 @@ export function WriteStudio({ projectId }: { projectId: string }) {
                 : "text-muted-foreground hover:bg-accent hover:text-foreground"
             }`}
           >
-            <BookOpen className="h-3.5 w-3.5" />
+            <PanelLeft className="h-3.5 w-3.5" />
             Paper peek
           </button>
         )}
-        <span aria-hidden className="h-5 w-px bg-border" />
+        <span aria-hidden className="mx-1 h-5 w-px bg-border" />
         <ArticleActions session={session} />
-      </header>
+      </StudioHeader>
 
       {/* Columns follow the studio's own width (globals.css, .write-grid):
           the rail drops below the article rather than squeezing it. */}

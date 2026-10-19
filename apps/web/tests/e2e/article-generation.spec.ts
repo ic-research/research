@@ -6,7 +6,7 @@ const ARTICLE_ID = "77777777-7777-7777-7777-777777777777";
 
 async function openStudio(page: import("@playwright/test").Page) {
   await page.goto(`/projects/${PROJECT_ID}/write`);
-  await expect(page.getByRole("link", { name: "Research", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Write", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByLabel("article-editor")).toBeVisible();
 }
 
@@ -20,7 +20,7 @@ test("Write leaves the companion and opens the studio", async ({ page }) => {
   await page.getByRole("link", { name: "Write" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}/write$`));
-  await expect(page.getByRole("link", { name: "Research", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Write", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("tab", { name: "Notes" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Review" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Paper peek" })).toBeVisible();

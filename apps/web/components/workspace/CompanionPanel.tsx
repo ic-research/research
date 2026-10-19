@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
-import { PanelRightClose, PenLine } from "lucide-react";
+import { PanelRightClose } from "lucide-react";
 
 export type CompanionTab = "chat" | "notes";
 
@@ -14,15 +13,13 @@ const TABS: { id: CompanionTab; label: string }[] = [
 /**
  * Companion column for a document: Chat and Notes share one full-height pane.
  * Inactive panels stay mounted (hidden) so notes autosave state and chat
- * history survive tab switches and collapsing the pane. Write lives in the
- * studio at /projects/[id]/write, reached from the Write action here.
+ * history survive tab switches and collapsing the pane. Write is reached
+ * from the studio header's Read | Write switch.
  */
 export function CompanionPanel({
   tab,
   onTabChange,
   onCollapse,
-  writeHref,
-  writeDisabled = false,
   chatDisabled = false,
   lock,
   chat,
@@ -31,8 +28,6 @@ export function CompanionPanel({
   tab: CompanionTab;
   onTabChange: (tab: CompanionTab) => void;
   onCollapse: () => void;
-  writeHref: string;
-  writeDisabled?: boolean;
   chatDisabled?: boolean;
   lock?: { kicker: string; title: string; body: string } | null;
   chat: ReactNode;
@@ -42,7 +37,7 @@ export function CompanionPanel({
 
   return (
     <aside
-      className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-md border border-border ${
+      className={`flex h-full min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-border ${
         tab === "chat" && !locked ? "bg-ai-muted" : "bg-card"
       }`}
     >
@@ -71,7 +66,6 @@ export function CompanionPanel({
             );
           })}
         </div>
-        <WriteLink href={writeHref} disabled={writeDisabled} />
         <button
           type="button"
           onClick={onCollapse}
@@ -101,25 +95,6 @@ export function CompanionPanel({
         </>
       )}
     </aside>
-  );
-}
-
-export function WriteLink({ href, disabled }: { href: string; disabled?: boolean }) {
-  const className =
-    "inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground";
-  if (disabled) {
-    return (
-      <span aria-disabled="true" className={`${className} cursor-not-allowed opacity-40`}>
-        <PenLine className="h-3.5 w-3.5" />
-        Write
-      </span>
-    );
-  }
-  return (
-    <Link href={href} className={className}>
-      <PenLine className="h-3.5 w-3.5" />
-      Write
-    </Link>
   );
 }
 

@@ -58,7 +58,7 @@ test("the header carries the article's actions; the article carries only the doc
 
   await expect(header.getByRole("button", { name: "Regenerate" })).toBeVisible();
   await expect(header.getByRole("button", { name: "Article options" })).toBeVisible();
-  await expect(header.getByRole("link", { name: "Research" })).toBeVisible();
+  await expect(header.getByRole("heading", { name: "Sample project" })).toBeVisible();
   // No writing-time clutter in the article itself.
   for (const name of ["Evaluate", "Extend", "Export", "Regenerate"]) {
     await expect(article(page).getByRole("button", { name, exact: true })).toHaveCount(0);
@@ -66,6 +66,41 @@ test("the header carries the article's actions; the article carries only the doc
   // One formatting row (undo/redo, marks, lists, link, citation, More); the
   // rest behind More.
   await expect(page.getByRole("toolbar", { name: "Formatting" }).getByRole("button")).toHaveCount(11);
+});
+
+test("Read and Write share one header: the title outside the panels and a Read | Write switch", async ({ page }) => {
+  await mockSampleDocument(page);
+  await mockArticle(page);
+
+  const headerOf = async () => {
+    const header = page.getByRole("main").locator("header").first();
+    const title = header.getByRole("heading", { level: 1 });
+    await expect(title).toBeVisible();
+    // The title sits above the panels, not inside one.
+    expect(await title.evaluate((el) => Boolean(el.closest("section, aside")))).toBe(false);
+    return { header, box: (await title.boundingBox())! };
+  };
+
+  await page.goto(`/projects/${PROJECT_ID}?paper=${DOCUMENT_ID}`);
+  const read = await headerOf();
+  const modes = read.header.getByRole("navigation", { name: "Studio mode" });
+  await expect(modes.getByRole("link", { name: "Read" })).toHaveAttribute("aria-current", "page");
+  await expect(read.header.getByRole("button", { name: "Add paper" })).toBeVisible();
+  // Write is reachable from the header even with the companion closed.
+  await page.getByRole("button", { name: "Hide companion" }).click();
+  await expect(modes.getByRole("link", { name: "Write" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Write" })).toHaveCount(1);
+
+  await modes.getByRole("link", { name: "Write" }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}/write$`));
+  const write = await headerOf();
+  await expect(write.header.getByRole("link", { name: "Write" })).toHaveAttribute("aria-current", "page");
+  // Same place on both screens.
+  expect(Math.abs(write.box.x - read.box.x)).toBeLessThan(2);
+  expect(Math.abs(write.box.y - read.box.y)).toBeLessThan(2);
+
+  await write.header.getByRole("link", { name: "Read" }).click();
+  await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}$`));
 });
 
 test("selecting text offers Extend, which extends exactly that passage", async ({ page }) => {
