@@ -307,7 +307,15 @@
       - the popover never flipping.
       - The last was missed at first, because the height cap alone kept the footer reachable, until the up-and-down placement test was added.
     - **Suites:** e2e 164/164 and `tsc` clean. Three author-year tests timed out once in a 5-file run under load and passed 25/25 alone.
-- [ ] T011 Chat image warning (scenario 2.4): with the Chat task's `accepts_images` false, attaching a figure shows a warning before sending, naming the model and linking to Settings. There's no warning when it's true or unknown. Tested in Playwright.
+- [x] T011 Chat image warning (scenario 2.4): with the Chat task's `accepts_images` false, attaching a figure shows a warning before sending, naming the model and linking to Settings. There's no warning when it's true or unknown. Tested in Playwright.
+  - **Done 2026-10-19.**
+    - **What it shows:** `ChatPanel` reads the Chat task's resolved model once on open (`GET /settings/providers`). While a figure is attached and that model's `accepts_images` is `false`, the composer shows "Chat runs on OpenRouter · deepseek/deepseek-chat, which can't read images, so the attached figure won't reach it." with a link: "Choose a Chat model that reads images" (to /settings).
+    - **When it doesn't:** there's no warning when the flag is `true` or unknown (`null`, such as a custom ID), or when the settings can't be read.
+    - **Sending:** still allowed. The question can go without the figure being read.
+    - **Test mocks:** `mockSampleDocument` now mocks `/api/settings/providers` with a model that reads images. Before this, every chat test would have reached the real API for it. Tests needing another model route it themselves (later routes win).
+    - **Tests:** 4 in `chat-image-warning.spec.ts`: a text-only model (named, with the link, gone when the figure is removed, still sendable), a model that reads images, an unknown one, and settings failing to load.
+    - **Mutation checks:** 4 rules, all caught (unknown warning, warning without a figure, the model unnamed, the link wrong).
+    - **Suites:** e2e 168/168. Lint is as at HEAD (one existing set-state-in-effect error on the preview URLs, three `<img>` warnings).
 
 ## Embedding indexes (User Story 4)
 

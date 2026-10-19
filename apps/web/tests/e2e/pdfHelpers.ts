@@ -14,6 +14,16 @@ export async function mockSampleDocument(
 ) {
   let storedHighlights: unknown[] = [];
 
+  // Chat reads which model answers (specs/013-bedrock-models): one that reads
+  // images, unless a test routes it otherwise (later routes win).
+  await page.route(`**/api/settings/providers`, async (route) => {
+    await route.fulfill({
+      json: {
+        tasks: { chat: { provider: "openai", model: "gpt-4o", accepts_images: true, follows_default: true } },
+        catalog: { chat: [{ id: "openai", label: "OpenAI", models: [] }], embedding: [] },
+      },
+    });
+  });
   await page.route(`**/api/projects`, async (route) => {
     if (route.request().method() === "GET" && route.request().url().replace(/\/$/, "").endsWith("/api/projects")) {
       await route.fulfill({

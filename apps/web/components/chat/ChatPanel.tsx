@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowUp, Paperclip, X } from "lucide-react";
+import { AlertTriangle, ArrowUp, Paperclip, X } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import rehypeKatex from "rehype-katex";
@@ -15,6 +16,7 @@ import {
   API_BASE_URL,
   ChatTurnRead,
   getChatHistory,
+  getProviderSettings,
   streamChat,
 } from "@/lib/api";
 
@@ -23,6 +25,12 @@ const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 const MAX_IMAGES = 8;
 const INPUT_MIN_PX = 56;
 const INPUT_MAX_PX = 160;
+
+/** The model Chat runs on, and whether it reads images (null: unknown). */
+interface ChatModel {
+  label: string;
+  acceptsImages: boolean | null;
+}
 
 /** Optimistic local turn shown immediately on submit, before the real
  * ChatTurnRead (with a server id and status) comes back. */
@@ -84,6 +92,7 @@ export function ChatPanel({
   const [submitting, setSubmitting] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [menu, setMenu] = useState<{ text: string; top: number; left: number } | null>(null);
+  const [chatModel, setChatModel] = useState<ChatModel | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const historyRef = useRef<HTMLDivElement>(null);
@@ -95,6 +104,25 @@ export function ChatPanel({
         /* history is a nice-to-have on load; the panel still works without it */
       });
   }, [projectId]);
+
+  // Which model answers, so a figure it can't read is pointed out before
+  // it's sent (specs/013-bedrock-models, scenario 2.4).
+  useEffect(() => {
+    let cancelled = false;
+    getProviderSettings()
+      .then((settings) => {
+        const chat = settings.tasks?.chat;
+        if (cancelled || !chat) return;
+        const provider = settings.catalog.chat.find((item) => item.id === chat.provider)?.label ?? chat.provider;
+        setChatModel({ label: `${provider} · ${chat.model}`, acceptsImages: chat.accepts_images });
+      })
+      .catch(() => {
+        /* without it there's no warning; the panel still works */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const urls = attachedImages.map((file) => URL.createObjectURL(file));
@@ -268,6 +296,18 @@ export function ChatPanel({
         className="mt-3 rounded-md border border-input bg-muted/40 p-2"
         onPaste={handlePaste}
       >
+        {previewUrls.length > 0 && chatModel?.acceptsImages === false && (
+          <p role="note" className="mb-2 flex items-start gap-1.5 px-1 text-xs leading-relaxed text-warning">
+            <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span>
+              Chat runs on {chatModel.label}, which can&rsquo;t read images, so the attached figure
+              won&rsquo;t reach it.{" "}
+              <Link href="/settings" className="font-medium underline underline-offset-2 hover:no-underline">
+                Choose a Chat model that reads images
+              </Link>
+            </span>
+          </p>
+        )}
         {previewUrls.length > 0 && (
           <div className="mb-2 flex flex-wrap gap-1.5">
             {previewUrls.map((url, index) => (
