@@ -1,6 +1,9 @@
-Bedrock control-plane responses for `test_bedrock_catalog.py`, in the shapes
-botocore's service model defines (the Stubber validates them).
+Bedrock control-plane responses for the catalog tests.
 
-Hand-built from the AWS API reference for T004 (specs/013-bedrock-models);
-T006 checks them against a real account's responses and records redacted
-copies. No account IDs, keys or ARNs here are real.
+- `*.json` here: hand-built cases for `test_bedrock_catalog.py`, in the
+  shapes botocore's service model defines (the Stubber validates them).
+  No account IDs, keys or ARNs in them are real.
+- `ap-south-1/`: one real account's responses, recorded on 2026-10-19 for
+  T006 (specs/013-bedrock-models) and used by `test_bedrock_catalog_recorded.py`.
+  The account ID is replaced with `123456789012`; nothing else identifying
+  was in them. Responses carry no keys or request IDs.

@@ -29,6 +29,11 @@
 - Q: How does the researcher sign in to Bedrock? → A: With a **Bedrock API key and a region**, entered in Settings like the other keys. No AWS profile, SSO or IAM access keys.
 - Q: What should Bedrock handle? → A: **Chat models and embeddings.** Bedrock's chat models can serve any AI task, and Bedrock embedding models (such as Amazon Titan and Cohere Embed) can index papers. Because switching embeddings means re-indexing, it has to be a deliberate, visible action (User Story 4).
 - Q: Where does the list of Bedrock models come from? → A: **Live from the researcher's AWS account**, for the chosen region. The list includes cross-region inference profiles (such as `us.anthropic.claude-…`), marks which models the account can use, and can be refreshed.
+- Q (found in T006, 2026-10-19): A model not subscribed yet: unavailable, or choosable? → A: **Choosable, with a note.**
+  - **What AWS reported:** in the researcher's account, AWS listed 28 models (every Anthropic model, OpenAI's newest, Cohere, TwelveLabs) as authorized and entitled, but with no agreement yet.
+  - **What that means:** for serverless models sold through AWS Marketplace, the first call subscribes the account to the provider's terms, given Marketplace permissions. Anthropic may also need a one-time use-case form.
+  - **Decision:** blocking them would hide every Claude model, so they stay choosable, with a note saying the first call subscribes the account.
+  - **Still unavailable:** a model the region doesn't offer, the key may not call, the account isn't entitled to, or AWS couldn't subscribe the account to.
 - Q: One model for everything, or a choice per task? → A: **Per task, with a default.** There's one default provider and model, and Chat, Article writing, Evaluate and Extend can each override it with any provider's model.
 
 ## User Scenarios & Testing *(mandatory)*
@@ -45,7 +50,7 @@ In Settings, the researcher adds Bedrock: they paste a Bedrock API key and choos
 
 1. **Given** a valid key and region, **When** the researcher saves them, **Then** Settings confirms the connection and lists the region's models, each with its name, its provider and whether it takes images.
 2. **Given** a model that the region offers only through a cross-region inference profile, **When** the list is shown, **Then** the model appears under the profile ID that can actually be called, and choosing it works.
-3. **Given** a model the account hasn't been granted, or one that needs an agreement first, **When** the list is shown, **Then** that model is marked unavailable with the reason AWS gives, and can't be chosen until the list is refreshed and shows it available.
+3. **Given** a model the account can't use (not offered in the region, not permitted for the key, not enabled for the account, or a failed subscription), **When** the list is shown, **Then** that model is marked unavailable with the reason AWS gives, and can't be chosen until the list is refreshed and shows it available. A model whose provider's terms the account hasn't subscribed to yet can be chosen, with a note that the first call subscribes the account (Clarifications, T006).
 4. **Given** a refused or expired key, or a region without Bedrock, **When** the researcher saves or refreshes, **Then** Settings explains what went wrong (key refused, key expired, region unsupported), lists nothing, and changes no task's model.
 5. **Given** a model ID the list doesn't show, **When** the researcher types it as a custom model, **Then** it's accepted, as it is for the other providers.
 6. **Given** a saved key, **When** Settings is shown, **Then** the key is masked like the other keys, and the region is shown in full.
@@ -132,7 +137,7 @@ The researcher switches embeddings to a Bedrock model, or between any two embedd
 ### Functional Requirements
 
 - **FR-001**: Settings MUST accept a Bedrock API key and a region, store them as other keys are stored, show the key only masked, and let it be replaced or cleared.
-- **FR-002**: Settings MUST list, for the chosen region and from the researcher's own account, the Bedrock models usable as chat models and as embedding models. Each entry shows its name, its provider, the ID used to call it (an inference profile where the model needs one), whether it accepts images, and whether the account can use it. The list MUST be refreshable.
+- **FR-002**: Settings MUST list, for the chosen region and from the researcher's own account, the Bedrock models usable as chat models and as embedding models. Each entry shows its name, its provider, the ID used to call it (an inference profile where the model needs one), whether it accepts images, whether the account can use it, and anything to know before choosing it (such as a first-call subscription). The list MUST be refreshable.
 - **FR-003**: Connection problems MUST be reported specifically (refused key, expired key, unsupported region, no network), and MUST NOT change any saved choice.
 - **FR-004**: There MUST be one default chat provider and model, and Chat, Article writing, Evaluate and Extend MUST each either follow it or use their own provider and model, from any provider with a key.
 - **FR-005**: Each AI task MUST use the model chosen for it, and only that one. A change in Settings MUST reach the next task, in both the API and the background worker, without a restart.

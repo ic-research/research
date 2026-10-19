@@ -2,7 +2,7 @@
   "anthropic.claude-sonnet-4-5-20250929-v1:0": {
     "modelId": "anthropic.claude-sonnet-4-5-20250929-v1:0",
     "agreementAvailability": {
-      "status": "AVAILABLE"
+      "status": "NOT_AVAILABLE"
     },
     "authorizationStatus": "AUTHORIZED",
     "entitlementAvailability": "AVAILABLE",
@@ -101,7 +101,8 @@
   "deepseek.r1-v1:0": {
     "modelId": "deepseek.r1-v1:0",
     "agreementAvailability": {
-      "status": "NOT_AVAILABLE"
+      "status": "ERROR",
+      "errorMessage": "Subscription failed."
     },
     "authorizationStatus": "AUTHORIZED",
     "entitlementAvailability": "AVAILABLE",

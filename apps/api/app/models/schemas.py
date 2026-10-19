@@ -445,6 +445,9 @@ class BedrockModelRead(BaseModel):
     available: bool | None
     reason: str | None = None
     model_id: str
+    # Something to know before choosing an available model, e.g. that the
+    # first call subscribes the account to the provider's terms.
+    note: str | None = None
 
 
 class BedrockModelsRead(BaseModel):

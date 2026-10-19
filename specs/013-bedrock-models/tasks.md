@@ -115,10 +115,30 @@
       - AWS detail leaking into the response;
       - network errors as 422;
       - Bedrock ready with a key alone.
-- [ ] T006 Live check with the researcher's Bedrock key, entered by them in Settings. These calls are free (list calls only, no model calls).
+- [x] T006 Live check with the researcher's Bedrock key, entered by them in Settings. These calls are free (list calls only, no model calls).
   - **Calls:** `ListFoundationModels`, `ListInferenceProfiles` and `GetFoundationModelAvailability` for one model, in their region.
   - **Record:** which of the three the API key is allowed. Then record redacted response shapes into `tests/fixtures/bedrock/`, re-running T004's tests against them.
   - **If listing is refused:** stop and agree on the fallback (curated list plus custom IDs) before T010.
+  - **Done 2026-10-19**, in `ap-south-1`, with the key from the project-root `.env`.
+    - **A setup lesson:** `docker compose restart` doesn't re-read `env_file`, so the containers had to be recreated (`up -d`), with the researcher's go-ahead.
+    - **All three calls are allowed for a Bedrock API key**, including `GetFoundationModelAvailability`. Through the Settings endpoint: 200 in 2.6 s, with 79 chat and 5 embedding models, 39 of them through profiles.
+      - The profile prefixes are `global`, `apac` and `in`, and "in" was missing from the scope names (now "India").
+      - The only provisioned-only model is `amazon.titan-embed-image-v1:0`, whose on-demand twin is listed.
+    - **Found:** 33 entries (28 models) came back unavailable with "accept the terms". The raw responses show every one is `AUTHORIZED`, entitled and offered in the region, with the agreement `NOT_AVAILABLE`.
+      - AWS's docs say the first call to a serverless model sold through AWS Marketplace subscribes the account, given Marketplace permissions, and that Anthropic may also need a one-time use-case form. So these mean "not subscribed yet", not "blocked".
+      - **Rule changed:** these are now choosable, with a `note` (`SUBSCRIBE_NOTE`) saying the first call subscribes the account. `PENDING` is also choosable, with a note. `ERROR`, and the region, permission and entitlement blocks, stay unavailable. Spec clarification, scenario 1.3 and FR-002 are updated.
+    - **Fixtures:** the raw responses are saved, with the account ID (the only identifier) redacted, in `tests/fixtures/bedrock/ap-south-1/`.
+    - **Tests:** 6 in `test_bedrock_catalog_recorded.py`, run through the Stubber, which accepted every real response against the service model:
+      - the live counts;
+      - every entry callable as listed (on-demand under its own ID, otherwise a profile containing it);
+      - kinds and image flags following the modalities;
+      - the 28 models not subscribed yet being choosable with the note;
+      - every profile scope named;
+      - the hand-built fixtures using only real fields.
+      - The recording also shows `INFERENCE_PROFILE` really is sent, although botocore's enum lacks it.
+    - **Hand-built fixture updated** to the real pattern: Claude Sonnet 4.5 not subscribed yet, and DeepSeek-R1 with a failed (`ERROR`) subscription.
+    - **Mutation checks:** 3 new rules, all caught (not-subscribed models blocked, India unnamed, the note dropped).
+    - **Not yet shown live:** the running api has no `--reload`, so it still has the pre-change rule until its next restart. The recorded run is the check.
 
 ## Per-task models and Bedrock calls (User Stories 2 and 3)
 

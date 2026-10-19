@@ -162,7 +162,7 @@ def test_models_the_account_cannot_use_say_why():
     assert catalog.find("amazon.nova-micro-v1:0").available is True
     assert catalog.find("amazon.nova-micro-v1:0").reason is None
     unavailable = {
-        "us.deepseek.r1-v1:0": "terms",
+        "us.deepseek.r1-v1:0": "couldn't subscribe",
         "mistral.mistral-large-2402-v1:0": "permissions",
         "cohere.embed-english-v3": "Request access",
     }
@@ -170,6 +170,25 @@ def test_models_the_account_cannot_use_say_why():
         entry = catalog.find(model_id)
         assert entry.available is False, model_id
         assert words in entry.reason, model_id
+        assert entry.note is None
+
+
+def test_models_not_subscribed_yet_can_be_chosen_with_a_note():
+    # AWS reports Marketplace models nobody has called yet as agreement
+    # NOT_AVAILABLE while authorized and entitled (seen in T006): the first
+    # call subscribes the account, so they're choosable, with a note.
+    client, _ = _stubbed()
+    catalog = fetch_catalog(KEY, REGION, client=client)
+
+    for model_id in (
+        "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+        "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    ):
+        entry = catalog.find(model_id)
+        assert entry.available is True
+        assert entry.reason is None
+        assert entry.note == bedrock_catalog.SUBSCRIBE_NOTE
+    assert catalog.find("amazon.nova-micro-v1:0").note is None
 
 
 def test_availability_reasons():
@@ -179,17 +198,36 @@ def test_availability_reasons():
         "entitlementAvailability": "AVAILABLE",
         "regionAvailability": "AVAILABLE",
     }
-    assert bedrock_catalog.availability_of(ok) == (True, None)
+    assert bedrock_catalog.availability_of(ok) == (True, None, None)
     for change, words in [
         ({"regionAvailability": "NOT_AVAILABLE"}, "region"),
         ({"authorizationStatus": "NOT_AUTHORIZED"}, "permissions"),
         ({"entitlementAvailability": "NOT_AVAILABLE"}, "Request access"),
-        ({"agreementAvailability": {"status": "PENDING"}}, "being processed"),
-        ({"agreementAvailability": {"status": "ERROR"}}, "terms"),
+        ({"agreementAvailability": {"status": "ERROR"}}, "couldn't subscribe"),
     ]:
-        available, reason = bedrock_catalog.availability_of({**ok, **change})
+        available, reason, note = bedrock_catalog.availability_of({**ok, **change})
         assert available is False
         assert words in reason
+        assert note is None
+    # A missing agreement or one being finalised still lets the model be called.
+    for status, words in [("NOT_AVAILABLE", "first call subscribes"), ("PENDING", "finalised")]:
+        available, reason, note = bedrock_catalog.availability_of(
+            {**ok, "agreementAvailability": {"status": status}}
+        )
+        assert available is True
+        assert reason is None
+        assert words in note
+    # A real block outranks a missing agreement.
+    assert (
+        bedrock_catalog.availability_of(
+            {
+                **ok,
+                "authorizationStatus": "NOT_AUTHORIZED",
+                "agreementAvailability": {"status": "NOT_AVAILABLE"},
+            }
+        )[0]
+        is False
+    )
 
 
 def test_a_key_that_cannot_check_access_lists_models_as_unknown():
@@ -352,6 +390,7 @@ def test_entries_serialise_for_the_api():
         "available": True,
         "reason": None,
         "model_id": "meta.llama3-3-70b-instruct-v1:0",
+        "note": None,
     }
 
 

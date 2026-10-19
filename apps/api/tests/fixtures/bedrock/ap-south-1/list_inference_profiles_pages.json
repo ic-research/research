@@ -1,0 +1,942 @@
+[
+  {
+    "inferenceProfileSummaries": [
+      {
+        "inferenceProfileName": "APAC Anthropic Claude 3.5 Sonnet",
+        "description": "Routes requests to Anthropic Claude 3.5 Sonnet in ap-northeast-1, ap-northeast-2, ap-southeast-1, ap-southeast-2 and ap-south-1.",
+        "createdAt": "2024-11-01 00:00:00+00:00",
+        "updatedAt": "2024-11-01 23:27:35.188342+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.anthropic.claude-3-5-sonnet-20240620-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-5-sonnet-20240620-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.anthropic.claude-3-5-sonnet-20240620-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Anthropic Claude 3 Sonnet",
+        "description": "Routes requests to Anthropic Claude 3 Sonnet in ap-northeast-1, ap-northeast-2, ap-southeast-1, ap-southeast-2 and ap-south-1.",
+        "createdAt": "2024-11-01 00:00:00+00:00",
+        "updatedAt": "2024-11-01 23:28:45.916131+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.anthropic.claude-3-sonnet-20240229-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.anthropic.claude-3-sonnet-20240229-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Anthropic Claude 3 Haiku",
+        "description": "Routes requests to Anthropic Claude 3 Haiku in ap-northeast-1, ap-northeast-2, ap-southeast-2, ap-south-1 and ap-southeast-1.",
+        "createdAt": "2024-11-01 00:00:00+00:00",
+        "updatedAt": "2025-02-05 00:59:21.183669+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.anthropic.claude-3-haiku-20240307-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/anthropic.claude-3-haiku-20240307-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-3-haiku-20240307-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-3-haiku-20240307-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.anthropic.claude-3-haiku-20240307-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Anthropic Claude 3.5 Sonnet v2",
+        "description": "Routes requests to Anthropic Claude 3.5 Sonnet v2 in ap-northeast-1, ap-northeast-2, ap-northeast-3, ap-south-1, ap-southeast-1 and ap-southeast-2.",
+        "createdAt": "2025-02-17 00:00:00+00:00",
+        "updatedAt": "2025-02-21 02:54:33.148218+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.anthropic.claude-3-5-sonnet-20241022-v2:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-3::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-3-5-sonnet-20241022-v2:0"
+          }
+        ],
+        "inferenceProfileId": "apac.anthropic.claude-3-5-sonnet-20241022-v2:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Anthropic Claude 3.7 Sonnet",
+        "description": "Routes requests to Anthropic Claude 3.7 Sonnet in ap-northeast-1, ap-northeast-2, ap-northeast-3, ap-south-1, ap-south-2, ap-southeast-1 and ap-southeast-2.",
+        "createdAt": "2025-05-02 00:00:00+00:00",
+        "updatedAt": "2025-05-21 17:54:44.158785+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.anthropic.claude-3-7-sonnet-20250219-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/anthropic.claude-3-7-sonnet-20250219-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/anthropic.claude-3-7-sonnet-20250219-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-3::foundation-model/anthropic.claude-3-7-sonnet-20250219-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-3-7-sonnet-20250219-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-3-7-sonnet-20250219-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-3-7-sonnet-20250219-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-3-7-sonnet-20250219-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.anthropic.claude-3-7-sonnet-20250219-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Nova Micro",
+        "description": "Routes requests to Nova Micro in ap-southeast-2, ap-northeast-1, ap-south-1, ap-northeast-2, ap-southeast-1 and ap-northeast-3.",
+        "createdAt": "2025-02-17 16:00:00+00:00",
+        "updatedAt": "2025-07-03 19:21:38.916079+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.amazon.nova-micro-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-micro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-micro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/amazon.nova-micro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/amazon.nova-micro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/amazon.nova-micro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-3::foundation-model/amazon.nova-micro-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.amazon.nova-micro-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Nova Lite",
+        "description": "Routes requests to Nova Lite in ap-southeast-2, ap-northeast-1, ap-south-1, ap-northeast-2, ap-southeast-1 and ap-northeast-3.",
+        "createdAt": "2025-02-17 16:00:00+00:00",
+        "updatedAt": "2025-07-03 21:58:57.653022+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.amazon.nova-lite-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-lite-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-lite-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/amazon.nova-lite-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/amazon.nova-lite-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/amazon.nova-lite-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-3::foundation-model/amazon.nova-lite-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.amazon.nova-lite-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Nova Pro",
+        "description": "Routes requests to Nova Pro in ap-southeast-2, ap-northeast-1, ap-south-1, ap-northeast-2, ap-southeast-1 and ap-northeast-3.",
+        "createdAt": "2025-02-17 16:00:00+00:00",
+        "updatedAt": "2025-07-04 00:08:55.128499+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.amazon.nova-pro-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/amazon.nova-pro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/amazon.nova-pro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/amazon.nova-pro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/amazon.nova-pro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/amazon.nova-pro-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-3::foundation-model/amazon.nova-pro-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.amazon.nova-pro-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "APAC Claude Sonnet 4",
+        "description": "Routes requests to Claude Sonnet 4 in ap-northeast-1, ap-northeast-2, ap-northeast-3, ap-south-1, ap-south-2, ap-southeast-1, ap-southeast-2 and ap-southeast-4.",
+        "createdAt": "2025-05-20 00:00:00+00:00",
+        "updatedAt": "2025-08-08 19:36:56.933092+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/apac.anthropic.claude-sonnet-4-20250514-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-1::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-2::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-northeast-3::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-1::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-2::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-southeast-4::foundation-model/anthropic.claude-sonnet-4-20250514-v1:0"
+          }
+        ],
+        "inferenceProfileId": "apac.anthropic.claude-sonnet-4-20250514-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Cohere Embed v4",
+        "description": "Routes requests to Embed v4 globally across all supported AWS Regions.",
+        "createdAt": "2025-10-01 03:35:10+00:00",
+        "updatedAt": "2025-10-01 03:35:10+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.cohere.embed-v4:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/cohere.embed-v4:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/cohere.embed-v4:0"
+          }
+        ],
+        "inferenceProfileId": "global.cohere.embed-v4:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "GLOBAL TwelveLabs Pegasus v1.2",
+        "description": "Routes requests to Pegasus v1.2 globally across all supported AWS Regions.",
+        "createdAt": "2025-11-20 00:18:50.371942+00:00",
+        "updatedAt": "2025-11-20 00:18:50.371942+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.twelvelabs.pegasus-1-2-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/twelvelabs.pegasus-1-2-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/twelvelabs.pegasus-1-2-v1:0"
+          }
+        ],
+        "inferenceProfileId": "global.twelvelabs.pegasus-1-2-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "GLOBAL Amazon Nova 2 Lite",
+        "description": "Routes requests to Amazon Nova 2 Lite globally across all supported AWS Regions.",
+        "createdAt": "2025-11-04 23:21:14.488950+00:00",
+        "updatedAt": "2025-11-22 21:07:06.523454+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.amazon.nova-2-lite-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/amazon.nova-2-lite-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/amazon.nova-2-lite-v1:0"
+          }
+        ],
+        "inferenceProfileId": "global.amazon.nova-2-lite-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "GLOBAL Anthropic Claude Opus 4.5",
+        "description": "Routes requests to Anthropic Claude Opus 4.5 globally across all supported AWS Regions.",
+        "createdAt": "2025-11-22 20:51:00.800068+00:00",
+        "updatedAt": "2025-12-12 23:48:33.866641+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-opus-4-5-20251101-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-opus-4-5-20251101-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-opus-4-5-20251101-v1:0"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-opus-4-5-20251101-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Opus 4.6",
+        "description": "Routes requests to Anthropic Claude Opus 4.6 globally across all supported AWS Regions.",
+        "createdAt": "2026-02-05 01:08:49.347076+00:00",
+        "updatedAt": "2026-04-21 17:50:59.927012+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-opus-4-6-v1",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-opus-4-6-v1"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-opus-4-6-v1"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-opus-4-6-v1",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Claude Sonnet 4.5",
+        "description": "Routes requests to Claude Sonnet 4.5 globally across all supported AWS Regions.",
+        "createdAt": "2025-09-27 03:26:04+00:00",
+        "updatedAt": "2026-04-21 20:27:14.031894+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-sonnet-4-5-20250929-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Fable 5",
+        "description": "Routes requests to Anthropic Claude Fable 5 globally across all supported AWS Regions.",
+        "createdAt": "2026-06-09 17:06:53.166511+00:00",
+        "updatedAt": "2026-07-01 20:53:33.863255+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-fable-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-fable-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-fable-5"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-fable-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT-5.6 Sol",
+        "description": "Routes requests to GPT-5.6 Sol globally across all supported AWS Regions.",
+        "createdAt": "2026-08-13 21:30:34.370635+00:00",
+        "updatedAt": "2026-08-13 21:30:34.370635+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-5.6-sol",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-5.6-sol"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-5.6-sol"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-5.6-sol",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT-5.6 Terra",
+        "description": "Routes requests to GPT-5.6 Terra globally across all supported AWS Regions.",
+        "createdAt": "2026-08-13 21:42:14.114913+00:00",
+        "updatedAt": "2026-08-13 21:42:14.114913+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-5.6-terra",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-5.6-terra"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-5.6-terra"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-5.6-terra",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "IN OpenAI GPT-5.6 Terra",
+        "description": "Routes requests to GPT-5.6 Terra in ap-south-2, ap-south-1.",
+        "createdAt": "2026-08-17 18:45:51.662240+00:00",
+        "updatedAt": "2026-08-17 18:45:51.662240+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/in.openai.gpt-5.6-terra",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/openai.gpt-5.6-terra"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-5.6-terra"
+          }
+        ],
+        "inferenceProfileId": "in.openai.gpt-5.6-terra",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "IN OpenAI GPT-5.6 Luna",
+        "description": "Routes requests to GPT-5.6 Luna in ap-south-2, ap-south-1.",
+        "createdAt": "2026-08-17 18:54:01.246259+00:00",
+        "updatedAt": "2026-08-17 18:54:01.246259+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/in.openai.gpt-5.6-luna",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/openai.gpt-5.6-luna"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-5.6-luna"
+          }
+        ],
+        "inferenceProfileId": "in.openai.gpt-5.6-luna",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global xAI Grok 4.6",
+        "description": "Routes requests to Grok 4.6 globally across all supported AWS Regions.",
+        "createdAt": "2026-08-18 23:23:16.267367+00:00",
+        "updatedAt": "2026-08-18 23:23:16.267367+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.xai.grok-4.6",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/xai.grok-4.6"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/xai.grok-4.6"
+          }
+        ],
+        "inferenceProfileId": "global.xai.grok-4.6",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Haiku 4.5",
+        "description": "Routes requests to Anthropic Claude Haiku 4.5 globally across all supported AWS Regions.",
+        "createdAt": "2025-10-14 02:42:41+00:00",
+        "updatedAt": "2026-08-29 10:54:06.613926+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Fable 5.1",
+        "description": "Routes requests to Anthropic Claude Fable 5.1 globally across all supported AWS Regions.",
+        "createdAt": "2026-08-28 19:50:03.856686+00:00",
+        "updatedAt": "2026-09-01 23:54:11.573686+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-fable-5-1",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-fable-5-1"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-fable-5-1"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-fable-5-1",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "IN Anthropic Claude Sonnet 5",
+        "description": "Routes requests to Claude Sonnet 5 in ap-south-2, ap-south-1.",
+        "createdAt": "2026-09-14 17:38:36.679456+00:00",
+        "updatedAt": "2026-09-14 17:38:36.679456+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/in.anthropic.claude-sonnet-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-sonnet-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-sonnet-5"
+          }
+        ],
+        "inferenceProfileId": "in.anthropic.claude-sonnet-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "IN Anthropic Claude Opus 5",
+        "description": "Routes requests to Claude Opus 5 in ap-south-2, ap-south-1.",
+        "createdAt": "2026-09-14 17:39:45.764748+00:00",
+        "updatedAt": "2026-09-14 17:39:45.764748+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/in.anthropic.claude-opus-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-opus-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-opus-5"
+          }
+        ],
+        "inferenceProfileId": "in.anthropic.claude-opus-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "IN Anthropic Claude Haiku 4.5",
+        "description": "Routes requests to Claude Haiku 4.5 in ap-south-2, ap-south-1.",
+        "createdAt": "2026-09-14 17:40:18.353174+00:00",
+        "updatedAt": "2026-09-14 17:40:18.353174+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/in.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-haiku-4-5-20251001-v1:0"
+          }
+        ],
+        "inferenceProfileId": "in.anthropic.claude-haiku-4-5-20251001-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global TwelveLabs Pegasus v1.5",
+        "description": "Routes requests to Pegasus v1.5 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-17 20:02:02.455516+00:00",
+        "updatedAt": "2026-09-17 20:02:02.455516+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.twelvelabs.pegasus-1-5-v1:0",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/twelvelabs.pegasus-1-5-v1:0"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/twelvelabs.pegasus-1-5-v1:0"
+          }
+        ],
+        "inferenceProfileId": "global.twelvelabs.pegasus-1-5-v1:0",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT-6 Sol",
+        "description": "Routes requests to GPT-6 Sol globally across all supported AWS Regions.",
+        "createdAt": "2026-09-21 21:19:01.962235+00:00",
+        "updatedAt": "2026-09-21 21:19:01.962235+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-6-sol",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-6-sol"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-6-sol"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-6-sol",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Opus 5.5",
+        "description": "Routes requests to Anthropic Claude Opus 5.5 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-22 01:30:50.377368+00:00",
+        "updatedAt": "2026-09-22 15:49:45.567492+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-opus-5-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-opus-5-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-opus-5-5"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-opus-5-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT 5.4",
+        "description": "Routes requests to GPT 5.4 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-23 03:13:50.469266+00:00",
+        "updatedAt": "2026-09-23 03:13:50.469266+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-5.4",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-5.4"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-5.4"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-5.4",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT 5.5",
+        "description": "Routes requests to GPT 5.5 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-23 03:22:50.371129+00:00",
+        "updatedAt": "2026-09-23 03:22:50.371129+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-5.5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-5.5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-5.5"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-5.5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Opus 5",
+        "description": "Routes requests to Anthropic Claude Opus 5 globally across all supported AWS Regions.",
+        "createdAt": "2026-07-21 20:39:06.867279+00:00",
+        "updatedAt": "2026-09-23 23:46:36.722369+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-opus-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-opus-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-opus-5"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-opus-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Opus 4.8",
+        "description": "Routes requests to Anthropic Claude Opus 4.8 globally across all supported AWS Regions.",
+        "createdAt": "2026-05-27 22:10:05.128005+00:00",
+        "updatedAt": "2026-09-24 00:26:36.179765+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-opus-4-8",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-opus-4-8"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-opus-4-8"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-opus-4-8",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Sonnet 5",
+        "description": "Routes requests to Anthropic Claude Sonnet 5 globally across all supported AWS Regions.",
+        "createdAt": "2026-06-30 05:35:09.848904+00:00",
+        "updatedAt": "2026-09-24 00:39:07.527286+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-sonnet-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-sonnet-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-sonnet-5"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-sonnet-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Opus 4.7",
+        "description": "Routes requests to Anthropic Claude Opus 4.7 globally across all supported AWS Regions.",
+        "createdAt": "2026-04-15 23:07:10.643260+00:00",
+        "updatedAt": "2026-09-24 00:52:55.432048+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-opus-4-7",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-opus-4-7"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-opus-4-7"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-opus-4-7",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global xAI Grok 4.7",
+        "description": "Routes requests to Grok 4.7 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-25 17:44:29.075502+00:00",
+        "updatedAt": "2026-09-25 17:44:29.075502+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.xai.grok-4.7",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/xai.grok-4.7"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/xai.grok-4.7"
+          }
+        ],
+        "inferenceProfileId": "global.xai.grok-4.7",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT-6 Astra",
+        "description": "Routes requests to OpenAI GPT-6 Astra globally across all supported AWS Regions.",
+        "createdAt": "2026-09-08 19:49:43.113616+00:00",
+        "updatedAt": "2026-09-28 20:04:53.300284+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-6-astra",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-6-astra"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-6-astra"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-6-astra",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT-6.1 Sol",
+        "description": "Routes requests to GPT-6.1 Sol globally across all supported AWS Regions.",
+        "createdAt": "2026-09-29 01:48:22.359742+00:00",
+        "updatedAt": "2026-09-29 01:48:22.359742+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-6.1-sol",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-6.1-sol"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-6.1-sol"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-6.1-sol",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Z.AI GLM 5.3",
+        "description": "Routes requests to GLM 5.3 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-29 02:04:55.142488+00:00",
+        "updatedAt": "2026-09-29 02:04:55.142488+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.zai.glm-5.3",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/zai.glm-5.3"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/zai.glm-5.3"
+          }
+        ],
+        "inferenceProfileId": "global.zai.glm-5.3",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Moonshot AI Kimi K3",
+        "description": "Routes requests to Moonshot AI Kimi K3 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-10 18:03:05.808254+00:00",
+        "updatedAt": "2026-10-07 00:25:48.752552+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.moonshotai.kimi-k3",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/moonshotai.kimi-k3"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/moonshotai.kimi-k3"
+          }
+        ],
+        "inferenceProfileId": "global.moonshotai.kimi-k3",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "IN Moonshot AI Kimi K3",
+        "description": "Routes requests to Moonshot AI Kimi K3 in ap-south-1 and ap-south-2.",
+        "createdAt": "2026-10-06 23:22:49.919493+00:00",
+        "updatedAt": "2026-10-07 00:25:54.658624+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/in.moonshotai.kimi-k3",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-2::foundation-model/moonshotai.kimi-k3"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/moonshotai.kimi-k3"
+          }
+        ],
+        "inferenceProfileId": "in.moonshotai.kimi-k3",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Haiku 5.5",
+        "description": "Routes requests to Anthropic Claude Haiku 5.5 globally across all supported AWS Regions.",
+        "createdAt": "2026-10-06 23:44:51.554052+00:00",
+        "updatedAt": "2026-10-07 17:29:45.812867+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-haiku-5-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-haiku-5-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-haiku-5-5"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-haiku-5-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Sonnet 5.5",
+        "description": "Routes requests to Anthropic Claude Sonnet 5.5 globally across all supported AWS Regions.",
+        "createdAt": "2026-09-28 05:03:41.511544+00:00",
+        "updatedAt": "2026-10-09 02:44:19.567048+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-sonnet-5-5",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-sonnet-5-5"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-sonnet-5-5"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-sonnet-5-5",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global Anthropic Claude Sonnet 4.6",
+        "description": "Routes requests to Anthropic Claude Sonnet 4.6 globally across all supported AWS Regions.",
+        "createdAt": "2026-02-13 21:56:17.770935+00:00",
+        "updatedAt": "2026-10-10 02:11:24.556852+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.anthropic.claude-sonnet-4-6",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/anthropic.claude-sonnet-4-6"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/anthropic.claude-sonnet-4-6"
+          }
+        ],
+        "inferenceProfileId": "global.anthropic.claude-sonnet-4-6",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT-5.6 Luna",
+        "description": "Routes requests to OpenAI GPT-5.6 Luna globally across all supported AWS Regions.",
+        "createdAt": "2026-08-13 21:53:06.987182+00:00",
+        "updatedAt": "2026-10-16 19:58:21.813345+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-5.6-luna",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-5.6-luna"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-5.6-luna"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-5.6-luna",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      },
+      {
+        "inferenceProfileName": "Global OpenAI GPT-6 Luna",
+        "description": "Routes requests to OpenAI GPT-6 Luna globally across all supported AWS Regions.",
+        "createdAt": "2026-09-21 21:31:16.482177+00:00",
+        "updatedAt": "2026-10-16 20:00:55.681135+00:00",
+        "inferenceProfileArn": "arn:aws:bedrock:ap-south-1:123456789012:inference-profile/global.openai.gpt-6-luna",
+        "models": [
+          {
+            "modelArn": "arn:aws:bedrock:::foundation-model/openai.gpt-6-luna"
+          },
+          {
+            "modelArn": "arn:aws:bedrock:ap-south-1::foundation-model/openai.gpt-6-luna"
+          }
+        ],
+        "inferenceProfileId": "global.openai.gpt-6-luna",
+        "status": "ACTIVE",
+        "type": "SYSTEM_DEFINED"
+      }
+    ]
+  }
+]

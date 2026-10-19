@@ -1,0 +1,713 @@
+{
+  "amazon.nova-2-lite-v1:0": {
+    "modelId": "amazon.nova-2-lite-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "amazon.nova-lite-v1:0": {
+    "modelId": "amazon.nova-lite-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "amazon.nova-micro-v1:0": {
+    "modelId": "amazon.nova-micro-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "amazon.nova-pro-v1:0": {
+    "modelId": "amazon.nova-pro-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "amazon.titan-embed-image-v1": {
+    "modelId": "amazon.titan-embed-image-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "amazon.titan-embed-image-v1:0": {
+    "modelId": "amazon.titan-embed-image-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "amazon.titan-embed-text-v2:0": {
+    "modelId": "amazon.titan-embed-text-v2",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-fable-5": {
+    "modelId": "anthropic.claude-fable-5",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-fable-5-1": {
+    "modelId": "anthropic.claude-fable-5-1",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-haiku-4-5-20251001-v1:0": {
+    "modelId": "anthropic.claude-haiku-4-5-20251001-v1",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-haiku-5-5": {
+    "modelId": "anthropic.claude-haiku-5-5",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-opus-4-5-20251101-v1:0": {
+    "modelId": "anthropic.claude-opus-4-5-20251101-v1",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-opus-4-6-v1": {
+    "modelId": "anthropic.claude-opus-4-6-v1",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-opus-4-7": {
+    "modelId": "anthropic.claude-opus-4-7",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-opus-4-8": {
+    "modelId": "anthropic.claude-opus-4-8",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-opus-5": {
+    "modelId": "anthropic.claude-opus-5",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-opus-5-5": {
+    "modelId": "anthropic.claude-opus-5-5",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-sonnet-4-5-20250929-v1:0": {
+    "modelId": "anthropic.claude-sonnet-4-5-20250929-v1",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-sonnet-4-6": {
+    "modelId": "anthropic.claude-sonnet-4-6",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-sonnet-5": {
+    "modelId": "anthropic.claude-sonnet-5",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "anthropic.claude-sonnet-5-5": {
+    "modelId": "anthropic.claude-sonnet-5-5",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "cohere.embed-english-v3": {
+    "modelId": "cohere.embed-english-v3",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "cohere.embed-multilingual-v3": {
+    "modelId": "cohere.embed-multilingual-v3",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "cohere.embed-v4:0": {
+    "modelId": "cohere.embed-v4",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "deepseek.v3-v1:0": {
+    "modelId": "deepseek.v3-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "deepseek.v3.2": {
+    "modelId": "deepseek.v3.2",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "google.gemma-3-12b-it": {
+    "modelId": "google.gemma-3-12b-it",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "google.gemma-3-27b-it": {
+    "modelId": "google.gemma-3-27b-it",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "google.gemma-3-4b-it": {
+    "modelId": "google.gemma-3-4b-it",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "meta.llama3-70b-instruct-v1:0": {
+    "modelId": "meta.llama3-70b-instruct-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "meta.llama3-8b-instruct-v1:0": {
+    "modelId": "meta.llama3-8b-instruct-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "minimax.minimax-m2": {
+    "modelId": "minimax.minimax-m2",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "minimax.minimax-m2.1": {
+    "modelId": "minimax.minimax-m2.1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "minimax.minimax-m2.5": {
+    "modelId": "minimax.minimax-m2.5",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.devstral-2-123b": {
+    "modelId": "mistral.devstral-2-123b",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.magistral-small-2509": {
+    "modelId": "mistral.magistral-small-2509",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.ministral-3-14b-instruct": {
+    "modelId": "mistral.ministral-3-14b-instruct",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.ministral-3-3b-instruct": {
+    "modelId": "mistral.ministral-3-3b-instruct",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.ministral-3-8b-instruct": {
+    "modelId": "mistral.ministral-3-8b-instruct",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.mistral-7b-instruct-v0:2": {
+    "modelId": "mistral.mistral-7b-instruct-v0",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.mistral-large-2402-v1:0": {
+    "modelId": "mistral.mistral-large-2402-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.mistral-large-3-675b-instruct": {
+    "modelId": "mistral.mistral-large-3-675b-instruct",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.mixtral-8x7b-instruct-v0:1": {
+    "modelId": "mistral.mixtral-8x7b-instruct-v0",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.voxtral-mini-3b-2507": {
+    "modelId": "mistral.voxtral-mini-3b-2507",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "mistral.voxtral-small-24b-2507": {
+    "modelId": "mistral.voxtral-small-24b-2507",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "moonshot.kimi-k2-thinking": {
+    "modelId": "moonshot.kimi-k2-thinking",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "moonshotai.kimi-k2.5": {
+    "modelId": "moonshotai.kimi-k2.5",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "moonshotai.kimi-k3": {
+    "modelId": "moonshotai.kimi-k3",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "nvidia.nemotron-nano-12b-v2": {
+    "modelId": "nvidia.nemotron-nano-12b-v2",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "nvidia.nemotron-nano-3-30b": {
+    "modelId": "nvidia.nemotron-nano-3-30b",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "nvidia.nemotron-nano-9b-v2": {
+    "modelId": "nvidia.nemotron-nano-9b-v2",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "nvidia.nemotron-super-3-120b": {
+    "modelId": "nvidia.nemotron-super-3-120b",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-5.4": {
+    "modelId": "openai.gpt-5.4",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-5.5": {
+    "modelId": "openai.gpt-5.5",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-5.6-luna": {
+    "modelId": "openai.gpt-5.6-luna",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-5.6-sol": {
+    "modelId": "openai.gpt-5.6-sol",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-5.6-terra": {
+    "modelId": "openai.gpt-5.6-terra",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-6-astra": {
+    "modelId": "openai.gpt-6-astra",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-6-luna": {
+    "modelId": "openai.gpt-6-luna",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-6-sol": {
+    "modelId": "openai.gpt-6-sol",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-6.1-sol": {
+    "modelId": "openai.gpt-6.1-sol",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-oss-120b-1:0": {
+    "modelId": "openai.gpt-oss-120b-1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-oss-20b-1:0": {
+    "modelId": "openai.gpt-oss-20b-1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-oss-safeguard-120b": {
+    "modelId": "openai.gpt-oss-safeguard-120b",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "openai.gpt-oss-safeguard-20b": {
+    "modelId": "openai.gpt-oss-safeguard-20b",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "qwen.qwen3-235b-a22b-2507-v1:0": {
+    "modelId": "qwen.qwen3-235b-a22b-2507-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "qwen.qwen3-32b-v1:0": {
+    "modelId": "qwen.qwen3-32b-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "qwen.qwen3-coder-30b-a3b-v1:0": {
+    "modelId": "qwen.qwen3-coder-30b-a3b-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "qwen.qwen3-coder-480b-a35b-v1:0": {
+    "modelId": "qwen.qwen3-coder-480b-a35b-v1",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "qwen.qwen3-next-80b-a3b": {
+    "modelId": "qwen.qwen3-next-80b-a3b",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "qwen.qwen3-vl-235b-a22b": {
+    "modelId": "qwen.qwen3-vl-235b-a22b",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "twelvelabs.pegasus-1-2-v1:0": {
+    "modelId": "twelvelabs.pegasus-1-2-v1",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "twelvelabs.pegasus-1-5-v1:0": {
+    "modelId": "twelvelabs.pegasus-1-5-v1",
+    "agreementAvailability": {
+      "status": "NOT_AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "xai.grok-4.6": {
+    "modelId": "xai.grok-4.6",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "xai.grok-4.7": {
+    "modelId": "xai.grok-4.7",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "zai.glm-4.7": {
+    "modelId": "zai.glm-4.7",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "zai.glm-4.7-flash": {
+    "modelId": "zai.glm-4.7-flash",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "zai.glm-5": {
+    "modelId": "zai.glm-5",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  },
+  "zai.glm-5.3": {
+    "modelId": "zai.glm-5.3",
+    "agreementAvailability": {
+      "status": "AVAILABLE"
+    },
+    "authorizationStatus": "AUTHORIZED",
+    "entitlementAvailability": "AVAILABLE",
+    "regionAvailability": "AVAILABLE"
+  }
+}

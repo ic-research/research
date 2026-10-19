@@ -202,6 +202,7 @@ async def test_the_list_is_read_with_the_saved_key_and_region(client, monkeypatc
         "available": True,
         "reason": None,
         "model_id": "anthropic.claude-sonnet-4-5-20250929-v1:0",
+        "note": None,
     }
     assert body["chat"][1]["available"] is False
     assert body["chat"][1]["reason"] == "No access."

@@ -39,7 +39,21 @@ _PROFILE_SCOPES = {
     "jp": "Japan",
     "au": "Australia",
     "ca": "Canada",
+    "in": "India",
 }
+
+# The first call to a model sold through AWS Marketplace subscribes the account
+# to its provider's terms (T006: AWS reports these as agreement NOT_AVAILABLE
+# while authorized and entitled). Choosable, but the researcher should know.
+SUBSCRIBE_NOTE = (
+    "Not subscribed yet: the first call subscribes this AWS account to the "
+    "provider's terms through AWS Marketplace, which needs Marketplace "
+    "permissions. Anthropic models may also need a one-time use-case form in "
+    "the Bedrock console."
+)
+
+# (available, why not, something to know first); None when unknown.
+Access = tuple[bool, str | None, str | None]
 
 _REASON_MESSAGES: dict[Reason, str] = {
     "key_refused": "AWS refused this Bedrock API key.",
@@ -65,6 +79,8 @@ class BedrockModel:
     reason: str | None
     # The foundation model behind a profile; the same as `id` otherwise.
     model_id: str
+    # Something to know before choosing an available model.
+    note: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -76,6 +92,7 @@ class BedrockModel:
             "available": self.available,
             "reason": self.reason,
             "model_id": self.model_id,
+            "note": self.note,
         }
 
 
@@ -146,29 +163,32 @@ def _model_id_from_arn(arn: str) -> str:
     return arn.rsplit("foundation-model/", 1)[-1]
 
 
-def availability_of(response: dict[str, Any]) -> tuple[bool, str | None]:
-    """Whether the account can call the model, and why not."""
+def availability_of(response: dict[str, Any]) -> Access:
+    """Whether the account can call the model, why not, and what to know."""
     if response.get("regionAvailability") == "NOT_AVAILABLE":
-        return False, "Not offered in this region."
+        return False, "Not offered in this region.", None
     if response.get("authorizationStatus") == "NOT_AUTHORIZED":
-        return False, "This key's permissions don't allow calling this model."
+        return False, "This key's permissions don't allow calling this model.", None
     if response.get("entitlementAvailability") == "NOT_AVAILABLE":
-        return False, "Not enabled for this account. Request access in the Bedrock console."
+        return False, "Not enabled for this account. Request access in the Bedrock console.", None
     agreement = (response.get("agreementAvailability") or {}).get("status")
+    if agreement == "ERROR":
+        return False, "AWS couldn't subscribe this account to the provider's terms.", None
     if agreement == "PENDING":
-        return False, "The model provider's agreement is still being processed."
-    if agreement in ("NOT_AVAILABLE", "ERROR"):
-        return False, "Accept the model provider's terms in the Bedrock console first."
-    return True, None
+        # Calls can work while the subscription is finalised.
+        return True, None, "The subscription to the provider's terms is still being finalised."
+    if agreement == "NOT_AVAILABLE":
+        return True, None, SUBSCRIBE_NOTE
+    return True, None, None
 
 
 def build_entries(
     summaries: list[dict[str, Any]],
     profiles: list[dict[str, Any]],
-    availability: dict[str, tuple[bool, str | None] | None],
+    availability: dict[str, Access | None],
 ) -> tuple[list[BedrockModel], list[BedrockModel]]:
     """Chat and embedding entries, sorted by maker then name. `availability`
-    maps a foundation model ID to (available, reason), or None if unknown."""
+    maps a foundation model ID to its Access, or None if unknown."""
     profiles_by_model: dict[str, list[dict[str, Any]]] = {}
     for profile in profiles:
         for model in profile.get("models") or []:
@@ -195,6 +215,7 @@ def build_entries(
         access = dict(
             available=known[0] if known else None,
             reason=known[1] if known else None,
+            note=known[2] if known else None,
         )
         name = summary.get("modelName") or model_id
         if "ON_DEMAND" in (summary.get("inferenceTypesSupported") or []):
@@ -283,9 +304,7 @@ def _list_profiles(client: Any) -> list[dict[str, Any]]:
         kwargs["nextToken"] = token
 
 
-def _check_availability(
-    client: Any, model_ids: list[str]
-) -> tuple[dict[str, tuple[bool, str | None] | None], bool]:
+def _check_availability(client: Any, model_ids: list[str]) -> tuple[dict[str, Access | None], bool]:
     """Access for each model, and whether the key may check access at all.
     A refusal of the first call means the key can't: every model is then
     unknown, and Test is the check (plan.md, decision 3)."""
@@ -300,11 +319,9 @@ def _check_availability(
             logger.info("This Bedrock key can't check model access; marking it unknown")
             return {model_id: None for model_id in model_ids}, False
         first = None
-    results: dict[str, tuple[bool, str | None] | None] = {
-        model_ids[0]: availability_of(first) if first else None
-    }
+    results: dict[str, Access | None] = {model_ids[0]: availability_of(first) if first else None}
 
-    def one(model_id: str) -> tuple[str, tuple[bool, str | None] | None]:
+    def one(model_id: str) -> tuple[str, Access | None]:
         try:
             return model_id, availability_of(
                 client.get_foundation_model_availability(modelId=model_id)

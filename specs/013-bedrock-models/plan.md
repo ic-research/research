@@ -207,7 +207,7 @@ apps/web/
 
 ## Risks
 
-- **Whether a Bedrock API key can make control-plane calls.** AWS documents API keys as covering Bedrock and Bedrock Runtime actions, and `ListFoundationModels`/`ListInferenceProfiles` are Bedrock actions. `GetFoundationModelAvailability` is less certain. T006 checks all three with the researcher's key before the UI depends on them. If listing is refused, the fallback is a curated Bedrock list plus custom IDs, so the spec's live list would degrade, not fail.
+- **Whether a Bedrock API key can make control-plane calls.** Resolved in T006: the researcher's key may make all three calls in `ap-south-1`, so there's no fallback to build.
 - **The `langchain-core` bump** (1.6.5 → ≥1.6.10) touches every agent. T002 runs the full backend suite on the bump alone before any feature code.
 - **Private botocore internals.** `langchain-aws` inserts its bearer-token provider into a private botocore list. A botocore upgrade could break it. The version is pinned, and T006 or a failing Test would show a break at once.
 - **Structured output on non-Anthropic Bedrock models.** Some (older Llama and Mistral models) don't support tool use through Converse. Test reveals this per task (FR-008), and the failure message says so.
