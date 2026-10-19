@@ -139,5 +139,7 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
 
 
 class WorkerSettings:
-    functions = [run_ingestion]
+    from app.ingestion.rebuild import rebuild_embedding_index
+
+    functions = [run_ingestion, rebuild_embedding_index]
     redis_settings: RedisSettings = get_redis_settings()

@@ -11,6 +11,7 @@ from sqlalchemy import inspect as sa_inspect
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.session import get_session
+from app.models.embedding_index import EmbeddingIndex
 from app.models.provider_settings import SINGLETON_ID, ProviderSettings
 from app.models.schemas import (
     BedrockModelsRead,
@@ -47,6 +48,15 @@ from app.providers.runtime import (
     providers_ready,
     refresh_provider_runtime,
 )
+from app.search.indexes import (
+    activate,
+    active_index,
+    all_indexes,
+    find_or_create,
+    index_documents,
+    passage_count,
+    ready_documents,
+)
 
 logger = logging.getLogger("ic_research.settings")
 
@@ -74,7 +84,7 @@ def _validate_embedding_provider(value: str) -> str | JSONResponse:
         )
     if value not in EMBEDDING_PROVIDERS:
         return _invalid(
-            f"Unsupported embedding provider {value!r}. Choose openai.",
+            f"Unsupported embedding provider {value!r}. Choose openai or bedrock.",
         )
     return value
 
@@ -303,10 +313,56 @@ async def update_provider_settings(
     error = _apply_update(row, body)
     if error is None:
         error = _check_ready(row, body)
+    switch_to = None
+    if error is None:
+        error, switch_to = await _check_embedding_change(session, row, body)
     if error is not None:
         _restore(row, before)
         return error
+    if switch_to is not None:
+        # Nothing to re-index: the change takes effect at once.
+        await activate(session, switch_to)
     return await _persist(session, row)
+
+
+async def _check_embedding_change(
+    session: AsyncSession, row: ProviderSettings, body: ProviderSettingsUpdate
+) -> tuple[JSONResponse | None, EmbeddingIndex | None]:
+    """A different embedding model needs its own index (specs/013, FR-009):
+    allowed at once when it would hold every ready paper already, otherwise
+    refused, so the change goes through the confirmed switch."""
+    if not {"embedding_provider", "embedding_model_name"} & body.model_fields_set:
+        return None, None
+    wanted = merge_runtime(env_runtime(), row)
+    active = await active_index(session)
+    provider, model = wanted.embedding_provider, wanted.embedding_model_name
+    if (active.provider, active.model_name) == (provider, model):
+        return None, None
+    existing = next(
+        (i for i in await all_indexes(session) if (i.provider, i.model_name) == (provider, model)),
+        None,
+    )
+    ready = await ready_documents(session)
+    held = await index_documents(session, existing.id) if existing else set()
+    missing = [document for document in ready if document.id not in held]
+    if not missing:
+        return None, existing or await find_or_create(session, provider, model)
+    passages = await passage_count(session, {document.id for document in missing})
+    return (
+        JSONResponse(
+            status_code=409,
+            content={
+                "error": "reindex_required",
+                "message": (
+                    f"Changing the embedding model re-indexes {len(missing)} papers. "
+                    "Use Change model under Retrieval to confirm it."
+                ),
+                "papers": len(missing),
+                "passages": passages,
+            },
+        ),
+        None,
+    )
 
 
 def _apply_update(row: ProviderSettings, body: ProviderSettingsUpdate) -> JSONResponse | None:

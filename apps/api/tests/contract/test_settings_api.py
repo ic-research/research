@@ -45,7 +45,7 @@ async def test_get_returns_env_defaults_with_masked_keys(client, monkeypatch):
     chat_ids = [p["id"] for p in body["catalog"]["chat"]]
     embedding_ids = [p["id"] for p in body["catalog"]["embedding"]]
     assert chat_ids == ["openai", "anthropic", "openrouter", "gemini", "bedrock"]
-    assert embedding_ids == ["openai"]
+    assert embedding_ids == ["openai", "bedrock"]
     _assert_no_secrets(response, ENV_ANTHROPIC_KEY, ENV_OPENAI_KEY)
 
 

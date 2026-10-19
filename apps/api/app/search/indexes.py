@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models.chunk_ref import ChunkRef
+from app.models.document import Document, IngestionStatus
 from app.models.embedding_index import EmbeddingIndex, EmbeddingIndexDocument, IndexStatus
 from app.providers.runtime import get_provider_runtime
 
@@ -160,3 +161,66 @@ async def record_document(
     """Note that a paper's passages are in an index (not committed)."""
     if document_id not in await index_documents(session, index_id):
         session.add(EmbeddingIndexDocument(index_id=index_id, document_id=document_id))
+
+
+# --- Switching models (T013) ------------------------------------------------
+
+
+async def ready_documents(session: AsyncSession) -> list[Document]:
+    documents = (await session.execute(select(Document))).scalars().all()
+    return [d for d in documents if d.ingestion_status == IngestionStatus.READY]
+
+
+async def missing_documents(session: AsyncSession, index: EmbeddingIndex) -> list[Document]:
+    """Ready papers the index doesn't hold yet. None missing: it's current."""
+    held = await index_documents(session, index.id)
+    return [d for d in await ready_documents(session) if d.id not in held]
+
+
+async def passage_count(session: AsyncSession, document_ids: set[uuid.UUID]) -> int:
+    refs = (await session.execute(select(ChunkRef))).scalars().all()
+    return sum(1 for ref in refs if ref.document_id in document_ids)
+
+
+async def find_or_create(session: AsyncSession, provider: str, model: str) -> EmbeddingIndex:
+    """The index for this model, created (not yet building) when there's none."""
+    for index in await all_indexes(session):
+        if (index.provider, index.model_name) == (provider, model):
+            return index
+    index = EmbeddingIndex(
+        id=uuid.uuid4(),
+        provider=provider,
+        model_name=model,
+        collection=collection_for(provider, model),
+        status=IndexStatus.CANCELLED.value,
+        active=False,
+        documents_total=0,
+        documents_done=0,
+        similarity_cutoff=default_cutoff(provider, model),
+    )
+    session.add(index)
+    return index
+
+
+async def activate(session: AsyncSession, index: EmbeddingIndex) -> None:
+    """Make `index` the one in use, in one transaction, and record its model
+    in the saved settings so Reset and .env stay meaningful (plan decision 8).
+    The caller refreshes the runtime after this commits."""
+    from app.models.provider_settings import SINGLETON_ID, ProviderSettings
+
+    for other in await all_indexes(session):
+        if other.active and other.id != index.id:
+            other.active = False
+    # Only one row may be active: clear the old one before setting the new.
+    await session.flush()
+    index.active = True
+    index.status = IndexStatus.READY.value
+    index.error = None
+    row = await session.get(ProviderSettings, SINGLETON_ID)
+    if row is None:
+        row = ProviderSettings(id=SINGLETON_ID)
+        session.add(row)
+    row.embedding_provider = index.provider
+    row.embedding_model_name = index.model_name
+    await session.commit()
+    logger.info("Embedding index %s/%s is now active", index.provider, index.model_name)

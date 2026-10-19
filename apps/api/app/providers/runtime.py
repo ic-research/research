@@ -19,7 +19,7 @@ from app.models.provider_settings import SINGLETON_ID, ProviderSettings
 logger = logging.getLogger("ic_research.providers")
 
 CHAT_PROVIDERS = ("openai", "anthropic", "openrouter", "gemini", "bedrock")
-EMBEDDING_PROVIDERS = ("openai", "voyage")
+EMBEDDING_PROVIDERS = ("openai", "voyage", "bedrock")
 UI_EMBEDDING_PROVIDERS = ("openai",)
 NO_EMBEDDING_CHAT_PROVIDERS = ("anthropic", "openrouter", "gemini")
 
@@ -98,6 +98,7 @@ PROVIDER_CATALOG: dict[str, list[dict[str, Any]]] = {
     ],
     "embedding": [
         {"id": "openai", "label": "OpenAI", "models": _models("openai", EMBEDDING_MODEL_CATALOG)},
+        {"id": "bedrock", "label": "Amazon Bedrock", "models": [], "live": True},
     ],
 }
 

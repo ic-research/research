@@ -15,6 +15,7 @@ TASK_LABELS = {
     "writing": "Article writing",
     "evaluate": "Evaluate",
     "extend": "Extend",
+    "reindex": "Re-indexing",
     DEFAULT_TASK: "Default model",
 }
 PROVIDER_LABELS = {

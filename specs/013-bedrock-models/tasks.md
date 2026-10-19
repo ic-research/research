@@ -356,7 +356,7 @@
       - The meaning tests now stub the index.
     - **Mutation checks:** 13 rules, all caught: adoption recording no papers, adopting every time, builds not live, the cut-off table ignored, a build failure failing ingestion, one model for every index, papers not recorded, search's cut-off and collection, the explainer ignoring its index, deletion only from the original or from every collection, and the route passing no index. The cut-off table was missed at first: the calibrated value and the default are both 0.38, so the test now sets a different default.
     - **On the next api restart**, the first chat, search or upload adopts the real `document_chunks` with the real papers. That's additive.
-- [ ] T013 Rebuild job and endpoints (FR-009, FR-010, FR-011):
+- [x] T013 Rebuild job and endpoints (FR-009, FR-010, FR-011):
   - **arq `rebuild_embedding_index`:** per-document progress, resume, cancel, failure (the previous index stays active), and one-transaction activation that writes the embedding fields and refreshes the runtime.
   - **Endpoints:** `GET /settings/embeddings` (with counts), `POST /settings/embeddings/switch` (instant when nothing needs indexing, or when switching back to an index that's current) and `POST /settings/embeddings/resume`.
   - **Guard:** a `PUT` that changes the embedding model with papers indexed returns 409 `reindex_required`.
@@ -367,6 +367,49 @@
     - an instant switch back;
     - an instant switch with no papers;
     - Search answering from the old index throughout.
+  - **Done 2026-10-20.**
+    - **Rebuild job:** `app/ingestion/rebuild.py`, registered with the worker.
+      - It re-embeds each missing ready paper's `ChunkRef`s with the index's model, under the same ids.
+      - Before each paper it re-reads the index's status (another request may have cancelled the build), and it commits after each one, recording the paper and bumping progress.
+      - **On failure:** `failed`, with `describe_failure` text ("Re-indexing (Bedrock · …): …"), and the active index unchanged.
+      - **At the end:** a pass for papers that became ready meanwhile, then, still building, `activate()`, which refreshes the job's runtime.
+    - **`activate()`:** deactivates the old index, flushes (Postgres checks the one-active partial unique index per statement), activates the new one, writes its model to `provider_settings`, and commits.
+    - **Endpoints** (`app/api/embedding_settings.py`):
+      - `GET /settings/embeddings`: active, building or the last failed, all indexes (each with `current`), and the papers and passages a switch would re-index.
+      - `POST /settings/embeddings/switch {provider, model, confirm}`:
+        - the model in use returns 200 and cancels any build;
+        - nothing to index (no papers, or that model's index current) returns 200 and switches at once;
+        - otherwise, unconfirmed returns 409 `confirm_reindex` with papers, passages and a message saying it's billed and that Search and Chat keep the current model meanwhile;
+        - confirmed returns 202: other builds are cancelled, the index starts building and the job is enqueued;
+        - an invalid provider or model, or an unready provider, is 422.
+      - `POST /settings/embeddings/resume {index_id}`: a failed or cancelled build restarts (202). The active index is 404, and a running build is 409.
+    - **The PUT guard:** a `PUT /settings/providers` changing the embedding model is refused while papers would need re-indexing (409 `reindex_required` with counts, nothing saved). It's allowed, and switches at once, when the model's index would already hold every ready paper.
+    - **Provider and catalog:** Bedrock is now an embedding provider (`EMBEDDING_PROVIDERS`), and it's in the embedding catalog as `live`.
+    - **Found:** a new index's counts default only when the row is inserted, so reading them before that gave `None` (the response model refused it). They're now set when the index is created.
+    - **Tests:** 18 in `tests/integration/test_embedding_rebuild.py`, through the real endpoints and job on in-memory Qdrant:
+      - asking first (nothing changes);
+      - a confirmed build that takes over (points under the ChunkRef ids with the new model's size, settings and runtime following);
+      - a failure after two papers keeping the old index, with search answering from it, then a resume embedding only the missing paper;
+      - search reading the old index while a build is part way;
+      - switching again cancelling the build;
+      - a cancel mid-build, and one during the last paper, both stopping the switch;
+      - switching back to the model in use cancelling;
+      - an instant switch back to a current index, and an instant switch with no papers;
+      - a paper without passages counted;
+      - three refusals;
+      - resume needing a stopped build;
+      - the PUT guard refusing, switching with no papers, and allowing the same model.
+      - The shared fakes moved to `tests/integration/index_fakes.py`, with a `world` fixture in `tests/integration/conftest.py`. Fake session: `flush()`.
+    - **Mutation checks:** 15 rules, all caught:
+      - no cancel check, a resume redoing every paper, a failure not marked;
+      - activating after a cancel, the runtime not refreshed;
+      - settings not written, the old index staying active;
+      - no confirmation, never instant;
+      - other builds not cancelled, the model in use not cancelling;
+      - the build not enqueued, any build resumable;
+      - no PUT guard, the PUT not switching.
+      - Two were missed at first: no test cancelled during the last paper, and the runtime check ran after a GET that refreshes it. Both tests were added or reordered.
+    - **Real Postgres** (a throwaway database in a throwaway api container, from /tmp, storage stubbed): adoption of `document_chunks` with 3 papers; a cancel made in another session and transaction stopping the job after its second paper; a resume embedding only the missing paper; activation and switching back flipping the one-active index cleanly. The database was dropped.
 - [ ] T014 Embeddings UI:
   - **Confirmation dialog:** paper and passage counts, and "billed by the provider".
   - **Progress bar:** polled while a build runs.

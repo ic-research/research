@@ -5,12 +5,9 @@ is called."""
 
 import uuid
 
-import pytest
-from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 
 from app.db import qdrant as qdrant_module
-from app.ingestion import embed as embed_module
 from app.ingestion import job as job_module
 from app.ingestion.chunk import Chunk
 from app.models.chunk_ref import ChunkRef
@@ -20,72 +17,7 @@ from app.providers.runtime import ProviderRuntime, set_provider_runtime
 from app.search import indexes
 from app.search import meaning as meaning_module
 from tests.factories import make_document, make_project
-
-TITAN = "amazon.titan-embed-text-v2:0"
-DIMS = {"text-embedding-3-large": 3, TITAN: 4}
-
-
-class FakeEmbeddings:
-    """One embedding model: a vector size, and calls recorded."""
-
-    def __init__(self, model: str, fail: bool = False):
-        self.model = model
-        self.size = DIMS[model]
-        self.fail = fail
-        self.documents: list[str] = []
-        self.queries: list[str] = []
-
-    def _vector(self, text: str) -> list[float]:
-        # Passages about attention point one way, everything else another.
-        first = 1.0 if "attention" in text.lower() else 0.0
-        return [first, 1.0 - first] + [0.0] * (self.size - 2)
-
-    def embed_documents(self, texts):
-        if self.fail:
-            raise RuntimeError("throttled")
-        self.documents.extend(texts)
-        return [self._vector(text) for text in texts]
-
-    def embed_query(self, text):
-        self.queries.append(text)
-        return self._vector(text)
-
-
-@pytest.fixture
-def world(monkeypatch):
-    client = QdrantClient(":memory:")
-    for module in (qdrant_module, embed_module, meaning_module):
-        monkeypatch.setattr(module, "get_qdrant_client", lambda: client)
-    from app.agents.explainer import graph as explainer
-
-    monkeypatch.setattr(explainer, "get_qdrant_client", lambda: client)
-    models: dict[tuple[str, str], FakeEmbeddings] = {}
-    failing: set[str] = set()
-
-    def build(provider, model):
-        key = (provider, model)
-        if key not in models:
-            models[key] = FakeEmbeddings(model, fail=model in failing)
-        return models[key]
-
-    for module in (embed_module, meaning_module, explainer):
-        monkeypatch.setattr(module, "build_embeddings", build)
-    set_provider_runtime(
-        ProviderRuntime(
-            chat_provider="openai",
-            chat_model_name="gpt-4o",
-            embedding_provider="openai",
-            embedding_model_name="text-embedding-3-large",
-            openai_api_key="sk-test-aaaaaaaa",
-            anthropic_api_key=None,
-            openrouter_api_key=None,
-            gemini_api_key=None,
-            voyage_api_key=None,
-            bedrock_api_key="bedrock-test-key-0000",
-            bedrock_region="ap-south-1",
-        )
-    )
-    return {"client": client, "models": models, "failing": failing}
+from tests.integration.index_fakes import TITAN
 
 
 def _rows(fake_session, cls):

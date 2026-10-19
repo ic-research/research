@@ -584,3 +584,43 @@ class HighlightsPut(BaseModel):
 
 
 ProviderSettingsRead.model_rebuild()
+
+
+class EmbeddingIndexRead(BaseModel):
+    """One embedding model's index (specs/013-bedrock-models, FR-009 to FR-011)."""
+
+    id: uuid.UUID
+    provider: str
+    model: str
+    status: Literal["ready", "building", "failed", "cancelled"]
+    active: bool
+    documents_total: int
+    documents_done: int
+    # Why a build stopped.
+    error: str | None = None
+    # Holds every ready paper: switching to it needs no re-indexing.
+    current: bool
+    similarity_cutoff: float
+
+
+class EmbeddingSettingsRead(BaseModel):
+    """GET /api/settings/embeddings."""
+
+    active: EmbeddingIndexRead
+    # A build in progress, or the last one that stopped.
+    building: EmbeddingIndexRead | None = None
+    indexes: list[EmbeddingIndexRead]
+    # Ready papers and their passages: what a switch to a new model re-indexes.
+    papers: int
+    passages: int
+
+
+class EmbeddingSwitchRequest(BaseModel):
+    provider: str
+    model: str
+    # Sent once the researcher has seen what re-indexing involves (FR-009).
+    confirm: bool = False
+
+
+class EmbeddingResumeRequest(BaseModel):
+    index_id: uuid.UUID

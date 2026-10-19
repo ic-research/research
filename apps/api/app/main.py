@@ -34,7 +34,17 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     return JSONResponse(status_code=500, content={"error": "internal_error", "message": str(exc)})
 
 
-from app.api import articles, chat, desk, documents, notes, projects, search, settings  # noqa: E402  (after app/exception handler defined)
+from app.api import (  # noqa: E402  (after app/exception handler defined)
+    articles,
+    chat,
+    desk,
+    documents,
+    embedding_settings,
+    notes,
+    projects,
+    search,
+    settings,
+)
 
 app.include_router(projects.router, prefix="/api/projects", tags=["projects"])
 app.include_router(documents.router, prefix="/api/documents", tags=["documents"])
@@ -45,4 +55,5 @@ app.include_router(notes.router, prefix="/api", tags=["notes"])
 app.include_router(chat.router, prefix="/api", tags=["chat"])
 app.include_router(articles.router, prefix="/api", tags=["articles"])
 app.include_router(settings.router, prefix="/api", tags=["settings"])
+app.include_router(embedding_settings.router, prefix="/api", tags=["settings"])
 app.include_router(search.router, prefix="/api", tags=["search"])
