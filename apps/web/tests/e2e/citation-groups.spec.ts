@@ -3,7 +3,6 @@ import path from "path";
 import { expect, test } from "@playwright/test";
 
 import type { CitationStyle } from "@/lib/api";
-import { citationLabel } from "@/lib/citations";
 import { groupCitations, type GroupMarker, type Segment } from "@/lib/citationGroups";
 
 // specs/012-merged-citations, T003: the editor's grouping runs the same golden
@@ -45,11 +44,15 @@ for (const golden_case of golden) {
 
 test("a lone marker reads exactly as spec 011 labels it", () => {
   const names = { v: "Vaswani et al., 2017" };
+  const expected = {
+    numbered: { v: "[3]", gone: "[3]" },
+    author_year: { v: "(Vaswani et al., 2017, p. 7)", gone: "(source removed, p. 7)" },
+  } as const;
   for (const style of ["numbered", "author_year"] as const) {
-    for (const documentId of ["v", "gone"]) {
+    for (const documentId of ["v", "gone"] as const) {
       const marker = { number: 3, documentId, page: 7 };
       expect(groupCitations([marker], style, names, { v: 0 })).toEqual([
-        { text: citationLabel(style, names, marker), target: marker },
+        { text: expected[style][documentId], target: marker },
       ]);
     }
   }

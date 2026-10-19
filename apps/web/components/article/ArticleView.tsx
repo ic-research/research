@@ -183,6 +183,7 @@ export function ArticleCanvas({
         citableDocuments={documents}
         citationStyle={article.citation_style}
         citationNames={article.citation_display?.names}
+        citationOrder={article.citation_display?.entries.map((entry) => entry.document_id)}
       />
 
       {(article.citation_display?.entries ?? []).length > 0 && (

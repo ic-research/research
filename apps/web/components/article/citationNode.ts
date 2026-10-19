@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 import type { CitationStyle } from "@/lib/api";
+import { groupCitations, type GroupMarker, type Segment } from "@/lib/citationGroups";
 
 export interface CitationAttributes {
   number: number;
@@ -11,11 +12,20 @@ export interface CitationAttributes {
   page: number;
 }
 
-export type CitationLabeler = (attrs: CitationAttributes) => string;
+/** How a run of adjacent citations reads (specs/012-merged-citations): one
+ * segment per marker, in document order. A lone citation is a run of one. */
+export type CitationGrouper = (markers: GroupMarker[]) => Segment[];
 
 interface CitationStorage {
   style: CitationStyle;
-  label: CitationLabeler;
+  group: CitationGrouper;
+}
+
+/** What a citation's node decoration carries to its node view. */
+interface SegmentSpec {
+  citationSegment: Segment;
+  /** The first segment of its group (author-year keeps a space before it). */
+  first: boolean;
 }
 
 declare module "@tiptap/core" {
@@ -25,32 +35,67 @@ declare module "@tiptap/core" {
       /** Change how every citation reads (specs/011-author-year-citations)
        * without touching the document: no update event, no autosave, no
        * undo step, and getHTML() still saves `[N]`. */
-      setCitationLabels: (style: CitationStyle, label: CitationLabeler) => ReturnType;
+      setCitationLabels: (style: CitationStyle, group: CitationGrouper) => ReturnType;
     };
   }
 }
 
-const numbered: CitationLabeler = (attrs) => `[${attrs.number}]`;
+const numbered: CitationGrouper = (markers) => groupCitations(markers, "numbered", {}, {});
 const labelsKey = new PluginKey<DecorationSet>("citationLabels");
 
-function labelDecorations(doc: ProseMirrorNode, label: CitationLabeler): DecorationSet {
+type Run = { citations: { node: ProseMirrorNode; pos: number }[]; gaps: { from: number; to: number }[] };
+
+/** Groups each paragraph's runs of adjacent citations: citations with only
+ * plain whitespace between them. Formatted whitespace, text, a line break or
+ * any other node ends a run, as in the exports (app/articles/export.py). */
+function labelDecorations(doc: ProseMirrorNode, group: CitationGrouper): DecorationSet {
   const decorations: Decoration[] = [];
-  doc.descendants((node, pos) => {
-    if (node.type.name === "citation") {
-      // The label rides on a node decoration so a change reaches each node
+
+  const close = (run: Run) => {
+    if (run.citations.length === 0) return;
+    const markers = run.citations.map(({ node }) => node.attrs as CitationAttributes);
+    const segments = group(markers);
+    run.citations.forEach(({ node, pos }, index) => {
+      // The segment rides on a node decoration so a change reaches each node
       // view's update(); its spec, not its DOM attributes, carries it.
-      decorations.push(
-        Decoration.node(pos, pos + node.nodeSize, {}, { citationLabel: label(node.attrs as CitationAttributes) }),
-      );
-    }
+      const spec: SegmentSpec = { citationSegment: segments[index], first: index === 0 };
+      decorations.push(Decoration.node(pos, pos + node.nodeSize, {}, spec));
+    });
+    // Connectors carry their own spaces, so the whitespace between grouped
+    // citations is hidden (and stays in the saved article).
+    for (const gap of run.gaps) decorations.push(Decoration.inline(gap.from, gap.to, { class: "citation-gap" }));
+  };
+
+  doc.descendants((block, blockPos) => {
+    if (!block.isTextblock) return true;
+    let run: Run = { citations: [], gaps: [] };
+    let pendingGaps: Run["gaps"] = [];
+    block.forEach((child, offset) => {
+      const pos = blockPos + 1 + offset;
+      if (child.type.name === "citation") {
+        if (run.citations.length > 0) run.gaps.push(...pendingGaps);
+        pendingGaps = [];
+        run.citations.push({ node: child, pos });
+        return;
+      }
+      if (child.isText && run.citations.length > 0 && !child.text?.trim() && child.marks.length === 0) {
+        pendingGaps.push({ from: pos, to: pos + child.nodeSize });
+        return;
+      }
+      close(run);
+      run = { citations: [], gaps: [] };
+      pendingGaps = [];
+    });
+    close(run);
+    return false;
   });
   return DecorationSet.create(doc, decorations);
 }
 
-function labelFrom(decorations: readonly Decoration[]): string | null {
+function segmentFrom(decorations: readonly Decoration[]): SegmentSpec | null {
   for (const decoration of decorations) {
-    const value = (decoration.spec as { citationLabel?: string }).citationLabel;
-    if (value !== undefined) return value;
+    const spec = decoration.spec as Partial<SegmentSpec>;
+    if (spec.citationSegment) return spec as SegmentSpec;
   }
   return null;
 }
@@ -120,11 +165,13 @@ export const Citation = Node.create<Record<string, never>, CitationStorage>({
   },
 
   addStorage() {
-    return { style: "numbered", label: numbered };
+    return { style: "numbered", group: numbered };
   },
 
-  // What's shown: the label for the current style. The span keeps the same
-  // class and data attributes, so clicking it still opens its page.
+  // What's shown: this marker's segment of its group in the current style.
+  // The span's data attributes name the citation the segment *shows*, which
+  // in a sorted group may be another marker's (specs/012, FR-005): the
+  // click handler reads them, so clicking opens what's shown.
   addNodeView() {
     return ({ node, HTMLAttributes, decorations }) => {
       const storage = this.storage;
@@ -132,18 +179,26 @@ export const Citation = Node.create<Record<string, never>, CitationStorage>({
       for (const [key, value] of Object.entries(mergeAttributes(HTMLAttributes, { class: "citation" }))) {
         if (value !== null && value !== undefined) dom.setAttribute(key, String(value));
       }
-      const show = (label: string) => {
-        dom.textContent = label;
+      const show = (own: ProseMirrorNode, spec: SegmentSpec | null) => {
+        const segment = spec?.citationSegment ?? storage.group([own.attrs as CitationAttributes])[0];
+        const target = segment.target ?? (own.attrs as CitationAttributes);
+        dom.textContent = segment.text;
+        dom.setAttribute("data-citation", String(target.number));
+        dom.setAttribute("data-doc", target.documentId);
+        dom.setAttribute("data-page", String(target.page));
         dom.classList.toggle("citation-author-year", storage.style === "author_year");
+        dom.classList.toggle("citation-continued", spec ? !spec.first : false);
+        // A duplicate, or a number inside a range: nothing to show or click.
+        dom.classList.toggle("citation-hidden", segment.text === "");
       };
-      show(labelFrom(decorations) ?? storage.label(node.attrs as CitationAttributes));
+      show(node, segmentFrom(decorations));
       return {
         dom,
         update: (next, nextDecorations) => {
           if (next.type !== node.type || JSON.stringify(next.attrs) !== JSON.stringify(node.attrs)) {
             return false; // attributes changed: let TipTap rebuild the view
           }
-          show(labelFrom(nextDecorations) ?? storage.label(next.attrs as CitationAttributes));
+          show(next, segmentFrom(nextDecorations));
           return true;
         },
       };
@@ -156,9 +211,12 @@ export const Citation = Node.create<Record<string, never>, CitationStorage>({
       new Plugin<DecorationSet>({
         key: labelsKey,
         state: {
-          init: (_, state) => labelDecorations(state.doc, storage.label),
+          init: (_, state) => labelDecorations(state.doc, storage.group),
+          // Every document change regroups, so typing between two citations
+          // splits their group and inserting one next to another joins them
+          // at once (specs/012, FR-007).
           apply: (tr, old, _oldState, newState) =>
-            tr.docChanged || tr.getMeta(labelsKey) ? labelDecorations(newState.doc, storage.label) : old,
+            tr.docChanged || tr.getMeta(labelsKey) ? labelDecorations(newState.doc, storage.group) : old,
         },
         props: {
           decorations: (state) => labelsKey.getState(state),
@@ -174,10 +232,10 @@ export const Citation = Node.create<Record<string, never>, CitationStorage>({
         ({ chain }) =>
           chain().insertContent({ type: this.name, attrs }).run(),
       setCitationLabels:
-        (style: CitationStyle, label: CitationLabeler) =>
+        (style: CitationStyle, group: CitationGrouper) =>
         ({ tr, dispatch }) => {
           this.storage.style = style;
-          this.storage.label = label;
+          this.storage.group = group;
           if (dispatch) tr.setMeta(labelsKey, true).setMeta("addToHistory", false);
           return true;
         },

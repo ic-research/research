@@ -268,7 +268,10 @@ test("a manual citation reuses the number of the same source and takes the next 
   await expect(citations).toHaveText(["[1]", "[1]"]);
 
   await insertCitationAtEnd(page, 2);
-  await expect(citations).toHaveText(["[1]", "[1]", "[2]"]);
+  // The two manual citations sit side by side, so they read as one group
+  // (specs/012-merged-citations); the numbers are what this test is about.
+  await expect(citations).toHaveText(["[1]", "[1", ", 2]"]);
+  await expect(page.getByLabel("article-editor").locator("p").last()).toHaveText("My sentence.[1, 2]");
   await expect(references(page)).toContainText("Sample Paper. (n.d.). (p. 2)");
 });
 

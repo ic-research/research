@@ -474,6 +474,19 @@ body {
   margin-left: 0.25em;
 }
 
+/* Merged adjacent citations (specs/012-merged-citations): the parts after
+   the first follow on directly ("; Vaswani…", ", 9)"); a duplicate or a
+   number inside a range shows nothing; the whitespace between grouped
+   citations is hidden, since connectors carry their own spaces. */
+.article-prose span.citation.citation-author-year.citation-continued {
+  margin-left: 0;
+}
+
+.article-prose span.citation.citation-hidden,
+.article-prose .citation-gap {
+  display: none;
+}
+
 .article-prose ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0.15rem;

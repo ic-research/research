@@ -24,7 +24,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { ArticleToolbar, type CitableDocument } from "@/components/article/ArticleToolbar";
 import { Citation } from "@/components/article/citationNode";
 import type { CitationStyle } from "@/lib/api";
-import { citationLabel } from "@/lib/citations";
+import { groupCitations } from "@/lib/citationGroups";
 import { FontSize } from "@/components/article/fontSize";
 import { looksLikeHtml, normalizeEditorHtml, toEditorHtml } from "@/lib/articleHtml";
 
@@ -61,6 +61,7 @@ export function RichEditor({
   citableDocuments,
   citationStyle = "numbered",
   citationNames,
+  citationOrder,
 }: {
   content: string;
   editable: boolean;
@@ -72,6 +73,9 @@ export function RichEditor({
    * is the same either way. */
   citationStyle?: CitationStyle;
   citationNames?: Record<string, string>;
+  /** Paper ids in References order, which author-year groups follow
+   * (specs/012-merged-citations). */
+  citationOrder?: string[];
 }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -184,11 +188,15 @@ export function RichEditor({
     return () => onReadyRef.current?.(null);
   }, [editor]);
 
+  // The order arrives as a new array with every article response; its
+  // content, not its identity, decides whether the groups need redoing.
+  const orderKey = (citationOrder ?? []).join(",");
   useEffect(() => {
     if (!editor) return;
     const names = citationNames ?? {};
-    editor.commands.setCitationLabels(citationStyle, (attrs) => citationLabel(citationStyle, names, attrs));
-  }, [editor, citationStyle, citationNames]);
+    const order = Object.fromEntries((orderKey ? orderKey.split(",") : []).map((id, rank) => [id, rank]));
+    editor.commands.setCitationLabels(citationStyle, (markers) => groupCitations(markers, citationStyle, names, order));
+  }, [editor, citationStyle, citationNames, orderKey]);
 
   useEffect(() => {
     // No update event: toggling editability changes no content, and TipTap's
