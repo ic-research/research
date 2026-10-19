@@ -210,3 +210,119 @@ def test_word_numbered_references_carry_labels_and_pages():
     assert [r.split(" ")[0] for r in references] == ["[1]", "[2]", "[3]", "[4]"]
     assert references[0].endswith("arXiv:1706.03762 (p. 3)")
     assert "Attention suffices.[1]" in "\n".join(body_text(doc))
+
+
+# Adjacent citations merge (specs/012-merged-citations, T004). PAPERS: Vaswani
+# et al. (arXiv) and van Gool (DOI); References order puts van Gool first.
+
+NG = str(uuid.UUID(int=4))
+THREE = [*PAPERS, Paper(id=NG, title="Other", authors=[{"family": "Ng"}], year=2019)]
+
+
+def exported(html, style, references):
+    shown = citation_display(style, references, THREE)
+    md = html_to_markdown(html, style=style, display=shown)
+    doc = DocxDocument(io.BytesIO(html_to_docx(html, style=style, display=shown)))
+    # Skipping empty paragraphs: a Word document begins with one.
+    words = "\n".join(p.text for p in doc.paragraphs if p.text)
+    return md.split("\n\n## References")[0], words.split("\nReferences")[0], md, shown
+
+
+def refs(*cited):
+    return [{"number": n, "document_id": d, "page": p} for n, (d, p) in enumerate(cited, start=1)]
+
+
+def test_an_author_year_run_reads_as_one_parenthesis_in_references_order():
+    html = f"<p>Attention suffices.{marker(1, ATTENTION, 3)}{marker(2, LMCS, 7)} Next.</p>"
+    md, words, _, _ = exported(html, "author_year", refs((ATTENTION, 3), (LMCS, 7)))
+    merged = "Attention suffices. (van Gool, 2024, p. 7; Vaswani & Shazeer, 2017, p. 3) Next."
+    assert md == merged
+    assert words == merged
+
+
+def test_spaces_between_markers_are_dropped_and_the_space_after_kept():
+    html = (
+        f"<p>Suffices.{marker(1, ATTENTION, 3)} {marker(2, NG, 2)}  {marker(3, LMCS, 7)} Next.</p>"
+    )
+    md, words, _, _ = exported(html, "author_year", refs((ATTENTION, 3), (NG, 2), (LMCS, 7)))
+    merged = "Suffices. (Ng, 2019, p. 2; van Gool, 2024, p. 7; Vaswani & Shazeer, 2017, p. 3) Next."
+    assert md == merged
+    assert words == merged
+
+
+def test_the_same_papers_pages_combine():
+    html = f"<p>Twice.{marker(1, ATTENTION, 9)}{marker(2, ATTENTION, 3)}</p>"
+    md, words, _, _ = exported(html, "author_year", refs((ATTENTION, 9), (ATTENTION, 3)))
+    assert md == "Twice. (Vaswani & Shazeer, 2017, pp. 3, 9)"
+    assert words == md
+
+
+def test_a_numbered_run_reads_as_one_bracket_with_ranges():
+    html = (
+        f"<p>Many.{marker(3, LMCS, 7)}{marker(1, ATTENTION, 3)}{marker(2, NG, 2)}"
+        f"{marker(5, ATTENTION, 9)}</p>"
+    )
+    references = [
+        {"number": 1, "document_id": ATTENTION, "page": 3},
+        {"number": 2, "document_id": NG, "page": 2},
+        {"number": 3, "document_id": LMCS, "page": 7},
+        {"number": 5, "document_id": ATTENTION, "page": 9},
+    ]
+    md, words, _, _ = exported(html, "numbered", references)
+    assert md == "Many.\\[1–3, 5\\]"
+    assert words == "Many.[1–3, 5]"
+
+
+@pytest.mark.parametrize(
+    "between",
+    [" and ", ", ", "</p><p>", "<strong>x</strong>", "<br>"],
+    ids=["a word", "a comma", "a new paragraph", "formatting", "a line break"],
+)
+def test_anything_but_spaces_keeps_markers_apart(between):
+    html = f"<p>A{marker(1, ATTENTION, 3)}{between}{marker(2, LMCS, 7)}</p>"
+    md, words, _, _ = exported(html, "author_year", refs((ATTENTION, 3), (LMCS, 7)))
+    for text in (md, words):
+        assert "(Vaswani & Shazeer, 2017, p. 3)" in text
+        assert "(van Gool, 2024, p. 7)" in text
+        assert ";" not in text
+
+
+def test_a_run_at_the_very_end_is_written():
+    html = f"Bare text{marker(1, ATTENTION, 3)}{marker(2, LMCS, 7)}"
+    md, words, _, _ = exported(html, "numbered", refs((ATTENTION, 3), (LMCS, 7)))
+    assert md == "Bare text\\[1, 2\\]"
+    assert words.endswith("Bare text[1, 2]")
+
+
+def test_merging_leaves_the_references_section_alone():
+    html = f"<p>A.{marker(1, ATTENTION, 3)}{marker(2, LMCS, 7)}</p>"
+    for style in ("numbered", "author_year"):
+        _, _, md, shown = exported(html, style, refs((ATTENTION, 3), (LMCS, 7)))
+        expected = "\n\n".join(
+            html_to_markdown("", style=style, display=shown).split("## References\n\n")[1:]
+        )
+        assert md.split("## References\n\n")[1] == expected
+
+
+def test_groups_follow_the_references_order_not_the_names():
+    # By name, "Vaswani & Shazeer, 2017" sorts before "Vaswani et al., 2016"
+    # ("&" before "e"); References orders them by year. Groups follow References.
+    two = str(uuid.UUID(int=5))
+    many = str(uuid.UUID(int=6))
+    papers = [
+        Paper(
+            id=two, title="Zeta", authors=[{"family": "Vaswani"}, {"family": "Shazeer"}], year=2017
+        ),
+        Paper(
+            id=many,
+            title="Alpha",
+            authors=[{"family": "Vaswani"}, {"family": "Ng"}, {"family": "Lee"}],
+            year=2016,
+        ),
+    ]
+    references = refs((two, 1), (many, 2))
+    shown = citation_display("author_year", references, papers)
+    assert [e["document_id"] for e in shown["entries"]] == [many, two]
+    html = f"<p>X{marker(1, two, 1)}{marker(2, many, 2)}</p>"
+    md = html_to_markdown(html, style="author_year", display=shown).split("\n\n## References")[0]
+    assert md == "X (Vaswani et al., 2016, p. 2; Vaswani & Shazeer, 2017, p. 1)"

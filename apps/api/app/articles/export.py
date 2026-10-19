@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import re
 import uuid
+from collections.abc import Callable
 from html.parser import HTMLParser
 
 from docx import Document as DocxDocument
@@ -20,52 +21,105 @@ from app.articles.citation_style import (
     CitationDisplay,
     CitationStyle,
     Entry,
-    citation_label,
+    GroupMarker,
+    group_citations,
 )
 
 REFERENCES_HEADING = "References"
 
 
 class _Citations:
-    """Swaps each citation marker (<span class="citation" data-citation=N
-    data-doc=… data-page=…>[N]</span>) for its label in the article's style
-    (specs/011-author-year-citations, FR-010). A marker whose attributes
-    don't parse keeps its own text."""
+    """Swaps citation markers (<span class="citation" data-citation=N
+    data-doc=… data-page=…>[N]</span>) for their labels in the article's
+    style (specs/011-author-year-citations, FR-010), merging a run of
+    adjacent markers into one group (specs/012-merged-citations): "[1, 2]",
+    "(Ng, 2019, p. 2; Vaswani et al., 2017, p. 3)". Whitespace between
+    markers of a run is dropped; anything else ends the run. A marker whose
+    attributes don't parse keeps its own text.
 
-    def __init__(self, style: CitationStyle, display: CitationDisplay | None) -> None:
+    The converter routes its parser events here first (`start`, `end`,
+    `data` return True when they were consumed) and calls `flush()` when the
+    document ends; `emit` writes text and `before` is the text written so
+    far on the current line, for spacing."""
+
+    def __init__(
+        self,
+        style: CitationStyle,
+        display: CitationDisplay | None,
+        emit: Callable[[str], None],
+        before: Callable[[], str],
+        escape: Callable[[str], str] = lambda text: text,
+    ) -> None:
         self.style = style
         self.names = (display or {}).get("names", {})
-        self._depth = 0  # inside a replaced marker: its own text is skipped
+        # References order, which author-year groups follow (spec 012, FR-002).
+        self.order = {
+            str(entry["document_id"]): rank
+            for rank, entry in enumerate((display or {}).get("entries", []))
+        }
+        self._emit = emit
+        self._before = before
+        self._escape = escape
+        self._depth = 0  # inside a marker: its own text is skipped
+        self._run: list[GroupMarker] = []
+        self._held = ""  # whitespace after the run's last marker
 
-    @property
-    def skipping(self) -> bool:
-        return self._depth > 0
-
-    def start(self, tag: str, attrs: list[tuple[str, str | None]]) -> str | None:
-        """The label to write when `tag` opens a citation marker."""
+    def start(self, tag: str, attrs: list[tuple[str, str | None]]) -> bool:
         if self._depth:
             if tag == "span":
                 self._depth += 1
-            return None
+            return True
+        marker = self._marker(tag, attrs)
+        if marker is None:
+            self.flush()
+            return False
+        # Whitespace between two markers of a run isn't written.
+        self._held = ""
+        self._run.append(marker)
+        self._depth = 1
+        return True
+
+    def end(self, tag: str) -> bool:
+        if self._depth:
+            if tag == "span":
+                self._depth -= 1
+            return True
+        self.flush()
+        return False
+
+    def data(self, text: str) -> bool:
+        if self._depth:
+            return True
+        if self._run and not text.strip():
+            self._held += text
+            return True
+        self.flush()
+        return False
+
+    def flush(self) -> None:
+        """Write the pending run, then the whitespace that followed it."""
+        if not self._run:
+            return
+        segments = group_citations(self._run, self.style, self.names, self.order)
+        label = self._escape("".join(segment["text"] for segment in segments))
+        self._emit(_spaced(label, self._before()))
+        held, self._run, self._held = self._held, [], ""
+        if held:
+            self._emit(held)
+
+    @staticmethod
+    def _marker(tag: str, attrs: list[tuple[str, str | None]]) -> GroupMarker | None:
         values = dict(attrs)
         if tag != "span" or "citation" not in (values.get("class") or "").split():
             return None
         try:
-            number = int(values.get("data-citation") or "")
-            document_id = str(uuid.UUID(values.get("data-doc") or ""))
-            page = int(values.get("data-page") or "")
+            return {
+                "number": int(values.get("data-citation") or ""),
+                "document_id": str(uuid.UUID(values.get("data-doc") or "")),
+                "page": int(values.get("data-page") or ""),
+            }
         except ValueError:
             return None
-        self._depth = 1
-        return citation_label(self.style, self.names, number, document_id, page)
-
-    def end(self, tag: str) -> bool:
-        """True when `tag` closes (or is inside) a replaced marker."""
-        if not self._depth:
-            return False
-        if tag == "span":
-            self._depth -= 1
-        return True
 
 
 def _spaced(label: str, before: str) -> str:
@@ -88,10 +142,16 @@ _BLOCK_TAGS = frozenset(
 class _MarkdownConverter(HTMLParser):
     """Best-effort HTML → Markdown for Tiptap editor output."""
 
-    def __init__(self, citations: _Citations) -> None:
+    def __init__(self, style: CitationStyle, display: CitationDisplay | None) -> None:
         super().__init__()
-        self.citations = citations
         self.out: list[str] = []
+        self.citations = _Citations(
+            style,
+            display,
+            emit=self.out.append,
+            before=lambda: "".join(self.out[-1:]),
+            escape=_escape_markdown,
+        )
         self._tag_stack: list[str] = []
         self._in_pre = False
         self._list_stack: list[str] = []  # "ul" or "ol"
@@ -99,12 +159,7 @@ class _MarkdownConverter(HTMLParser):
         self._href: str | None = None
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        was_skipping = self.citations.skipping
-        label = self.citations.start(tag, attrs)
-        if label is not None:
-            self.out.append(_spaced(_escape_markdown(label), "".join(self.out[-1:])))
-            return
-        if was_skipping:
+        if self.citations.start(tag, attrs):
             return
         attr_dict = dict(attrs)
         self._tag_stack.append(tag)
@@ -208,7 +263,7 @@ class _MarkdownConverter(HTMLParser):
             self.out.append(" | ")
 
     def handle_data(self, data: str) -> None:
-        if not self.citations.skipping:
+        if not self.citations.data(data):
             self.out.append(data)
 
 
@@ -238,8 +293,10 @@ def html_to_markdown(
 ) -> str:
     """Convert Tiptap HTML article content to Markdown, with citations in
     `style` and, when there are any, a References section (FR-010)."""
-    converter = _MarkdownConverter(_Citations(style, display))
+    converter = _MarkdownConverter(style, display)
     converter.feed(html_content or "")
+    converter.close()
+    converter.citations.flush()
     body = re.sub(r"\n{3,}", "\n\n", "".join(converter.out)).strip()
     entries = (display or {}).get("entries") or []
     if entries:
@@ -257,9 +314,13 @@ def html_to_markdown(
 class _DocxBuilder(HTMLParser):
     """Converts Tiptap HTML into a python-docx Document."""
 
-    def __init__(self, doc: DocxDocument, citations: _Citations) -> None:
+    def __init__(
+        self, doc: DocxDocument, style: CitationStyle, display: CitationDisplay | None
+    ) -> None:
         super().__init__()
-        self.citations = citations
+        self.citations = _Citations(
+            style, display, emit=self._add_run, before=lambda: self._current_para.text
+        )
         self.doc = doc
         self._tag_stack: list[str] = []
         self._current_para = doc.add_paragraph()
@@ -286,12 +347,7 @@ class _DocxBuilder(HTMLParser):
             run.font.strike = True
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        was_skipping = self.citations.skipping
-        label = self.citations.start(tag, attrs)
-        if label is not None:
-            self._add_run(_spaced(label, self._current_para.text))
-            return
-        if was_skipping:
+        if self.citations.start(tag, attrs):
             return
         self._tag_stack.append(tag)
 
@@ -362,7 +418,7 @@ class _DocxBuilder(HTMLParser):
                 self._ol_counter.pop()
 
     def handle_data(self, data: str) -> None:
-        if not self.citations.skipping:
+        if not self.citations.data(data):
             self._add_run(data)
 
 
@@ -416,8 +472,10 @@ def html_to_docx(
     if title:
         doc.add_heading(title, level=0)
 
-    builder = _DocxBuilder(doc, _Citations(style, display))
+    builder = _DocxBuilder(doc, style, display)
     builder.feed(html_content or "")
+    builder.close()
+    builder.citations.flush()
     entries = (display or {}).get("entries") or []
     if entries:
         _add_references(doc, entries)
