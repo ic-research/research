@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
     voyage_api_key: str | None = None
+    # Amazon Bedrock (specs/013-bedrock-models): a Bedrock API key and the
+    # region it calls. Optional bootstrap, like the other keys; Settings wins.
+    bedrock_api_key: str | None = None
+    bedrock_region: str | None = None
 
     max_document_size_bytes: int = 20 * 1024 * 1024
     max_document_pages: int = 100

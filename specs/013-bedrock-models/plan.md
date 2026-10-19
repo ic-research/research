@@ -23,7 +23,7 @@ The work splits into three layers:
   - `with_structured_output` defaults to tool calling (`function_calling`), which is what our agents use.
 
 **Storage**: Migration `0016`:
-- three columns on `provider_settings`;
+- four columns on `provider_settings`;
 - a new `embedding_index` table;
 - a new `embedding_index_document` table;
 - new Qdrant collections, one per embedding model. The existing `document_chunks` collection is adopted as the current model's index without being copied.
@@ -35,13 +35,14 @@ The work splits into three layers:
 
 ## Data Model
 
-### `provider_settings` (existing singleton) gains three columns
+### `provider_settings` (existing singleton) gains four columns
 
 | column | type | meaning |
 |---|---|---|
 | `bedrock_api_key` | Text, null | Bedrock API key. Masked on read like the other keys. |
 | `bedrock_region` | String, null | For example `us-east-1`. |
 | `task_models` | JSONB, null | `{"chat": {"provider", "model", "accepts_images"}, "writing": …, "evaluate": …, "extend": …}`. A missing task follows the default. |
+| `chat_model_accepts_images` | Boolean, null | Whether the default model reads images, as the live Bedrock list said when it was chosen. It only applies to a default set in Settings, and the curated catalog answers for its own models. (Added in T003: the default has no JSON entry to carry the flag.) |
 
 - **The default** stays in `chat_provider`/`chat_model_name`, merged with `.env` as today.
 - **`.env` bootstrap:** `BEDROCK_API_KEY` and `BEDROCK_REGION` are optional, with the same precedence as the other keys. `MODEL_PROVIDER=bedrock` is valid.

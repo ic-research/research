@@ -20,7 +20,7 @@
     - backend: 823 passed in the venv before and after the bump, and 823 in the new image (run in a throwaway container with every provider key blanked);
     - e2e: 148/148.
   - **The running api and worker containers are still on the old image** until they're recreated.
-- [ ] T003 Migration `0016` and runtime (FR-004, FR-007):
+- [x] T003 Migration `0016` and runtime (FR-004, FR-007):
   - **Columns:** `provider_settings.bedrock_api_key`, `bedrock_region` and `task_models` (JSONB).
   - **Tables:** `embedding_index` and `embedding_index_document`, with a partial unique index on `active`.
   - **Runtime:** `ProviderRuntime` gains the Bedrock fields and `task_models`, plus `ModelChoice` and `model_for(task)`. `.env` gets `BEDROCK_API_KEY` and `BEDROCK_REGION`, and `bedrock` becomes a valid `MODEL_PROVIDER`.
@@ -30,6 +30,18 @@
     - an override wins for its task only;
     - Settings values beat `.env` for the Bedrock key and region;
     - a row saved before this migration resolves every task to its old chat model.
+  - **Done 2026-10-19.**
+    - **Migration:** `0016` adds the Bedrock key and region, `task_models`, and a fourth column, `chat_model_accepts_images`. The default model has no JSON entry to carry its image flag, so it gets a column (plan updated). It also creates the two tables. Their `ON DELETE CASCADE` foreign keys mean a deleted paper or index takes its rows with it. A partial unique index allows only one active index.
+    - **Runtime:**
+      - `ModelChoice`, `TASKS`, `model_for(task)`, `follows_default(task)`, `default_choice()`;
+      - `parse_task_models()` ignores unknown tasks and malformed entries, so that task follows the default instead of every task failing;
+      - the Bedrock key and region merge with `.env` like the other keys;
+      - `catalog_accepts_images()`, where the two OpenRouter open models are text-only, `claude-3-5-haiku-latest` is unknown, and the rest read images. The catalog's chat entries now carry `images`.
+    - **Image flag:** `chat_model_accepts_images` counts only for a default set in Settings. An `.env` default doesn't inherit it, and the catalog wins for curated models.
+    - **Moved to T007:** `bedrock` as a valid `MODEL_PROVIDER` waits for the factory's Bedrock branch. Accepting it now would let a task select a provider nothing can build.
+    - **Tests:** 8 in `test_task_models.py`. They build `Settings` with `_env_file=None`, so the developer's real `.env` keys can't leak into them.
+    - **Mutation checks:** 6 rules, all caught: overrides ignored, the Settings key ignored, an `.env` default inheriting the flag, the flag beating the catalog, unknown tasks kept, and text-only models ignored.
+    - **Migration on a throwaway database** (in a throwaway api container, since host port 5432 reaches a different local Postgres): upgrade, downgrade and upgrade again all succeeded. `alembic check` found no difference between models and migration, and a second active index was refused. The database was then dropped. The real database is still at `0015`.
 
 ## Bedrock connection and model list (User Story 1)
 

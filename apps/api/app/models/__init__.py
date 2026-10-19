@@ -8,6 +8,7 @@ from app.models.base import Base
 from app.models.chat_turn import ChatTurn
 from app.models.chunk_ref import ChunkRef
 from app.models.document import Document
+from app.models.embedding_index import EmbeddingIndex, EmbeddingIndexDocument
 from app.models.evaluation_report import EvaluationReport
 from app.models.note import Note
 from app.models.note_proposal import NoteProposal
@@ -23,6 +24,8 @@ __all__ = [
     "ChatTurn",
     "ChunkRef",
     "Document",
+    "EmbeddingIndex",
+    "EmbeddingIndexDocument",
     "EvaluationReport",
     "Note",
     "NoteProposal",
