@@ -43,7 +43,8 @@ def _invalid(message: str, error: str = "invalid_provider") -> JSONResponse:
 def _validate_chat_provider(value: str) -> str | JSONResponse:
     if value not in CHAT_PROVIDERS:
         return _invalid(
-            f"Unsupported chat provider {value!r}. Choose openai, anthropic, openrouter, or gemini.",
+            f"Unsupported chat provider {value!r}. "
+            "Choose openai, anthropic, openrouter, gemini or bedrock.",
         )
     return value
 

@@ -32,7 +32,7 @@ class GenerateState(TypedDict):
 
 
 async def generate_node(state: GenerateState) -> GenerateState:
-    model = get_chat_model()
+    model = get_chat_model("writing")
     structured_model = model.with_structured_output(_GenerateResponse)
     prompt = (
         "Turn the following research notes into a structured draft article for "
@@ -116,7 +116,7 @@ def _build_revise_prompt(state: ReviseSectionState) -> str:
 
 
 async def revise_section_node(state: ReviseSectionState) -> ReviseSectionState:
-    model = get_chat_model()
+    model = get_chat_model("writing")
     structured_model = model.with_structured_output(_SectionOutput)
     result: _SectionOutput = await structured_model.ainvoke(_build_revise_prompt(state))
     return {**state, "section": result.model_dump(), "status": "complete", "error": None}

@@ -18,7 +18,7 @@ from app.models.provider_settings import SINGLETON_ID, ProviderSettings
 
 logger = logging.getLogger("ic_research.providers")
 
-CHAT_PROVIDERS = ("openai", "anthropic", "openrouter", "gemini")
+CHAT_PROVIDERS = ("openai", "anthropic", "openrouter", "gemini", "bedrock")
 EMBEDDING_PROVIDERS = ("openai", "voyage")
 UI_EMBEDDING_PROVIDERS = ("openai",)
 NO_EMBEDDING_CHAT_PROVIDERS = ("anthropic", "openrouter", "gemini")

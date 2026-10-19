@@ -150,7 +150,7 @@ def _build_prompt(state: ExplainerState) -> str:
 
 
 async def generate_node(state: ExplainerState) -> ExplainerState:
-    model = get_chat_model()
+    model = get_chat_model("chat")
     structured_model = model.with_structured_output(_ExplanationResponse)
     prompt = _build_prompt(state)
     images = state.get("images") or []

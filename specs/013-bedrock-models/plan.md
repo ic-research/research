@@ -72,7 +72,9 @@ The work splits into three layers:
      - note_extender, used by both notes and article Extend → `extend`.
    - Constitution Principle III is unchanged: vendor SDKs are still chosen only in `app/providers/`.
 
-2. **Bedrock clients.** Built with `ChatBedrockConverse(model=choice.model, region_name=region, api_key=SecretStr(key), config=Config(retries={"mode": "adaptive", "max_attempts": 4}))`.
+2. **Bedrock clients.** Built with `ChatBedrockConverse(model=choice.model, base_model_id=…, provider=…, region_name=region, api_key=SecretStr(key), config=Config(retries={"mode": "adaptive", "total_max_attempts": 4}, read_timeout=300))`, then `max_tokens` set to the model's known output limit, capped at 16,384. Found in T007:
+   - **The base model and maker must be passed.** langchain-aws reads the maker and tool-calling support from the model ID. Its region-prefix list lacks `in.`, and it matches tool choice on the foundation model ID, so `in.openai.…` and `global.openai.…` profiles would lose the forced tool calling that structured answers rely on. `foundation_model_id()` strips any known profile prefix.
+   - **The output limit must be set.** Left unset, Bedrock uses each model's own default, which is small for some (Llama). Where the limit is unknown, it's left to Bedrock, rather than sending a number the model might refuse.
    - Adaptive retries handle brief throttling before it counts as a failure (FR-012).
    - Embeddings use `BedrockEmbeddings(model_id=…, client=create_aws_client("bedrock-runtime", region, api_key=…))`.
    - The API and the worker already call `refresh_provider_runtime` before work, so a changed key reaches the next task without a restart (FR-005).

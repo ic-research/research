@@ -142,7 +142,7 @@
 
 ## Per-task models and Bedrock calls (User Stories 2 and 3)
 
-- [ ] T007 Factories (FR-005, FR-006):
+- [x] T007 Factories (FR-005, FR-006):
   - **Chat:** `get_chat_model(task)` is cached per task and cleared on refresh. Its Bedrock branch is `ChatBedrockConverse` with `api_key`, the region, and adaptive retries (4 attempts).
   - **Embeddings:** the `get_embeddings` Bedrock branch is `BedrockEmbeddings` with a client from `create_aws_client`.
   - **Agents** pass their task: explainer `chat`, article_writer `writing`, article_evaluator `evaluate`, note_extender `extend`.
@@ -150,6 +150,29 @@
     - each task builds the model chosen for it, with the right class and arguments;
     - a settings change reaches the next call;
     - the worker's refresh picks up a new key.
+  - **Done 2026-10-19.**
+    - **Chat factory:** `get_chat_model(task)` is cached per task. `build_chat_model(choice)` builds any choice, saved or not, and Test (T009) will use it. `bedrock` is now a valid chat provider (moved here from T003).
+    - **Bedrock chat models:** `ChatBedrockConverse` gets the profile or model ID as chosen, plus the foundation model and its maker. Retries are adaptive, with 4 attempts in all. (botocore's `max_attempts` counts retries, so `total_max_attempts` is set instead.) The read timeout is 300 s, and `max_tokens` is the model's known limit, capped at 16,384.
+    - **Found by inspecting construction offline:**
+      - langchain-aws reads `in.openai.gpt-5.6-luna` as made by "in", and gives it and `global.openai.gpt-5.5` no forced tool choice. Passing `base_model_id` and `provider` fixes both. `foundation_model_id()` and `model_maker()` in `bedrock_catalog` also cover `amer.`/`sa.` (langchain-aws knows those; our labels didn't).
+      - `max_tokens` defaults to unset. Claude, OpenAI and Nova report their limits (128,000 / 128,000 / 10,000); Llama 3 8B reports none and keeps Bedrock's default.
+      - Construction makes no AWS call for system-defined profiles (only application profiles are looked up).
+    - **Bedrock embeddings:** `BedrockEmbeddings` with a client built by `create_aws_client(api_key=…)` and the maker passed (so `global.cohere.embed-v4:0` is treated as Cohere).
+    - **Agents:** explainer `chat`, article_writer `writing` (both nodes), article_evaluator `evaluate`, note_extender `extend`.
+    - **Missing configuration:** a Bedrock key or region missing raises a plain message for the task's error.
+    - **Tests:** 17 in `test_task_model_factory.py`:
+      - each agent asks for its task;
+      - per-task models, cached per task;
+      - a settings change reaching the next call;
+      - the worker's `refresh_provider_runtime` picking up a new key;
+      - the key, region, bearer auth, retries and timeout;
+      - profiles read as their base model (4 cases);
+      - the output limit;
+      - a missing key or region;
+      - unsaved choices;
+      - Bedrock embeddings.
+    - **Mutation checks:** 10 rules, all caught: two agents' tasks, the task ignored, base model and maker not passed, no cap, no limit, no retries, no key check, and the embeddings maker.
+    - **Still unchecked:** whether Bedrock accepts forced tool calls on models that think by default (Claude Sonnet 5 and Opus 5). That needs a live call, which T009's Test and T015 make.
 - [ ] T008 Failures (FR-012, FR-013):
   - **`describe_failure(exc, task, choice)`** in `app/providers/errors.py` maps throttling after retries, access denied, a model not in the region, no on-demand support, refused or expired keys, and missing structured output. The message names the task, the provider and the model.
   - **`redact()`** removes every configured key's value from the message.

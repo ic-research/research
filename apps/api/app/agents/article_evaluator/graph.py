@@ -54,7 +54,7 @@ def _build_prompt(state: EvaluateState) -> str:
 
 
 async def evaluate_node(state: EvaluateState) -> EvaluateState:
-    model = get_chat_model()
+    model = get_chat_model("evaluate")
     structured_model = model.with_structured_output(_EvaluateResponse)
     result: _EvaluateResponse = await structured_model.ainvoke(_build_prompt(state))
     return {

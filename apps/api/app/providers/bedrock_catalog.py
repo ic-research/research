@@ -40,7 +40,21 @@ _PROFILE_SCOPES = {
     "au": "Australia",
     "ca": "Canada",
     "in": "India",
+    "amer": "Americas",
+    "sa": "South America",
 }
+
+
+def foundation_model_id(model: str) -> str:
+    """The foundation model behind a cross-region profile ID; a model ID as is.
+    langchain-aws reads the maker and the model's abilities (tool calling, its
+    output limit) from this, and its own prefix list lacks `in` (India)."""
+    prefix, _, rest = model.partition(".")
+    return rest if prefix in _PROFILE_SCOPES and rest else model
+
+
+def model_maker(model: str) -> str:
+    return foundation_model_id(model).split(".", 1)[0]
 
 # The first call to a model sold through AWS Marketplace subscribes the account
 # to its provider's terms (T006: AWS reports these as agreement NOT_AVAILABLE

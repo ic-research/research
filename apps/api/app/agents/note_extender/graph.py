@@ -31,7 +31,7 @@ def _build_prompt(state: NoteExtenderState) -> str:
 
 
 async def generate_node(state: NoteExtenderState) -> NoteExtenderState:
-    model = get_chat_model()
+    model = get_chat_model("extend")
     response = await model.ainvoke(_build_prompt(state))
     suggestion = response.content if hasattr(response, "content") else str(response)
     return {**state, "suggestion": suggestion, "status": "complete", "error": None}
