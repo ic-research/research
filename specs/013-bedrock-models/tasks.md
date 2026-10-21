@@ -463,4 +463,9 @@
       - **`describe_failure`:** a "per day" throttle now says the daily token quota is used up (try tomorrow, another provider, or a Service Quotas increase), instead of "wait a minute". "Not available for this account" now says AWS hasn't enabled the model for this account (choose another, or ask AWS), instead of the generic no-access message. 2 cases were added to `test_provider_errors.py`.
       - **`SUBSCRIBE_NOTE`:** no longer promises that the first call subscribes. It says the call tries, and that some accounts can't use a model until AWS enables it, so check with Test. The picker's tag "Subscribes on first use" became "Not subscribed yet".
     - The throwaway database was dropped.
-    - **Still to do:** the billed task runs (Chat with and without a figure, Generate, Evaluate, Extend ×2, two providers at once), the switch to Titan, and calibrating its cut-off. They wait on the account's quota (or another region) and a model AWS has enabled.
+  - **Second attempt, 2026-10-22 (still blocked by the AWS account).** Probed with 5-token requests before spending anything:
+    - **Claude Haiku 4.5** (`in.` profile): `AccessDeniedException` "INVALID_PAYMENT_INSTRUMENT: A valid payment instrument must be provided… Your AWS Marketplace subscription for this model cannot be completed". The account has no valid payment method, so no Marketplace model can be subscribed.
+    - **Nova Micro, Qwen3 32B and gpt-oss-20b:** "Too many tokens per day", two days after the first attempt.
+    - **Titan:** "Too many requests".
+    - **Fixed:** `describe_failure` now says a payment method is needed (AWS Billing console, then retry after a few minutes), instead of blaming a missing `aws-marketplace:Subscribe` permission. A test case was added, and the mutation was caught.
+    - **Still to do (both attempts):** the billed task runs (Chat with and without a figure, Generate, Evaluate, Extend ×2, two providers at once), the switch to Titan, and calibrating its cut-off. They wait on the account's quota (or another region) and a model AWS has enabled.

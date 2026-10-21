@@ -134,6 +134,13 @@ def _bedrock_cause(exc: BaseException) -> str | None:
                 "AWS says this model isn't available for this account yet. Choose another "
                 "model, or ask AWS (support or your account team) to enable it."
             )
+        # Seen live (T015): Marketplace can't subscribe without a payment method.
+        if "payment instrument" in lowered:
+            return (
+                "AWS Marketplace needs a valid payment method on this AWS account before it can "
+                "subscribe to this model. Add one in the AWS Billing console, then try again "
+                "after a few minutes."
+            )
         if "use case" in lowered:
             return (
                 "Anthropic needs this account's use-case details first. Submit them once "

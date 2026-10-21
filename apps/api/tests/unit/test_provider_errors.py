@@ -63,6 +63,16 @@ PREFIX = f"Article writing (Bedrock · {WRITING}): "
         # Seen live in T015.
         (
             _aws(
+                "AccessDeniedException",
+                "Model access is denied due to INVALID_PAYMENT_INSTRUMENT:A valid payment "
+                "instrument must be provided.. Your AWS Marketplace subscription for this model "
+                "cannot be completed at this time.",
+                403,
+            ),
+            "valid payment method",
+        ),
+        (
+            _aws(
                 "ThrottlingException",
                 "Too many tokens per day, please wait before trying again.",
                 429,
