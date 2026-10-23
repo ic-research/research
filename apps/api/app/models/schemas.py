@@ -627,3 +627,39 @@ class EmbeddingSwitchRequest(BaseModel):
 
 class EmbeddingResumeRequest(BaseModel):
     index_id: uuid.UUID
+
+
+class LibraryPaperRead(BaseModel):
+    """One row of GET /api/library (specs/014-paper-library, FR-001, FR-010)."""
+
+    id: uuid.UUID
+    title: str
+    authors: list[Author] | None = None
+    year: int | None = None
+    venue: str | None = None
+    ingestion_status: IngestionStatus
+    ingestion_error: str | None = None
+    page_count: int
+    created_at: datetime
+    last_opened_at: datetime | None = None
+    project_ids: list[uuid.UUID] = []
+    category_ids: list[uuid.UUID] = []
+
+
+class LibraryCategoryRead(BaseModel):
+    id: uuid.UUID
+    name: str
+    # None for a top-level category.
+    parent_id: uuid.UUID | None = None
+    # Its papers, with its subcategories' papers counted once (FR-008).
+    paper_count: int
+
+
+class LibraryRead(BaseModel):
+    """GET /api/library: every paper, and the category tree, parents first,
+    each followed by its subcategories, by name."""
+
+    papers: list[LibraryPaperRead]
+    categories: list[LibraryCategoryRead]
+    # Papers in no category.
+    unfiled: int

@@ -23,7 +23,9 @@ import asyncio
 import re
 from collections.abc import Awaitable
 from dataclasses import dataclass, field
+from pathlib import PurePosixPath
 from typing import Literal
+from urllib.parse import unquote, urlsplit
 
 from app.config import get_settings
 from app.ingestion.arxiv import ArxivError, fetch_arxiv_pdf, parse_arxiv_id
@@ -46,12 +48,14 @@ PREPRINT_NOTE = (
 
 @dataclass(frozen=True)
 class ImportReference:
-    """At least one of the two is set. `arxiv_id` set means the paper is
-    fetched from arXiv — including when it was pasted as arXiv's own DOI,
-    in which case `doi` is kept too."""
+    """At least one is set. `arxiv_id` set means the paper is fetched from
+    arXiv — including when it was pasted as arXiv's own DOI, in which case
+    `doi` is kept too. `pdf_url` is a link straight to a PDF
+    (specs/014-paper-library, FR-002), used when it's neither."""
 
     arxiv_id: str | None = None
     doi: str | None = None
+    pdf_url: str | None = None
 
 
 class ImportFailed(Exception):
@@ -72,7 +76,7 @@ class ImportPlan:
     fetch (pasted), or for a DOI the arXiv preprint to fall back on; both
     ids identify the paper for the duplicate check."""
 
-    source: Literal["arxiv", "doi"]
+    source: Literal["arxiv", "doi", "url"]
     arxiv_id: str | None
     doi: str | None
     title: str | None = None
@@ -80,6 +84,8 @@ class ImportPlan:
     # The published version's, from CrossRef (specs/011, FR-006).
     authors: list[dict[str, str]] | None = None
     year: int | None = None
+    # A direct PDF link (source "url").
+    pdf_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -105,7 +111,7 @@ def parse_import_reference(raw: str) -> ImportReference | None:
 
     doi = split_doi(raw)
     if doi is None:
-        return None
+        return _pdf_link(raw)
     canonical = doi.lower()
     if canonical.startswith(ARXIV_DOI_PREFIX):
         arxiv_id = parse_arxiv_id(doi[len(ARXIV_DOI_PREFIX) :])
@@ -117,9 +123,22 @@ def parse_import_reference(raw: str) -> ImportReference | None:
     return ImportReference(doi=canonical)
 
 
+def _pdf_link(raw: str) -> ImportReference | None:
+    """An https link that's neither arXiv nor a DOI: fetched as a PDF, with
+    the fetcher's own checks (public hosts only, PDF signature, size)."""
+    text = raw.strip()
+    parts = urlsplit(text)
+    if parts.scheme != "https" or not parts.hostname or any(c.isspace() for c in text):
+        return None
+    return ImportReference(pdf_url=text)
+
+
 async def resolve_import(reference: ImportReference) -> ImportPlan:
     """Metadata only — no PDF is downloaded here. An arXiv reference needs
-    no lookup; a DOI is resolved to its candidate PDF locations."""
+    no lookup; a DOI is resolved to its candidate PDF locations; a PDF link
+    is downloaded as it is."""
+    if reference.pdf_url is not None:
+        return ImportPlan("url", arxiv_id=None, doi=None, pdf_url=reference.pdf_url)
     if reference.arxiv_id is not None:
         return ImportPlan("arxiv", arxiv_id=reference.arxiv_id, doi=reference.doi)
     assert reference.doi is not None
@@ -143,6 +162,9 @@ async def resolve_import(reference: ImportReference) -> ImportPlan:
 
 
 async def download_import(plan: ImportPlan) -> ImportedPaper:
+    if plan.source == "url":
+        assert plan.pdf_url is not None
+        return await _download_pdf_link(plan.pdf_url)
     if plan.source == "arxiv":
         assert plan.arxiv_id is not None
         return await _download_arxiv(plan.arxiv_id, plan.doi)
@@ -250,6 +272,50 @@ async def _download_doi(plan: ImportPlan) -> ImportedPaper:
     if answered or nothing_tried:
         raise _no_copy()
     raise _unreachable()
+
+
+async def _download_pdf_link(url: str) -> ImportedPaper:
+    try:
+        data = await fetch_pdf(url)
+    except PdfFetchError as exc:
+        if exc.kind == "too_large":
+            raise _too_large() from exc
+        if exc.kind == "unreachable":
+            raise _unreachable() from exc
+        if exc.kind == "refused":
+            raise ImportFailed(
+                "unsupported_url",
+                "That link can't be downloaded here: it points to a private address or "
+                "redirects too many times. Download the PDF and add it as a file.",
+                422,
+            ) from exc
+        raise ImportFailed(
+            "not_a_pdf",
+            "That link doesn't lead to a PDF. Paste a link to the PDF itself, its arXiv "
+            "link or its DOI, or download it and add it as a file.",
+            422,
+        ) from exc
+    title, filename = _name_from_link(url, data)
+    return ImportedPaper(data, title, filename, arxiv_id=None, doi=None)
+
+
+def _name_from_link(url: str, data: bytes) -> tuple[str, str]:
+    """A title from the PDF's own metadata when it has a real one, else the
+    link's file name; and a file name to store it under."""
+    stem = unquote(PurePosixPath(urlsplit(url).path).name).removesuffix(".pdf") or "paper"
+    filename = f"{stem}.pdf"
+    title = stem
+    try:
+        import fitz
+
+        with fitz.open(stream=data, filetype="pdf") as pdf:
+            meta = (pdf.metadata or {}).get("title", "").strip()
+        # Producers often leave "untitled" or the file name.
+        if len(meta) > 3 and meta.lower() not in {"untitled", stem.lower()}:
+            title = meta
+    except Exception:  # noqa: BLE001 - a name is all this needs
+        pass
+    return title, filename
 
 
 def _from_arxiv_error(exc: ArxivError) -> ImportFailed:

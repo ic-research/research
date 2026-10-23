@@ -77,7 +77,7 @@ async def test_upload_from_unsupported_url_is_rejected(client, fake_session):
     project = make_project(fake_session)
     response = await client.post(
         f"/api/projects/{project.id}/documents",
-        data={"url": "https://example.com/paper.pdf"},
+        data={"url": "http://example.com/paper.pdf"},
     )
 
     assert response.status_code == 422

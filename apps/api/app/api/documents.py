@@ -2,15 +2,17 @@ import logging
 import shutil
 import uuid
 from datetime import UTC, datetime, timezone
+from hashlib import sha256
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.lookups import (
-    documents_for_project,
+    add_to_project,
     get_document_or_404,
     project_ids_for,
     rows_for,
@@ -28,8 +30,8 @@ from app.ingestion.importer import (
     resolve_import,
     within,
 )
-from app.models.chat_turn import ChatTurn
 from app.models.category import PaperCategory
+from app.models.chat_turn import ChatTurn
 from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
 from app.models.paper_note import PaperNote
@@ -101,6 +103,7 @@ async def store_and_enqueue(
     doi: str | None = None,
     authors: list[dict[str, str]] | None = None,
     year: int | None = None,
+    content_sha256: str | None = None,
 ) -> DocumentSummary | JSONResponse:
     settings = get_settings()
     if not filename.lower().endswith(_SUPPORTED_EXTENSIONS):
@@ -143,6 +146,7 @@ async def store_and_enqueue(
         doi=doi,
         authors=authors,
         year=year,
+        content_sha256=content_sha256 or sha256(file_bytes).hexdigest(),
     )
     session.add(document)
     if project_id is not None:
@@ -161,18 +165,52 @@ async def store_and_enqueue(
 
 
 async def find_duplicate(
-    session: AsyncSession, project_id: uuid.UUID, arxiv_id: str | None, doi: str | None
+    session: AsyncSession,
+    arxiv_id: str | None,
+    doi: str | None,
+    content_sha256: str | None = None,
 ) -> Document | None:
-    """A paper already in this project that is the same paper — by arXiv id
-    (any version) or by DOI (specs/009-arxiv-doi-import, FR-011). Uploaded
-    files have neither id, so they never match."""
+    """A paper already in the library that is the same paper: by arXiv id
+    (any version), by DOI (specs/009-arxiv-doi-import, FR-011), or by
+    identical file content (specs/014-paper-library, FR-003)."""
     wanted_arxiv_id = unversioned(arxiv_id) if arxiv_id else None
-    for document in await documents_for_project(session, project_id):
+    for document in (await session.execute(select(Document))).scalars().all():
         if wanted_arxiv_id and document.arxiv_id == wanted_arxiv_id:
             return document
         if doi and document.doi == doi:
             return document
+        if content_sha256 and document.content_sha256 == content_sha256:
+            return document
     return None
+
+
+async def answer_duplicate(
+    session: AsyncSession, project: Project | None, duplicate: Document
+) -> JSONResponse:
+    """No copy is ever made (FR-003). From the library: say it's there. From
+    a project: add the library's paper to it, unless it's already in it."""
+    if project is None:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "already_in_library",
+                "message": f"\u201c{duplicate.title}\u201d is already in your library.",
+                "document_id": str(duplicate.id),
+                "title": duplicate.title,
+            },
+        )
+    if not await add_to_project(session, project.id, duplicate.id):
+        return already_in_project(duplicate)
+    await session.commit()
+    summary = to_summary(duplicate, await project_ids_for(session, duplicate.id))
+    note = (
+        f"\u201c{duplicate.title}\u201d was already in your library, "
+        "so it was added to this project."
+    )
+    return JSONResponse(
+        status_code=200,
+        content=summary.model_copy(update={"import_note": note}).model_dump(mode="json"),
+    )
 
 
 def already_in_project(document: Document) -> JSONResponse:
@@ -189,10 +227,12 @@ def already_in_project(document: Document) -> JSONResponse:
 
 async def ingest_upload(
     session: AsyncSession,
-    project: Project,
+    project: Project | None,
     file: UploadFile | None,
     url: str | None,
 ) -> DocumentSummary | JSONResponse:
+    """Add a paper from a file or a link, to a project or (without one)
+    straight into the library (specs/014-paper-library, FR-002)."""
     has_file = file is not None and bool(file.filename)
     has_url = bool((url or "").strip())
     if has_file and has_url:
@@ -218,12 +258,23 @@ async def ingest_upload(
     assert file is not None
     filename = file.filename or "upload"
     file_bytes = await file.read()
+    digest = sha256(file_bytes).hexdigest()
+    duplicate = await find_duplicate(session, None, None, digest)
+    if duplicate is not None:
+        return await answer_duplicate(session, project, duplicate)
     title = filename.rsplit(".", 1)[0]
-    return await store_and_enqueue(session, file_bytes, filename, title, project.id)
+    return await store_and_enqueue(
+        session,
+        file_bytes,
+        filename,
+        title,
+        project.id if project else None,
+        content_sha256=digest,
+    )
 
 
 async def _import_from_reference(
-    session: AsyncSession, project: Project, pasted: str
+    session: AsyncSession, project: Project | None, pasted: str
 ) -> DocumentSummary | JSONResponse:
     """arXiv or DOI import (specs/009-arxiv-doi-import). The duplicate check
     runs twice, both times before any PDF is downloaded: on what was pasted,
@@ -235,20 +286,21 @@ async def _import_from_reference(
             content={
                 "error": "unsupported_url",
                 "message": "Paste an arXiv link or ID, a DOI such as "
-                "10.1038/s41586-021-03819-2, or a publisher's link that contains its DOI.",
+                "10.1038/s41586-021-03819-2, a publisher's link that contains its DOI, "
+                "or an https link to a PDF.",
             },
         )
 
-    duplicate = await find_duplicate(session, project.id, reference.arxiv_id, reference.doi)
+    duplicate = await find_duplicate(session, reference.arxiv_id, reference.doi)
     if duplicate is not None:
-        return already_in_project(duplicate)
+        return await answer_duplicate(session, project, duplicate)
 
     deadline = import_deadline()
     try:
         plan = await within(deadline, resolve_import(reference))
-        duplicate = await find_duplicate(session, project.id, plan.arxiv_id, plan.doi)
+        duplicate = await find_duplicate(session, plan.arxiv_id, plan.doi)
         if duplicate is not None:
-            return already_in_project(duplicate)
+            return await answer_duplicate(session, project, duplicate)
         paper = await within(deadline, download_import(plan))
     except ImportFailed as exc:
         return JSONResponse(
@@ -256,16 +308,23 @@ async def _import_from_reference(
             content={"error": exc.error, "message": exc.message, **exc.extra},
         )
 
+    # The same file can come from another link (a PDF link to an arXiv paper).
+    digest = sha256(paper.data).hexdigest()
+    duplicate = await find_duplicate(session, None, None, digest)
+    if duplicate is not None:
+        return await answer_duplicate(session, project, duplicate)
+
     stored = await store_and_enqueue(
         session,
         paper.data,
         paper.filename,
         paper.title,
-        project.id,
+        project.id if project else None,
         arxiv_id=paper.arxiv_id,
         doi=paper.doi,
         authors=paper.authors,
         year=paper.year,
+        content_sha256=digest,
     )
     if isinstance(stored, DocumentSummary) and paper.note:
         return stored.model_copy(update={"import_note": paper.note})
@@ -437,6 +496,33 @@ async def update_document_details(
         document.year = body.year
     await session.commit()
     await session.refresh(document)
+    return to_summary(document, await project_ids_for(session, document.id))
+
+
+@router.post("/{document_id}/retry", response_model=DocumentSummary)
+async def retry_document(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+    """Process a failed paper again from its stored file (specs/014, FR-010)."""
+    document = await get_document_or_404(session, document_id)
+    if document.ingestion_status != IngestionStatus.FAILED:
+        return JSONResponse(
+            status_code=409,
+            content={"error": "not_failed", "message": "Only a paper that failed can be retried."},
+        )
+    path = original_file_path(document.id, document.source_filename)
+    if not path.is_file():
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "file_missing",
+                "message": "This paper's file is gone, so it can't be processed again. "
+                "Delete it and add it again.",
+            },
+        )
+    document.ingestion_status = IngestionStatus.PROCESSING
+    document.ingestion_error = None
+    await session.commit()
+    await session.refresh(document)
+    await enqueue_ingestion_job(document.id, path.read_bytes(), document.source_filename)
     return to_summary(document, await project_ids_for(session, document.id))
 
 

@@ -193,28 +193,48 @@ async def test_arxivs_own_doi_matches_the_arxiv_paper(client, fake_session, netw
     assert net.downloads == []
 
 
-async def test_the_same_paper_in_another_project_is_imported(client, fake_session, network):
-    network()
+async def test_the_same_paper_in_another_project_is_added_from_the_library(
+    client, fake_session, network
+):
+    """One library (specs/014-paper-library, FR-003): no second copy, the
+    existing paper joins the other project."""
+    net = network()
     first_project = make_project(fake_session)
     other_project = make_project(fake_session)
-    make_document(fake_session, project=first_project, arxiv_id="1706.03762")
+    existing = make_document(fake_session, project=first_project, arxiv_id="1706.03762")
 
     response = await add(client, other_project, "1706.03762")
 
-    assert response.status_code == 201
+    assert response.status_code == 200
+    body = response.json()
+    assert body["id"] == str(existing.id)
+    assert "already in your library" in body["import_note"]
+    assert sorted(body["project_ids"]) == sorted([str(first_project.id), str(other_project.id)])
+    assert [d.id for d in documents_in(fake_session, other_project)] == [existing.id]
+    assert len([o for o in fake_session._objects.values() if isinstance(o, Document)]) == 1
+    assert net.downloads == []
 
 
-async def test_uploaded_files_are_never_duplicates(client, fake_session, network):
+async def test_an_identical_file_is_recognised_whatever_its_name(client, fake_session, network):
     network()
     project = make_project(fake_session)
-    for _ in range(2):
-        files = {"file": ("1706.03762.pdf", io.BytesIO(PDF), "application/pdf")}
-        response = await client.post(f"/api/projects/{project.id}/documents", files=files)
-        assert response.status_code == 201
-    assert all(d.arxiv_id is None and d.doi is None for d in documents_in(fake_session, project))
+    other = make_project(fake_session)
 
-    # ...and an uploaded file doesn't block an import of the same paper.
-    assert (await add(client, project, "1706.03762")).status_code == 201
+    def upload(name):
+        return {"file": (name, io.BytesIO(PDF), "application/pdf")}
+
+    first = await client.post(f"/api/projects/{project.id}/documents", files=upload("a.pdf"))
+    assert first.status_code == 201
+    again = await client.post(f"/api/projects/{project.id}/documents", files=upload("b.pdf"))
+    assert again.status_code == 409
+    assert again.json()["error"] == "already_in_project"
+    elsewhere = await client.post(f"/api/projects/{other.id}/documents", files=upload("c.pdf"))
+    assert elsewhere.status_code == 200
+    assert elsewhere.json()["id"] == first.json()["id"]
+    assert len([o for o in fake_session._objects.values() if isinstance(o, Document)]) == 1
+
+    # An import whose PDF is the same file is the same paper too.
+    assert (await add(client, project, "1706.03762")).status_code == 409
 
 
 # --- T012: success response and the error contract --------------------------
@@ -267,7 +287,7 @@ async def test_a_preprint_import_tells_the_researcher_once(client, fake_session,
 @pytest.mark.parametrize(
     "pasted, setup, status, error",
     [
-        ("https://example.com/paper.pdf", {}, 422, "unsupported_url"),
+        ("http://example.com/paper.pdf", {}, 422, "unsupported_url"),
         ("10.1038", {}, 422, "unsupported_url"),
         ("10.9999/nope", {"resolution": DoiNotFound("10.9999/nope")}, 422, "doi_not_found"),
         (DOI, {"resolution": DoiLookupUnreachable(DOI)}, 502, "source_unreachable"),

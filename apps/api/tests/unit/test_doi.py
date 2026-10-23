@@ -192,7 +192,7 @@ def test_the_reference_decides_the_import_path(pasted, expected):
 
 @pytest.mark.parametrize(
     "pasted",
-    ["", "https://example.com/paper.pdf", "attention is all you need", "10.1038"],
+    ["", "http://example.com/paper.pdf", "attention is all you need", "10.1038"],
 )
 def test_unrecognized_input_has_no_import_path(pasted):
     assert parse_import_reference(pasted) is None

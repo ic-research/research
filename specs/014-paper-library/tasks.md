@@ -91,12 +91,38 @@
 
 ## Library API (User Story 1)
 
-- [ ] T005 `GET /library` (decision 7) and adding without a project (decision 3):
+- [x] T005 `GET /library` (decision 7) and adding without a project (decision 3):
   - `POST /library/papers` (file or URL);
   - `ingest_upload(project | None)`;
   - the library-wide duplicate check by arXiv ID, DOI and `content_sha256`: 409 `already_in_library` from the library, and from a project the existing paper is added (200, with a note);
   - `POST /documents/{id}/retry` for a failed paper, from its stored file.
   - **Contract tests:** each kind of duplicate from both places; an identical file under another name; retry.
+  - **Done 2026-10-23.**
+    - **`GET /library`:** every paper as a light row (title, authors, year, venue, state and error, pages, added, last opened, `project_ids`, `category_ids`), newest first. The category tree comes parents first, by name, each followed by its subcategories, with counts that include subcategories' papers once, plus `unfiled`.
+    - **`POST /library/papers`:** a file or a link, into no project.
+    - **Direct PDF links (FR-002, new in the importer):** an https link that's neither arXiv nor a DOI is fetched with the existing guarded fetcher (public hosts only, PDF signature, size cap).
+      - A failure says why: `not_a_pdf`, `file_too_large`, `unsupported_url` (private address or too many redirects), or `source_unreachable`.
+      - The title comes from the PDF's own metadata when it's a real one, otherwise the link's file name.
+      - http links aren't recognised.
+    - **Duplicates (FR-003):**
+      - `find_duplicate` searches the whole library by arXiv ID, DOI or `content_sha256`, which is computed from an upload's bytes and, for links, from the download (so a PDF link to a paper already uploaded is caught).
+      - From the library, a duplicate is 409 `already_in_library` with the paper. From a project, the existing paper is added to it (200, with an `import_note`), or 409 `already_in_project` if it's there already.
+      - This replaces spec 009's per-project check and its rule that uploaded files are never duplicates; those two tests were rewritten.
+    - **Retry:** `POST /documents/{id}/retry` re-runs ingestion for a failed paper from its stored file. A paper that isn't failed is 409 `not_failed`, and a missing file is 409 `file_missing`.
+    - **Tests:** 20 in `test_library_api.py`:
+      - the list, with memberships, a library-only paper and a failed one;
+      - the tree with counts, a paper in a parent and its child counted once, and unfiled;
+      - an empty library;
+      - a file, an arXiv link and a PDF link added with no project;
+      - four PDF-link failures, and an http link refused;
+      - duplicates by arXiv ID and by DOI with nothing downloaded;
+      - an identical file renamed, and a PDF link to an uploaded file;
+      - from a project, the library's paper added;
+      - retry, and its refusals;
+      - the PDF's own title winning over the link name.
+      - The "unsupported link" tests now use http, since https PDF links are supported.
+    - **Mutation checks:** 9 rules, all caught: the fingerprint check skipped on upload or after a download, a duplicate refused instead of joining the project, the fingerprint ignored, any paper retryable, subcategories not counted, a flat tree, http accepted, the PDF's title ignored.
+    - **Suites:** backend 1016.
 - [ ] T006 Details (decision 6, FR-012):
   - arXiv `<summary>` and `<arxiv:journal_ref>`, and Crossref `container-title` and `abstract` (JATS stripped), stored on import and by spec 011's retry where empty;
   - `GET /documents/{id}` returns every detail, plus categories and projects;
@@ -135,6 +161,7 @@
   - `/documents/{id}` redirects.
   - **Playwright** in `paper-screen.spec.ts`.
 - [ ] T013 Notes and Highlights tabs (User Story 5):
+  - **Found in T003:** `pdf_highlight` stores a page, boxes, colour and thickness, but not the highlighted text. New highlights should send their text (an added nullable column). Existing ones are listed by page ("Highlight on page 4").
   - paper notes, autosaved;
   - highlights listed in page order, each focusing in the viewer (`PdfViewer` `focusHighlight`);
   - an empty state;
