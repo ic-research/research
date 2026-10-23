@@ -214,12 +214,33 @@
     - **Screenshot round** (dark and light, 1440 and 820 wide): list, hover menu, delete and add dialogs, empty library. Fixed from it: the narrow header's wrapping, and mono on the size limit. The design detector found nothing.
     - **Mutation checks:** 10, all caught: accents, venue search, the remembered sort, the year sort, adding into a project, the duplicate's link, the projects named in Delete, Retry, two add buttons on an empty library, and "et al.".
     - **Suites:** e2e 186/186 (twice; one earlier run lost 8 tests to a slow, cold dev server and didn't recur), `tsc` clean, backend unchanged at 1055.
-- [ ] T011 The category column (User Story 3):
+- [x] T011 The category column (User Story 3):
   - All papers, Unfiled, the tree with counts, "New category" and "New subcategory";
   - rename and delete on hover (deleting a category with subcategories is confirmed);
   - the row menu's Categories… (a checklist of the tree);
   - row checkboxes, and drag onto a category (one paper or the selection).
   - **Playwright** in `library-categories.spec.ts`.
+  - **Done 2026-10-23.**
+    - **Layout:** `/library` is two columns from `lg` (a 13.5rem sticky category column, then the list). Below `lg`, the same column opens from a "Category: …" button in the header, which closes on a choice and stays open while managing categories. There's no dragging there.
+    - **`CategoryNav`:**
+      - All papers, Unfiled, then each top-level category followed by its subcategories (indented), with counts that take in subcategories once, all on one right edge.
+      - The choice is in the URL (`?category=<id>` or `unfiled`), so it survives a reload. An unknown or deleted id reads as All papers, and deleting the shown category clears the param. The heading follows: "Quantization › Ternary".
+      - **Creating and renaming** happen in place: the + beside Categories, and a category's ⋯ menu (Rename, New subcategory on top-level categories only, Delete). Enter or leaving the field saves, Escape or an empty name cancels, and a refusal (`name_taken`) stays under the field. Refs guard against Enter and blur both saving.
+      - **Delete:** a category with subcategories asks first, naming them, with Keep focused. One without deletes at once, with a toast saying its papers are still in the library.
+      - The ⋯ takes the count's place on hover or keyboard focus (`group-has-[:focus-visible]`), so a mouse click doesn't hide the chosen category's count.
+      - **With no categories:** the column says what they're for, with a New category link.
+    - **Rows:**
+      - A checkbox, shown on hover or focus, and on every row once one is checked; checked rows are tinted.
+      - Category chips under the details, in tree order: up to 3, then "+N", with "Parent › Child" as the title.
+      - Rows are `draggable`. A checked row carries the whole selection, with a small serif ghost ("2 papers" or the title).
+    - **Dropping:** a category item highlights while papers are over it, and the drop calls `POST /categories/{id}/papers`, with a toast ("Added 2 papers to “Reading list”.").
+    - **Selection bar:** with papers checked, the header shows "N selected · Add to category · Clear selection" in place of search and sort. It's the keyboard's way to file papers. Add to category is disabled until a category exists.
+    - **The row menu's Categories…** turns the menu into a checklist of the tree (`PaperCategoriesChecklist`, reused in T012). Each tick saves at once with `PUT /documents/{id}/categories`, and a failure puts it back with the reason. The first box takes focus.
+    - **Empty states:** an empty category says how to fill it, with Show all papers. Unfiled with nothing in it says every paper is in a category. A search with no matches names the category.
+    - **Tests:** 14 in `library-categories.spec.ts`, against a stateful mock (`libraryMocks.ts` now serves categories, counts and Unfiled as the API computes them): the tree and counts; choosing (parent with subcategories, a subcategory, Unfiled, a reload); chips; creating both levels (no subcategory of a subcategory); a refused name and Escape; renaming; deleting a subcategory; deleting a parent (asks, Keep, then gone, falling back to All papers with the param cleared); the checklist; the selection bar; dragging one paper and a selection; an empty category; no categories; the narrow picker.
+    - **Screenshot round** (dark and light, 1440 and 820 wide): the column, its menu, a refused name, the checklist, the selection bar, the delete confirmation, the narrow picker and an empty category. Fixed from it: counts on two right edges, and a clicked category losing its count to the ⋯. Both rechecked in both themes. The design detector found nothing.
+    - **Mutation checks:** 15, all caught (one only after adding the cleared-param check): subcategories' papers left out of the parent, Unfiled showing everything, the choice not in the URL, asking or not asking before deleting, the deleted choice kept, a subcategory's subcategory, a refusal hidden, Escape not cancelling, the checklist dropping other ticks, a drag carrying one paper, a drop ignored, the selection bar filing nothing, no chips, and the narrow picker staying open.
+    - **Suites:** e2e 200/200. One earlier run had a timing failure in spec 011's "a lookup that never finishes", which passes alone every time and touches nothing here. `tsc` clean, backend unchanged at 1055.
 - [ ] T012 The paper screen `/library/[id]` (User Story 4):
   - the viewer (no Ask) and a side panel that collapses, remembered;
   - Details with inline autosaved fields, DOI and arXiv links, category chips with Add, and projects as links with Add to project;

@@ -1,30 +1,38 @@
 "use client";
 
-import { Ellipsis, Trash2 } from "lucide-react";
+import { Ellipsis, FolderTree, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { PaperCategoriesChecklist } from "@/components/library/PaperCategoriesChecklist";
 import { Modal } from "@/components/ui/Modal";
 import { Popover } from "@/components/ui/Popover";
-import { LibraryPaper, deleteDocument, listProjects } from "@/lib/api";
+import { LibraryCategory, LibraryPaper, deleteDocument, listProjects } from "@/lib/api";
 
 const MENU_WIDTH = 176;
+const CHECKLIST_WIDTH = 248;
 
 function joinNames(names: string[]): string {
   if (names.length <= 1) return names[0] ?? "";
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** A library row's ⋯ menu (specs/014-paper-library, T010). Delete removes the
- * paper everywhere, so the confirmation names the projects that use it. */
+/** A library row's ⋯ menu (specs/014-paper-library, T010, T011). Categories…
+ * turns the menu into a checklist of the tree. Delete removes the paper
+ * everywhere, so the confirmation names the projects that use it. */
 export function LibraryPaperMenu({
   paper,
+  categories,
+  onCategoriesChanged,
   onDeleted,
 }: {
   paper: LibraryPaper;
+  categories: LibraryCategory[];
+  onCategoriesChanged: () => void;
   onDeleted: (id: string) => void;
 }) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [view, setView] = useState<"menu" | "categories">("menu");
   const [confirming, setConfirming] = useState(false);
   const [projects, setProjects] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -69,7 +77,10 @@ export function LibraryPaperMenu({
         aria-label={`Actions for ${paper.title}`}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setView("menu");
+          setOpen((value) => !value);
+        }}
         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[background-color,color,opacity] duration-150 hover:bg-accent hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100 ${
           open ? "bg-accent text-foreground [@media(hover:hover)]:opacity-100" : ""
         }`}
@@ -80,24 +91,43 @@ export function LibraryPaperMenu({
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        label="Paper actions"
-        width={MENU_WIDTH}
+        label={view === "menu" ? "Paper actions" : `Categories for ${paper.title}`}
+        width={view === "menu" ? MENU_WIDTH : CHECKLIST_WIDTH}
       >
-        <div role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => {
-              setOpen(false);
-              setError(null);
-              setConfirming(true);
-            }}
-            className="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive focus-visible:outline-none"
-          >
-            <Trash2 className="h-3.5 w-3.5" />
-            Delete…
-          </button>
-        </div>
+        {view === "categories" ? (
+          <PaperCategoriesChecklist
+            documentId={paper.id}
+            categoryIds={paper.category_ids}
+            categories={categories}
+            onChanged={onCategoriesChanged}
+            autoFocus
+          />
+        ) : (
+          <div role="menu">
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => setView("categories")}
+              className="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-sm text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+            >
+              <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
+              Categories…
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                setError(null);
+                setConfirming(true);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-sm text-muted-foreground hover:bg-destructive/10 hover:text-destructive focus-visible:bg-destructive/10 focus-visible:text-destructive focus-visible:outline-none"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete…
+            </button>
+          </div>
+        )}
       </Popover>
 
       {confirming && (

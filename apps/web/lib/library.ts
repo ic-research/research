@@ -1,4 +1,4 @@
-import type { Author, LibraryPaper } from "@/lib/api";
+import type { Author, LibraryCategory, LibraryPaper } from "@/lib/api";
 
 /** The library's sorts (specs/014-paper-library, T010). The list is sorted,
  * searched and filtered in the browser (plan.md, decision 7). */
@@ -74,3 +74,54 @@ export function shortDate(value: string, now = new Date()): string {
   const date = new Date(value);
   return (date.getFullYear() === now.getFullYear() ? SHORT_DATE : LONG_DATE).format(date);
 }
+
+/** What the side column has chosen (T011): kept in the URL as
+ * `?category=<id>` or `?category=unfiled`. */
+export type LibrarySelection =
+  { kind: "all" } | { kind: "unfiled" } | { kind: "category"; id: string };
+
+export function selectionFromParam(
+  value: string | null,
+  categories: LibraryCategory[],
+): LibrarySelection {
+  if (value === "unfiled") return { kind: "unfiled" };
+  if (value && categories.some((category) => category.id === value))
+    return { kind: "category", id: value };
+  return { kind: "all" };
+}
+
+export function selectionParam(selection: LibrarySelection): string | null {
+  return selection.kind === "all" ? null : selection.kind === "unfiled" ? "unfiled" : selection.id;
+}
+
+/** A category's papers include its subcategories' (FR-008); Unfiled is the
+ * papers in none. */
+export function papersInSelection(
+  papers: LibraryPaper[],
+  selection: LibrarySelection,
+  categories: LibraryCategory[],
+): LibraryPaper[] {
+  if (selection.kind === "all") return papers;
+  if (selection.kind === "unfiled")
+    return papers.filter((paper) => paper.category_ids.length === 0);
+  const ids = new Set([
+    selection.id,
+    ...categories
+      .filter((category) => category.parent_id === selection.id)
+      .map((category) => category.id),
+  ]);
+  return papers.filter((paper) => paper.category_ids.some((id) => ids.has(id)));
+}
+
+/** "Ternary", or "Quantization › Ternary" with `withParent`. */
+export function categoryName(
+  category: LibraryCategory,
+  categories: LibraryCategory[],
+  withParent = false,
+): string {
+  const parent = withParent && categories.find((c) => c.id === category.parent_id);
+  return parent ? `${parent.name} \u203a ${category.name}` : category.name;
+}
+
+/** Papers dragged from the list onto a category carry their ids as JSON. */
+export const PAPERS_DRAG_TYPE = "application/x-ic-research-papers";

@@ -282,6 +282,71 @@ export async function addLibraryPaper(input: { file: File } | { url: string }): 
   return response.json();
 }
 
+/** A refused category change: `name_taken`, `invalid_name`, `invalid_parent`,
+ * `unknown_category` or `unknown_paper`, with a message to show. */
+export class CategoryError extends Error {
+  constructor(
+    message: string,
+    readonly error: string | null,
+  ) {
+    super(message);
+  }
+}
+
+async function categoryRequest<T>(path: string, init: RequestInit, fallback: string): Promise<T> {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
+    headers: init.body ? { "Content-Type": "application/json" } : undefined,
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new CategoryError(body?.message ?? fallback, body?.error ?? null);
+  }
+  return (response.status === 204 ? undefined : await response.json()) as T;
+}
+
+export function createCategory(name: string, parentId: string | null = null): Promise<LibraryCategory> {
+  return categoryRequest(
+    "/api/categories",
+    { method: "POST", body: JSON.stringify({ name, parent_id: parentId }) },
+    "Could not create this category.",
+  );
+}
+
+export function renameCategory(id: string, name: string): Promise<LibraryCategory> {
+  return categoryRequest(
+    `/api/categories/${id}`,
+    { method: "PATCH", body: JSON.stringify({ name }) },
+    "Could not rename this category.",
+  );
+}
+
+/** Its subcategories go too; its papers stay in the library. */
+export function deleteCategory(id: string): Promise<void> {
+  return categoryRequest(`/api/categories/${id}`, { method: "DELETE" }, "Could not delete this category.");
+}
+
+/** Sets all of a paper's categories. */
+export function setPaperCategories(
+  documentId: string,
+  categoryIds: string[],
+): Promise<{ category_ids: string[] }> {
+  return categoryRequest(
+    `/api/documents/${documentId}/categories`,
+    { method: "PUT", body: JSON.stringify({ category_ids: categoryIds }) },
+    "Could not change this paper's categories.",
+  );
+}
+
+/** Adds papers to a category (dropped or chosen); ones already there stay. */
+export function addPapersToCategory(categoryId: string, documentIds: string[]): Promise<LibraryCategory> {
+  return categoryRequest(
+    `/api/categories/${categoryId}/papers`,
+    { method: "POST", body: JSON.stringify({ document_ids: documentIds }) },
+    "Could not add these papers to the category.",
+  );
+}
+
 /** Process a failed paper again from its stored file. */
 export async function retryDocument(id: string): Promise<DocumentSummary> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}/retry`, { method: "POST" });

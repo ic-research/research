@@ -1,18 +1,42 @@
 "use client";
 
-import { LoaderCircle, Plus, RotateCw, Search, X } from "lucide-react";
+import { ChevronDown, FolderInput, LoaderCircle, Plus, RotateCw, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type ReactNode,
+} from "react";
 
+import { CategoryNav } from "@/components/library/CategoryNav";
 import { LibraryPaperMenu } from "@/components/library/LibraryPaperMenu";
 import { UploadDialog } from "@/components/library/UploadDialog";
 import { useToast } from "@/components/toast/ToastProvider";
-import { LibraryPaper, LibraryRead, getLibrary, retryDocument } from "@/lib/api";
+import { Popover } from "@/components/ui/Popover";
+import {
+  LibraryCategory,
+  LibraryPaper,
+  LibraryRead,
+  addPapersToCategory,
+  getLibrary,
+  retryDocument,
+} from "@/lib/api";
 import {
   LIBRARY_SORTS,
+  LibrarySelection,
   LibrarySort,
+  PAPERS_DRAG_TYPE,
   authorsLine,
+  categoryName,
+  papersInSelection,
   searchPapers,
+  selectionFromParam,
+  selectionParam,
   shortDate,
   sortPapers,
 } from "@/lib/library";
@@ -20,6 +44,8 @@ import {
 // While a paper is processing, the list checks again this often.
 const POLL_INTERVAL_MS = 2000;
 const SORT_STORAGE_KEY = "ic-research.library-sort";
+// Category chips on a row before "+N".
+const CHIPS_SHOWN = 3;
 
 function storedSort(): LibrarySort {
   try {
@@ -35,10 +61,14 @@ function papersCount(n: number) {
   return `${n} paper${n === 1 ? "" : "s"}`;
 }
 
-/** The library (specs/014-paper-library, User Story 1): every paper the
- * researcher has added, in a project or not, searched and sorted here. */
+/** The library (specs/014-paper-library, User Stories 1 and 3): every paper
+ * the researcher has added, in a project or not, searched, sorted, and
+ * filed into categories from the side column. */
 export function LibraryView() {
   const { showToast } = useToast();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
   const [library, setLibrary] = useState<LibraryRead | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -46,6 +76,7 @@ export function LibraryView() {
   // reading storage here can't make the server's markup disagree.
   const [sort, setSort] = useState<LibrarySort>(storedSort);
   const [adding, setAdding] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
   const searchRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(() => {
@@ -71,10 +102,34 @@ export function LibraryView() {
     return () => clearInterval(interval);
   }, [processing, refresh]);
 
-  const shown = useMemo(
-    () => (library ? sortPapers(searchPapers(library.papers, query), sort) : []),
-    [library, query, sort],
+  const categories = useMemo(() => library?.categories ?? [], [library]);
+  const categoryParam = searchParams.get("category");
+  const selection = useMemo(
+    () => selectionFromParam(categoryParam, categories),
+    [categoryParam, categories],
   );
+  const inSelection = useMemo(
+    () => (library ? papersInSelection(library.papers, selection, categories) : []),
+    [library, selection, categories],
+  );
+  const shown = useMemo(
+    () => sortPapers(searchPapers(inSelection, query), sort),
+    [inSelection, query, sort],
+  );
+  // Selected papers that still exist; a deleted one drops out.
+  const selectedIds = useMemo(
+    () => (library ? library.papers.filter((p) => selected.has(p.id)).map((p) => p.id) : []),
+    [library, selected],
+  );
+
+  function choose(next: LibrarySelection) {
+    const params = new URLSearchParams(searchParams.toString());
+    const value = selectionParam(next);
+    if (value) params.set("category", value);
+    else params.delete("category");
+    const search = params.toString();
+    router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false });
+  }
 
   function chooseSort(next: LibrarySort) {
     setSort(next);
@@ -83,6 +138,15 @@ export function LibraryView() {
     } catch {
       /* remembered for this visit only */
     }
+  }
+
+  function toggleSelected(id: string) {
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }
 
   function handleDeleted(paper: LibraryPaper) {
@@ -106,116 +170,196 @@ export function LibraryView() {
     refresh();
   }
 
+  async function fileInto(category: LibraryCategory, documentIds: string[]) {
+    try {
+      await addPapersToCategory(category.id, documentIds);
+      const what = documentIds.length === 1 ? "1 paper" : `${documentIds.length} papers`;
+      showToast(`Added ${what} to “${category.name}”.`, "success");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Could not add these papers.", "error");
+    }
+    refresh();
+  }
+
+  function startDrag(event: DragEvent, paper: LibraryPaper) {
+    // Dragging a selected paper carries the whole selection.
+    const ids = selected.has(paper.id) && selectedIds.length > 0 ? selectedIds : [paper.id];
+    const label = ids.length === 1 ? paper.title : papersCount(ids.length);
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData(PAPERS_DRAG_TYPE, JSON.stringify(ids));
+    event.dataTransfer.setData("text/plain", label);
+    const ghost = document.createElement("div");
+    ghost.textContent = label;
+    ghost.className = "library-drag-ghost";
+    document.body.appendChild(ghost);
+    event.dataTransfer.setDragImage(ghost, 14, 14);
+    window.setTimeout(() => ghost.remove(), 0);
+  }
+
   const total = library?.papers.length ?? 0;
+  const populated = library !== null && total > 0;
   const searching = query.trim().length > 0;
+  const current =
+    selection.kind === "category" ? categories.find((c) => c.id === selection.id) : undefined;
+  const parent = current?.parent_id
+    ? categories.find((c) => c.id === current.parent_id)
+    : undefined;
+  const title = selection.kind === "unfiled" ? "Unfiled" : current ? current.name : "Library";
+
+  const nav = (draggable: boolean) =>
+    library && (
+      <CategoryNav
+        categories={categories}
+        total={total}
+        unfiled={library.unfiled}
+        selection={selection}
+        onSelect={choose}
+        onChanged={refresh}
+        onDropPapers={draggable ? (category, ids) => void fileInto(category, ids) : undefined}
+      />
+    );
 
   return (
     <main className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-5xl px-6 pb-16">
-        <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-border bg-background pb-4 pt-6">
-          <div className="mr-auto flex min-w-0 items-baseline gap-2.5">
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">Library</h1>
-            {library && total > 0 && (
-              <span className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
-                {searching ? `${shown.length} of ${papersCount(total)}` : papersCount(total)}
-              </span>
-            )}
-          </div>
-          {library && total > 0 && (
-            <>
-              <div className="order-3 flex w-full items-center gap-2 lg:order-2 lg:w-auto">
-                <div className="relative min-w-0 flex-1">
-                  <Search
-                    aria-hidden
-                    className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
-                  />
-                  <input
-                    ref={searchRef}
-                    type="search"
-                    aria-label="Search the library"
-                    placeholder="Title, author or venue"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") setQuery("");
-                    }}
-                    className="h-8 w-full rounded-md border border-input bg-card pl-8 pr-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none lg:w-64 [&::-webkit-search-cancel-button]:hidden"
-                  />
-                </div>
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <span className="sr-only">Sort by</span>
-                  <select
-                    value={sort}
-                    onChange={(event) => chooseSort(event.target.value as LibrarySort)}
-                    className="h-8 rounded-md border border-input bg-card px-2 text-sm text-foreground focus:border-ring focus:outline-none"
-                  >
-                    {LIBRARY_SORTS.map((option) => (
-                      <option key={option.key} value={option.key}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAdding(true)}
-                className="order-2 inline-flex h-8 lg:order-3 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-              >
-                <Plus aria-hidden className="h-3.5 w-3.5" />
-                Add paper
-              </button>
-            </>
-          )}
-        </header>
+      <div
+        className={`mx-auto px-6 pb-16 ${
+          populated ? "grid max-w-6xl gap-10 lg:grid-cols-[13.5rem_minmax(0,1fr)]" : "max-w-5xl"
+        }`}
+      >
+        {populated && (
+          <aside className="sticky top-0 hidden max-h-[calc(100dvh-3.5rem)] self-start overflow-y-auto pb-6 pt-[4.75rem] lg:block">
+            {nav(true)}
+          </aside>
+        )}
 
-        {!library ? (
-          error ? (
-            <div className="py-16 text-sm">
-              <p className="text-destructive">{error}</p>
-              <button
-                type="button"
-                onClick={refresh}
-                className="mt-3 rounded-md border border-border bg-card px-3 py-1.5 text-foreground hover:bg-accent"
-              >
-                Try again
-              </button>
+        <div className="min-w-0">
+          <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-3 gap-y-3 border-b border-border bg-background pb-4 pt-6">
+            <div className="mr-auto flex min-w-0 items-baseline gap-2.5">
+              <h1 className="min-w-0 truncate text-xl font-semibold tracking-tight text-foreground">
+                {parent && (
+                  <span className="font-normal text-muted-foreground">{parent.name} › </span>
+                )}
+                {title}
+              </h1>
+              {populated && (
+                <span
+                  className="shrink-0 text-sm tabular-nums text-muted-foreground"
+                  aria-live="polite"
+                >
+                  {searching
+                    ? `${shown.length} of ${papersCount(inSelection.length)}`
+                    : papersCount(inSelection.length)}
+                </span>
+              )}
             </div>
-          ) : (
-            <LibrarySkeleton />
-          )
-        ) : total === 0 ? (
-          <EmptyLibrary onAdd={() => setAdding(true)} />
-        ) : shown.length === 0 ? (
-          <div className="py-16 text-sm text-muted-foreground">
-            <p>
-              No papers match <span className="text-foreground">&ldquo;{query.trim()}&rdquo;</span>.
-            </p>
-            <button
-              type="button"
-              onClick={() => {
+            {populated && (
+              <>
+                {selectedIds.length > 0 ? (
+                  <SelectionBar
+                    count={selectedIds.length}
+                    categories={categories}
+                    onFile={(category) => void fileInto(category, selectedIds)}
+                    onClear={() => setSelected(new Set())}
+                  />
+                ) : (
+                  <div className="order-3 flex w-full items-center gap-2 lg:order-2 lg:w-auto">
+                    <NarrowCategoryPicker title={title === "Library" ? "All papers" : title}>
+                      {nav(false)}
+                    </NarrowCategoryPicker>
+                    <div className="relative min-w-0 flex-1">
+                      <Search
+                        aria-hidden
+                        className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                      />
+                      <input
+                        ref={searchRef}
+                        type="search"
+                        aria-label="Search the library"
+                        placeholder="Title, author or venue"
+                        value={query}
+                        onChange={(event) => setQuery(event.target.value)}
+                        onKeyDown={(event) => {
+                          if (event.key === "Escape") setQuery("");
+                        }}
+                        className="h-8 w-full rounded-md border border-input bg-card pl-8 pr-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none lg:w-56 xl:w-64 [&::-webkit-search-cancel-button]:hidden"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                      <span className="sr-only">Sort by</span>
+                      <select
+                        value={sort}
+                        onChange={(event) => chooseSort(event.target.value as LibrarySort)}
+                        className="h-8 rounded-md border border-input bg-card px-2 text-sm text-foreground focus:border-ring focus:outline-none"
+                      >
+                        {LIBRARY_SORTS.map((option) => (
+                          <option key={option.key} value={option.key}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setAdding(true)}
+                  className="order-2 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:order-3"
+                >
+                  <Plus aria-hidden className="h-3.5 w-3.5" />
+                  Add paper
+                </button>
+              </>
+            )}
+          </header>
+
+          {!library ? (
+            error ? (
+              <div className="py-16 text-sm">
+                <p className="text-destructive">{error}</p>
+                <button
+                  type="button"
+                  onClick={refresh}
+                  className="mt-3 rounded-md border border-border bg-card px-3 py-1.5 text-foreground hover:bg-accent"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : (
+              <LibrarySkeleton />
+            )
+          ) : total === 0 ? (
+            <EmptyLibrary onAdd={() => setAdding(true)} />
+          ) : shown.length === 0 ? (
+            <EmptyView
+              query={searching ? query.trim() : null}
+              selection={selection}
+              categoryLabel={current ? current.name : null}
+              onClearSearch={() => {
                 setQuery("");
                 searchRef.current?.focus();
               }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-foreground hover:bg-accent"
-            >
-              <X aria-hidden className="h-3.5 w-3.5" />
-              Clear search
-            </button>
-          </div>
-        ) : (
-          <ul aria-label="Papers">
-            {shown.map((paper) => (
-              <PaperRow
-                key={paper.id}
-                paper={paper}
-                sort={sort}
-                onRetry={() => void handleRetry(paper)}
-                onDeleted={() => handleDeleted(paper)}
-              />
-            ))}
-          </ul>
-        )}
+              onShowAll={() => choose({ kind: "all" })}
+            />
+          ) : (
+            <ul aria-label="Papers">
+              {shown.map((paper) => (
+                <PaperRow
+                  key={paper.id}
+                  paper={paper}
+                  sort={sort}
+                  categories={categories}
+                  checked={selected.has(paper.id)}
+                  selecting={selectedIds.length > 0}
+                  onToggle={() => toggleSelected(paper.id)}
+                  onDragStart={(event) => startDrag(event, paper)}
+                  onRetry={() => void handleRetry(paper)}
+                  onCategoriesChanged={refresh}
+                  onDeleted={() => handleDeleted(paper)}
+                />
+              ))}
+            </ul>
+          )}
+        </div>
       </div>
 
       {adding && (
@@ -225,15 +369,144 @@ export function LibraryView() {
   );
 }
 
+/** Below `lg` there's no room for the side column, so the same column opens
+ * from a button in the header. There's no dragging there: Categories… and
+ * Add to category still file papers. Choosing a category closes it. */
+function NarrowCategoryPicker({ title, children }: { title: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  return (
+    <div className="lg:hidden">
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={`Category: ${title}`}
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex h-8 max-w-[10rem] items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-sm text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="truncate">{title}</span>
+        <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={buttonRef}
+        label="Choose a category"
+        width={260}
+        align="start"
+      >
+        <div
+          className="p-1"
+          onClick={(event) => {
+            if ((event.target as HTMLElement).closest("[data-selects]")) setOpen(false);
+          }}
+        >
+          {children}
+        </div>
+      </Popover>
+    </div>
+  );
+}
+
+/** While papers are selected, the header files them: the keyboard's way to
+ * do what dragging onto a category does. */
+function SelectionBar({
+  count,
+  categories,
+  onFile,
+  onClear,
+}: {
+  count: number;
+  categories: LibraryCategory[];
+  onFile: (category: LibraryCategory) => void;
+  onClear: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  return (
+    <div
+      role="toolbar"
+      aria-label="Selected papers"
+      className="order-3 flex w-full items-center gap-2 lg:order-2 lg:w-auto"
+    >
+      <span className="mr-1 text-sm tabular-nums text-foreground">{count} selected</span>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        disabled={categories.length === 0}
+        title={categories.length === 0 ? "Create a category first" : undefined}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-sm text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      >
+        <FolderInput aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+        Add to category
+        <ChevronDown aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+      </button>
+      <button
+        type="button"
+        onClick={onClear}
+        className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <X aria-hidden className="h-3.5 w-3.5" />
+        Clear selection
+      </button>
+      <Popover
+        open={open}
+        onClose={() => setOpen(false)}
+        anchorRef={buttonRef}
+        label="Add to category"
+        width={232}
+        align="start"
+      >
+        <div role="menu">
+          {categories.map((category, index) => (
+            <button
+              key={category.id}
+              type="button"
+              role="menuitem"
+              autoFocus={index === 0}
+              onClick={() => {
+                setOpen(false);
+                onFile(category);
+              }}
+              className={`flex w-full items-center rounded-[5px] py-1.5 pr-2.5 text-left text-sm text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none ${
+                category.parent_id ? "pl-7" : "pl-2.5"
+              }`}
+            >
+              <span className="truncate">{category.name}</span>
+            </button>
+          ))}
+        </div>
+      </Popover>
+    </div>
+  );
+}
+
 function PaperRow({
   paper,
   sort,
+  categories,
+  checked,
+  selecting,
+  onToggle,
+  onDragStart,
   onRetry,
+  onCategoriesChanged,
   onDeleted,
 }: {
   paper: LibraryPaper;
   sort: LibrarySort;
+  categories: LibraryCategory[];
+  checked: boolean;
+  /** Some paper is selected, so every checkbox shows. */
+  selecting: boolean;
+  onToggle: () => void;
+  onDragStart: (event: DragEvent) => void;
   onRetry: () => void;
+  onCategoriesChanged: () => void;
   onDeleted: () => void;
 }) {
   const details = [
@@ -246,15 +519,35 @@ function PaperRow({
   }
   const opened = sort === "opened";
   const date = opened ? paper.last_opened_at : paper.created_at;
+  // In the tree's order, as the side column lists them.
+  const filed = categories.filter((category) => paper.category_ids.includes(category.id));
 
   return (
     <li
       data-testid="library-paper"
-      className="group relative flex items-start gap-4 border-b border-border/70 px-3 py-3.5 transition-colors duration-150 [contain-intrinsic-size:auto_4.75rem] [content-visibility:auto] hover:bg-accent/50"
+      draggable
+      onDragStart={onDragStart}
+      className={`group relative flex items-start gap-3 border-b border-border/70 py-3.5 pl-2 pr-3 transition-colors duration-150 [contain-intrinsic-size:auto_4.75rem] [content-visibility:auto] ${
+        checked ? "bg-primary/[0.07]" : "hover:bg-accent/50"
+      }`}
     >
+      <span className="relative z-[1] flex h-5 w-5 shrink-0 items-center justify-center">
+        <input
+          type="checkbox"
+          checked={checked}
+          onChange={onToggle}
+          aria-label={`Select ${paper.title}`}
+          className={`h-3.5 w-3.5 cursor-pointer accent-[rgb(var(--primary))] transition-opacity focus-visible:opacity-100 ${
+            checked || selecting
+              ? "opacity-100"
+              : "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-hover:opacity-100"
+          }`}
+        />
+      </span>
       <Link
         href={`/library/${paper.id}`}
-        className="min-w-0 flex-1 rounded-[3px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background after:absolute after:inset-0 after:content-['']"
+        draggable={false}
+        className="min-w-0 flex-1 rounded-[3px] after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
       >
         <span className="line-clamp-2 text-balance font-serif text-[0.9375rem] font-medium leading-snug text-foreground">
           {paper.title}
@@ -267,6 +560,30 @@ function PaperRow({
         {paper.ingestion_status === "failed" && (
           <span className="mt-1 block text-[0.8125rem] text-destructive">
             {paper.ingestion_error || "This paper couldn’t be processed."}
+          </span>
+        )}
+        {filed.length > 0 && (
+          <span className="mt-2 flex flex-wrap gap-1" data-testid="paper-categories">
+            {filed.slice(0, CHIPS_SHOWN).map((category) => (
+              <span
+                key={category.id}
+                title={categoryName(category, categories, true)}
+                className="max-w-[12rem] truncate rounded-[4px] bg-muted px-1.5 py-px text-[0.6875rem] leading-[1.125rem] text-muted-foreground"
+              >
+                {category.name}
+              </span>
+            ))}
+            {filed.length > CHIPS_SHOWN && (
+              <span
+                title={filed
+                  .slice(CHIPS_SHOWN)
+                  .map((category) => categoryName(category, categories, true))
+                  .join(", ")}
+                className="px-1 text-[0.6875rem] leading-[1.125rem] text-muted-foreground"
+              >
+                +{filed.length - CHIPS_SHOWN}
+              </span>
+            )}
           </span>
         )}
       </Link>
@@ -293,9 +610,72 @@ function PaperRow({
             {date ? shortDate(date) : opened ? "Not opened" : ""}
           </span>
         )}
-        <LibraryPaperMenu paper={paper} onDeleted={onDeleted} />
+        <LibraryPaperMenu
+          paper={paper}
+          categories={categories}
+          onCategoriesChanged={onCategoriesChanged}
+          onDeleted={onDeleted}
+        />
       </div>
     </li>
+  );
+}
+
+/** Nothing to list: a search with no match, an empty category (which says
+ * how to fill it, per the spec's edge cases), or every paper filed. */
+function EmptyView({
+  query,
+  selection,
+  categoryLabel,
+  onClearSearch,
+  onShowAll,
+}: {
+  query: string | null;
+  selection: LibrarySelection;
+  categoryLabel: string | null;
+  onClearSearch: () => void;
+  onShowAll: () => void;
+}) {
+  const button =
+    "mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-foreground hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  if (query) {
+    const where = categoryLabel
+      ? ` in “${categoryLabel}”`
+      : selection.kind === "unfiled"
+        ? " in Unfiled"
+        : "";
+    return (
+      <div className="py-16 text-sm text-muted-foreground">
+        <p>
+          No papers{where} match <span className="text-foreground">&ldquo;{query}&rdquo;</span>.
+        </p>
+        <button type="button" onClick={onClearSearch} className={button}>
+          <X aria-hidden className="h-3.5 w-3.5" />
+          Clear search
+        </button>
+      </div>
+    );
+  }
+  if (selection.kind === "unfiled") {
+    return (
+      <div className="py-16 text-sm text-muted-foreground">
+        <p className="text-foreground">Every paper is in a category.</p>
+        <button type="button" onClick={onShowAll} className={button}>
+          Show all papers
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="max-w-md py-16 text-sm leading-relaxed text-muted-foreground">
+      <p className="text-foreground">No papers in “{categoryLabel}” yet.</p>
+      <p className="mt-1.5">
+        Drag papers onto it in the side column, or choose Categories… in a paper&rsquo;s ⋯ menu.
+      </p>
+      <button type="button" onClick={onShowAll} className={button}>
+        Show all papers
+      </button>
+    </div>
   );
 }
 
