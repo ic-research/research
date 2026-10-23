@@ -241,12 +241,31 @@
     - **Screenshot round** (dark and light, 1440 and 820 wide): the column, its menu, a refused name, the checklist, the selection bar, the delete confirmation, the narrow picker and an empty category. Fixed from it: counts on two right edges, and a clicked category losing its count to the ⋯. Both rechecked in both themes. The design detector found nothing.
     - **Mutation checks:** 15, all caught (one only after adding the cleared-param check): subcategories' papers left out of the parent, Unfiled showing everything, the choice not in the URL, asking or not asking before deleting, the deleted choice kept, a subcategory's subcategory, a refusal hidden, Escape not cancelling, the checklist dropping other ticks, a drag carrying one paper, a drop ignored, the selection bar filing nothing, no chips, and the narrow picker staying open.
     - **Suites:** e2e 200/200. One earlier run had a timing failure in spec 011's "a lookup that never finishes", which passes alone every time and touches nothing here. `tsc` clean, backend unchanged at 1055.
-- [ ] T012 The paper screen `/library/[id]` (User Story 4):
+- [x] T012 The paper screen `/library/[id]` (User Story 4):
   - the viewer (no Ask) and a side panel that collapses, remembered;
   - Details with inline autosaved fields, DOI and arXiv links, category chips with Add, and projects as links with Add to project;
   - a processing or failed state;
   - `/documents/{id}` redirects.
   - **Playwright** in `paper-screen.spec.ts`.
+  - **Done 2026-10-23.** `components/paper/`:
+    - **`PaperScreen`:** the project Read screen's frame (a header row, then a bordered viewer card and a bordered panel), so the two read alike.
+      - **Header:** ← Library, and the title in Source Serif.
+      - **Viewer:** `PdfViewer` with `askEnabled={false}`, so there's no selection menu and no region capture: Chat stays in projects. `?page=` opens it at a page, and `?section=` says where a passage is when its page isn't known (dismissible), as in projects.
+      - **Panel:** 22rem from `lg`, collapsible, remembered per browser (`ic-research.paper-panel`). Below `lg` it covers the viewer's right side, with a shadow.
+      - **Notices:** "Processing…" (the status is polled, then the paper read again) and a failure with its reason and Retry. They sit above both columns, so the panel never covers them on a narrow screen.
+      - **Details looked up on open** (T006's `lookup_pending`) show "Looking it up…" in place of the empty field's prompt. The paper is read again every 3 s, up to 5 times.
+      - **A missing paper** (404) says it isn't in the library, with Back to the library. Any other failure offers Try again (`DocumentLoadError` now carries the status).
+    - **`PaperDetails`:** title, authors, year and venue, abstract, DOI and arXiv ID, then "15 pages · Added October 1, 2026", then Categories and Projects.
+      - **`InlineField`:** reads as text until clicked or focused. Leaving the field saves it, Enter saves a one-line field (Cmd/Ctrl+Enter a longer one), and Escape puts the value back. "Saving…" and "Saved" show beside the label. A refusal (`invalid_doi`, a year that isn't a number, an author line without a family name) stays under the field, which keeps focus. Each field saves only itself, then the paper is read again for the stored value (a doi.org link shows as the DOI). Read-only, the button is named by its label and value ("Venue NeurIPS 2017").
+      - **Authors** read as "Ashish Vaswani, Noam Shazeer" and are edited one per line, as Family, Given (spec 011's parser).
+      - **DOI and arXiv ID** are mono, each on its own row, with links to doi.org and arxiv.org beside the label.
+      - **Categories:** chips ("Quantization › Ternary") that link to that category in the library, each with ×. Add opens T011's checklist.
+      - **Projects:** links that open the paper in each project. Add lists only the projects it isn't in, adds it through T008's `POST /projects/{pid}/papers`, and toasts. When it's in every project it says so.
+    - **`/documents/{id}`** now opens `/library/{id}`. Search's paper results open the paper screen (`search.spec.ts` updated).
+    - **Tests:** 15 in `paper-screen.spec.ts`, against a stateful mock (`paperMocks.ts`, for T013 too): the screen without Ask; saving with Enter and on leaving; Escape, the DOI refusal and fix, a year that isn't a number; authors one per line, including a line that can't be read; the DOI and arXiv links; removing one of two categories, then the other, and adding; projects as links, adding to another, every project; the collapsed panel across reloads; processing, then ready; failed with Retry; a lookup filling in; `?page=`; `?section=`; the old `/documents` link; a missing paper.
+    - **Screenshot round** (dark and light, 1440 and 820 wide): the paper and panel, hover, editing authors, the category checklist, collapsed, and a failed paper on a narrow screen. Fixed from it: labels 8px off their values, the DOI breaking mid-identifier, Pages and Added out of line with the fields above, and the narrow panel covering the failure notice and Retry. Rechecked in both themes. The design detector found nothing.
+    - **Mutation checks:** 16, all caught (two after adding the unreadable author line and a second category): Ask on, Escape keeping the edit, a refusal closing the field, Enter not saving, the year unchecked, authors unparsed, the DOI link, removing every category, offering projects it's in, the panel not remembered, processing never rechecked, Retry not sent, a lookup never rechecked, `?page=` ignored, old links going home, and a 404 read as unreachable.
+    - **Suites:** e2e 215/215, `tsc` clean, backend unchanged at 1055.
 - [ ] T013 Notes and Highlights tabs (User Story 5):
   - **Found in T003:** `pdf_highlight` stores a page, boxes, colour and thickness, but not the highlighted text. New highlights should send their text (an added nullable column). Existing ones are listed by page ("Highlight on page 4").
   - paper notes, autosaved;

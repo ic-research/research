@@ -386,8 +386,8 @@ test.describe("each result opens the right place", () => {
   test("a paper opens its library screen", async ({ page }) => {
     await mockSampleDocument(page);
     await openResult(page, wordGroups, "paper");
-    // Until the library's paper screen exists (T012), it opens the paper's first project.
-    await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}\\?paper=${DOCUMENT_ID}$`));
+    await expect(page).toHaveURL(new RegExp(`/library/${DOCUMENT_ID}$`));
+    await expect(page.getByRole("complementary", { name: "About this paper" })).toBeVisible();
   });
 
   test("a draft", async ({ page }) => {

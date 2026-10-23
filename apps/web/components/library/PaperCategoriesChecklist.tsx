@@ -52,7 +52,7 @@ export function PaperCategoriesChecklist({
   if (categories.length === 0) {
     return (
       <p className="px-2.5 py-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
-        No categories yet. Create one with the + beside Categories in the side column.
+        No categories yet. Create one in the library’s side column.
       </p>
     );
   }

@@ -33,6 +33,18 @@ export interface DocumentDetail {
   page_count: number;
   normalized_content_url: string | null;
   ingestion_error: string | null;
+  /** The library's details (spec 014): null means never looked up; [] or
+   * "" means looked up, or cleared by hand, and there's none. */
+  authors?: Author[] | null;
+  year?: number | null;
+  venue?: string | null;
+  abstract?: string | null;
+  doi?: string | null;
+  arxiv_id?: string | null;
+  created_at?: string | null;
+  category_ids?: string[];
+  /** A lookup of missing details is running: fetch again to see it. */
+  lookup_pending?: boolean;
 }
 
 export interface DocumentStatus {
@@ -205,11 +217,20 @@ export class DocumentDetailsError extends Error {
   }
 }
 
-/** Edit a paper's title, authors and/or year; only the fields given change
- * (specs/011-author-year-citations, FR-008). */
+/** Edit a paper's details; only the fields given change
+ * (specs/011-author-year-citations, FR-008; specs/014-paper-library, FR-012).
+ * "" or null clears venue, abstract, DOI and arXiv ID. */
 export async function updateDocumentDetails(
   id: string,
-  details: { title?: string; authors?: Author[]; year?: number | null },
+  details: {
+    title?: string;
+    authors?: Author[];
+    year?: number | null;
+    venue?: string | null;
+    abstract?: string | null;
+    doi?: string | null;
+    arxiv_id?: string | null;
+  },
 ): Promise<DocumentSummary> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}`, {
     method: "PATCH",
@@ -357,6 +378,24 @@ export async function retryDocument(id: string): Promise<DocumentSummary> {
   return response.json();
 }
 
+/** Library papers into a project, as they are: nothing is processed again
+ * (specs/014-paper-library, T008). */
+export async function addPapersToProject(
+  projectId: string,
+  documentIds: string[],
+): Promise<DocumentSummary[]> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/papers`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ document_ids: documentIds }),
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? "Could not add this paper to the project.");
+  }
+  return response.json();
+}
+
 export async function deleteDocument(id: string): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}`, { method: "DELETE" });
   if (!response.ok && response.status !== 204) {
@@ -435,9 +474,15 @@ export async function getDocumentStatus(id: string): Promise<DocumentStatus> {
   return response.json();
 }
 
+export class DocumentLoadError extends Error {
+  constructor(readonly status: number) {
+    super("Failed to load this document.");
+  }
+}
+
 export async function getDocument(id: string): Promise<DocumentDetail> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}`);
-  if (!response.ok) throw new Error("Failed to load this document.");
+  if (!response.ok) throw new DocumentLoadError(response.status);
   return response.json();
 }
 
