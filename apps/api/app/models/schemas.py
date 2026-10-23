@@ -78,6 +78,18 @@ class DocumentDetail(BaseModel):
     page_count: int
     normalized_content_url: str | None = None
     ingestion_error: str | None = None
+    # The library's details (specs/014-paper-library, FR-012). authors None
+    # and venue/abstract None: not looked up yet; [] / "": none known.
+    authors: list[Author] | None = None
+    year: int | None = None
+    venue: str | None = None
+    abstract: str | None = None
+    doi: str | None = None
+    arxiv_id: str | None = None
+    created_at: datetime | None = None
+    category_ids: list[uuid.UUID] = []
+    # A lookup of missing details is running; fetch again to see it.
+    lookup_pending: bool = False
 
 
 class ProjectDetail(BaseModel):
@@ -121,6 +133,12 @@ class DocumentDetailsPatch(BaseModel):
     title: str | None = None
     authors: list[Any] | None = None
     year: int | None = None
+    # The library's details (specs/014-paper-library, FR-012): "" or null
+    # clears venue and abstract; null or "" clears an identifier.
+    venue: str | None = None
+    abstract: str | None = None
+    doi: str | None = None
+    arxiv_id: str | None = None
 
 
 class ChatImagePayload(BaseModel):

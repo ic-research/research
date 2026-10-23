@@ -123,11 +123,30 @@
       - The "unsupported link" tests now use http, since https PDF links are supported.
     - **Mutation checks:** 9 rules, all caught: the fingerprint check skipped on upload or after a download, a duplicate refused instead of joining the project, the fingerprint ignored, any paper retryable, subcategories not counted, a flat tree, http accepted, the PDF's title ignored.
     - **Suites:** backend 1016.
-- [ ] T006 Details (decision 6, FR-012):
+- [x] T006 Details (decision 6, FR-012):
   - arXiv `<summary>` and `<arxiv:journal_ref>`, and Crossref `container-title` and `abstract` (JATS stripped), stored on import and by spec 011's retry where empty;
   - `GET /documents/{id}` returns every detail, plus categories and projects;
   - `PATCH /documents/{id}` accepts title, authors, year, venue, abstract, DOI and arXiv ID (validated with spec 009's parsers).
   - **Tests:** recorded Atom and Crossref fixtures, plus contract tests for the PATCH rules.
+  - **Done 2026-10-23.**
+    - **arXiv:** `ArxivDetails` gains `abstract` (`<summary>`, whitespace collapsed) and `venue` (`<arxiv:journal_ref>`). The recorded two-paper response already carries "Prog.Theor.Phys.101:1155-1164,1999".
+    - **CrossRef:**
+      - `venue` is the longest `container-title`, the full name rather than an abbreviation;
+      - `abstract` is JATS with tags stripped, entities decoded and a leading "Abstract" dropped;
+      - both are on `DoiResolution`, and `lookup_crossref_details` returns `(authors, year, venue, abstract)`.
+    - **Stored on import:** from arXiv's details, or from a DOI's published version (a preprint fallback keeps the published venue and takes the preprint's abstract).
+    - **Lookup state:** as with authors, `None` means never looked up and `""` means looked up and there was none, so a preprint without a journal isn't asked again.
+    - **The retry:** spec 011's retry now also runs for papers whose abstract is unknown. `_apply` fills only unknown fields and never overwrites what's known or was entered.
+    - **`GET /documents/{id}`:** returns authors, year, venue, abstract, DOI, arXiv ID, date added, `category_ids`, `project_ids` and `lookup_pending`. Opening a paper whose details were never looked up (such as an import from before this spec) starts the lookup after the response, once per cooldown (`retry_paper_in_background`).
+    - **`PATCH /documents/{id}`:**
+      - venue (up to 300 characters) and abstract (up to 10,000), whitespace collapsed, where `""` or `null` clears it to "none";
+      - DOI and arXiv ID, normalised (a doi.org link or upper case becomes the canonical lower-case DOI; `arXiv:…v7` becomes the unversioned ID), refused when malformed, and clearable;
+      - 409 `identifier_in_use` when another paper in the library already has the identifier, which would defeat the duplicate check.
+    - **Tests:**
+      - 14 in `test_paper_details_api.py`: JATS and venue cleaning; arXiv and DOI imports storing both; the full detail; opening a paper scheduling the lookup once per cooldown (never for an upload); the lookup filling only unknowns and marking "none"; CrossRef without an abstract; set and clear; length limits; identifiers normalised, refused and cleared; a clash refused (but not the paper's own identifier); details edits leaving memberships alone.
+      - The arXiv, CrossRef and spec 011 tests were updated for the new fields (spec 011's "known" paper is now marked as fully looked up).
+    - **Mutation checks:** 11 rules, all caught: JATS kept, the short venue, no journal reference, the arXiv abstract dropped, the lookup overwriting, abstracts not looked up, "none" stored as unknown, no clash check, the paper's own identifier clashing, the arXiv version kept, and no lookup on open.
+    - **Suites:** backend 1030.
 
 ## Categories, projects and notes API (User Stories 2, 3 and 5)
 

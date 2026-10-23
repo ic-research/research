@@ -25,7 +25,7 @@ PDF_URL = "https://arxiv.org/pdf/{arxiv_id}"
 ATOM_URL = "https://export.arxiv.org/api/query"
 # arXiv's query API takes a comma-separated id_list; keep each request small.
 LOOKUP_BATCH = 100
-_ATOM = {"atom": "http://www.w3.org/2005/Atom"}
+_ATOM = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
 
 _NEW_ID = re.compile(r"^\d{4}\.\d{4,5}(?:v\d+)?$")
 # archive[.subject-class]/YYMMNNN[vN], e.g. hep-th/9901001, math.GT/0309136,
@@ -50,6 +50,11 @@ class ArxivDetails:
     title: str | None = None
     authors: list[dict[str, str]] | None = None
     year: int | None = None
+    # For the library's details (specs/014-paper-library, FR-012): the
+    # abstract, and the journal reference as the venue. "" when arXiv
+    # answered without one; None when it didn't answer.
+    abstract: str | None = None
+    venue: str | None = None
 
 
 class ArxivError(Exception):
@@ -224,4 +229,12 @@ def _details(entry: ET.Element) -> ArxivDetails:
     # <published> is the first version's date; <updated> is the latest's.
     published = (entry.findtext("atom:published", default="", namespaces=_ATOM) or "").strip()
     year = int(published[:4]) if re.match(r"\d{4}-", published) else None
-    return ArxivDetails(title=title, authors=authors, year=year)
+    summary = entry.findtext("atom:summary", default="", namespaces=_ATOM) or ""
+    journal = entry.findtext("arxiv:journal_ref", default="", namespaces=_ATOM) or ""
+    return ArxivDetails(
+        title=title,
+        authors=authors,
+        year=year,
+        abstract=" ".join(summary.split()),
+        venue=" ".join(journal.split()),
+    )

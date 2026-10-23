@@ -188,6 +188,8 @@ async def test_switching_looks_up_older_imports_only(client, fake_session, looku
         doi="10.1/known",
         authors=[{"family": "Ng"}],
         year=2020,
+        # Already looked up for everything (spec 014 added the abstract).
+        abstract="",
     )
     elsewhere = make_document(fake_session, make_project(fake_session), doi="10.1/elsewhere")
     article = article_citing(fake_session, project, arxiv_import, doi_import)

@@ -368,14 +368,14 @@ async def lookup_with(services, doi=DOI):
 
 async def test_the_details_lookup_asks_only_crossref():
     services = Services(crossref=recorded("alphafold.json"))
-    authors, year = await lookup_with(services)
+    authors, year, _venue, _abstract = await lookup_with(services)
     assert services.contacted() == ["crossref"]
     assert (len(authors), authors[0], year) == (34, {"family": "Jumper", "given": "John"}, 2021)
 
 
 async def test_no_crossref_record_is_answered_with_no_details():
     # A DataCite DOI (Zenodo, datasets): looked up, none listed.
-    assert await lookup_with(Services(crossref=404)) == ([], None)
+    assert await lookup_with(Services(crossref=404)) == ([], None, "", "")
 
 
 @pytest.mark.parametrize("answer", [503, "network", b"<html>not json"])

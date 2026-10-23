@@ -46,7 +46,10 @@ _running: set[str] = set()
 
 
 def needs_lookup(document: Document) -> bool:
-    return document.authors is None and bool(document.arxiv_id or document.doi)
+    """Never looked up: authors, or (since specs/014-paper-library) the
+    abstract, still unknown. "" means looked up and there was none."""
+    unknown = document.authors is None or document.abstract is None
+    return unknown and bool(document.arxiv_id or document.doi)
 
 
 def _now() -> float:
@@ -90,10 +93,22 @@ async def fill_missing_details(documents: list[Document]) -> None:
         logger.warning("Details lookup stopped after %ss; %d paper(s) left", LOOKUP_SECONDS, left)
 
 
-def _apply(document: Document, authors: list[dict[str, str]], year: int | None) -> None:
-    document.authors = authors
+def _apply(
+    document: Document,
+    authors: list[dict[str, str]],
+    year: int | None,
+    venue: str | None = "",
+    abstract: str | None = "",
+) -> None:
+    """Fill what's unknown; never overwrite what's known or was entered."""
+    if document.authors is None:
+        document.authors = authors
     if document.year is None:
         document.year = year
+    if document.venue is None:
+        document.venue = venue or ""
+    if document.abstract is None:
+        document.abstract = abstract or ""
 
 
 async def _fill(eligible: list[Document]) -> None:
@@ -108,7 +123,13 @@ async def _fill(eligible: list[Document]) -> None:
             for document in from_arxiv:
                 details = found.get(unversioned(document.arxiv_id))
                 if details is not None:
-                    _apply(document, details.authors or [], details.year)
+                    _apply(
+                        document,
+                        details.authors or [],
+                        details.year,
+                        details.venue,
+                        details.abstract,
+                    )
                 elif document.doi:
                     from_crossref.append(document)  # arXiv doesn't know it
                 else:
@@ -123,6 +144,29 @@ async def _fill(eligible: list[Document]) -> None:
             _apply(document, *result)
 
     await asyncio.gather(*(one(d) for d in from_crossref))
+
+
+def paper_lookup_running(document_id: uuid.UUID) -> bool:
+    return f"paper:{document_id}" in _running
+
+
+async def retry_paper_in_background(
+    document_id: uuid.UUID, session_factory: SessionFactory
+) -> None:
+    """One paper's missing details, looked up after the response that
+    scheduled it (a library paper opened, specs/014-paper-library)."""
+    key = f"paper:{document_id}"
+    _running.add(key)
+    try:
+        async with session_factory() as session:
+            document = await session.get(Document, document_id)
+            if document is not None:
+                await fill_missing_details([document])
+                await session.commit()
+    except Exception:
+        logger.exception("Background details lookup failed for paper %s", document_id)
+    finally:
+        _running.discard(key)
 
 
 async def retry_in_background(

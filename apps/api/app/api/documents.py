@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -17,11 +17,18 @@ from app.api.lookups import (
     project_ids_for,
     rows_for,
 )
+from app.articles.details_lookup import (
+    due_for_retry,
+    mark_tried,
+    paper_lookup_running,
+    retry_paper_in_background,
+)
 from app.config import get_settings
 from app.db.qdrant import delete_document_points
 from app.db.redis import get_arq_pool
-from app.db.session import get_session
-from app.ingestion.arxiv import unversioned
+from app.db.session import get_session, get_session_factory
+from app.ingestion.arxiv import parse_arxiv_id, unversioned
+from app.ingestion.doi import split_doi
 from app.ingestion.importer import (
     ImportFailed,
     download_import,
@@ -80,10 +87,20 @@ def to_summary(document: Document, project_ids: list[uuid.UUID]) -> DocumentSumm
     )
 
 
-def to_detail(document: Document, project_ids: list[uuid.UUID]) -> DocumentDetail:
+def to_detail(
+    document: Document, project_ids: list[uuid.UUID], category_ids: list[uuid.UUID] | None = None
+) -> DocumentDetail:
     return DocumentDetail(
         id=document.id,
         project_ids=project_ids,
+        authors=document.authors,
+        year=document.year,
+        venue=document.venue,
+        abstract=document.abstract,
+        doi=document.doi,
+        arxiv_id=document.arxiv_id,
+        created_at=document.created_at,
+        category_ids=category_ids or [],
         title=document.title,
         ingestion_status=document.ingestion_status,
         page_count=document.page_count,
@@ -103,6 +120,8 @@ async def store_and_enqueue(
     doi: str | None = None,
     authors: list[dict[str, str]] | None = None,
     year: int | None = None,
+    venue: str | None = None,
+    abstract: str | None = None,
     content_sha256: str | None = None,
 ) -> DocumentSummary | JSONResponse:
     settings = get_settings()
@@ -146,6 +165,8 @@ async def store_and_enqueue(
         doi=doi,
         authors=authors,
         year=year,
+        venue=venue,
+        abstract=abstract,
         content_sha256=content_sha256 or sha256(file_bytes).hexdigest(),
     )
     session.add(document)
@@ -324,6 +345,8 @@ async def _import_from_reference(
         doi=paper.doi,
         authors=paper.authors,
         year=paper.year,
+        venue=paper.venue,
+        abstract=paper.abstract,
         content_sha256=digest,
     )
     if isinstance(stored, DocumentSummary) and paper.note:
@@ -348,12 +371,28 @@ def _estimate_page_count(file_bytes: bytes, filename: str) -> int:
 
 
 @router.get("/{document_id}")
-async def get_document_detail(document_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
+async def get_document_detail(
+    document_id: uuid.UUID,
+    background_tasks: BackgroundTasks,
+    session: AsyncSession = Depends(get_session),
+    session_factory=Depends(get_session_factory),
+):
     document = await get_document_or_404(session, document_id)
     document.last_opened_at = datetime.now(timezone.utc)
     await session.commit()
     await session.refresh(document)
-    return to_detail(document, await project_ids_for(session, document.id))
+    links = await rows_for(session, PaperCategory, "document_id", document.id)
+    categories = [row.category_id for row in links]
+    detail = to_detail(document, await project_ids_for(session, document.id), categories)
+    # Details never looked up (an import from before spec 014, or arXiv
+    # throttled at import) are looked up after this response.
+    due = due_for_retry([document])
+    if due:
+        mark_tried(due)
+        background_tasks.add_task(retry_paper_in_background, document.id, session_factory)
+    if due or paper_lookup_running(document.id):
+        detail.lookup_pending = True
+    return detail
 
 
 @router.get("/{document_id}/file")
@@ -462,9 +501,48 @@ async def update_document_details(
     body: DocumentDetailsPatch,
     session: AsyncSession = Depends(get_session),
 ):
-    """Rename a paper, or set its authors and year by hand (FR-008)."""
+    """Rename a paper, or set its authors and year by hand (FR-008), or
+    its venue, abstract, DOI and arXiv ID (specs/014-paper-library, FR-012)."""
     document = await get_document_or_404(session, document_id)
     sent = body.model_fields_set
+
+    texts: dict[str, str] = {}
+    for field, limit in (("venue", 300), ("abstract", 10000)):
+        if field in sent:
+            value = " ".join((getattr(body, field) or "").split())
+            if len(value) > limit:
+                return _invalid(f"invalid_{field}", f"Keep the {field} under {limit} characters.")
+            texts[field] = value
+
+    identifiers: dict[str, str | None] = {}
+    if "doi" in sent:
+        raw = (body.doi or "").strip()
+        doi = split_doi(raw) if raw else None
+        if raw and doi is None:
+            return _invalid(
+                "invalid_doi", "That isn't a DOI. A DOI looks like 10.1038/nature14539."
+            )
+        identifiers["doi"] = doi.lower() if doi else None
+    if "arxiv_id" in sent:
+        raw = (body.arxiv_id or "").strip()
+        parsed = parse_arxiv_id(raw) if raw else None
+        if raw and parsed is None:
+            return _invalid(
+                "invalid_arxiv_id", "That isn't an arXiv ID. One looks like 1706.03762."
+            )
+        identifiers["arxiv_id"] = unversioned(parsed) if parsed else None
+    clash = await find_duplicate(session, identifiers.get("arxiv_id"), identifiers.get("doi"))
+    if clash is not None and clash.id != document.id:
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "identifier_in_use",
+                "message": (
+                    f"\u201c{clash.title}\u201d in your library already has that identifier."
+                ),
+                "document_id": str(clash.id),
+            },
+        )
 
     title = None
     if "title" in sent:
@@ -494,6 +572,8 @@ async def update_document_details(
         document.authors = authors
     if "year" in sent:
         document.year = body.year
+    for field, value in {**texts, **identifiers}.items():
+        setattr(document, field, value)
     await session.commit()
     await session.refresh(document)
     return to_summary(document, await project_ids_for(session, document.id))

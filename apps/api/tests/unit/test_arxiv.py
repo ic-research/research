@@ -298,7 +298,8 @@ async def test_an_entry_with_no_authors_or_date_is_answered_but_empty():
     ) as c:
         _, details = await fetch_arxiv_pdf("1706.03762", client=c, resolve=public)
     # [] (answered, none listed), not None (unknown).
-    assert details == ArxivDetails(title="Bare", authors=[], year=None)
+    # Answered without an abstract or a journal reference: "" for both.
+    assert details == ArxivDetails(title="Bare", authors=[], year=None, abstract="", venue="")
 
 
 def lookup_client(respond, requests: list[httpx.Request]):
@@ -323,6 +324,9 @@ async def test_a_batch_lookup_asks_once_for_every_paper():
         title="String Junctions and Their Duals in Heterotic String Theory",
         authors=[{"family": "Imamura", "given": "Yosuke"}],
         year=1999,
+        # The recorded entry's <summary> and <arxiv:journal_ref> (spec 014).
+        abstract="(abstract removed from fixture)",
+        venue="Prog.Theor.Phys.101:1155-1164,1999",
     )
     assert found["1706.03762"].year == 2017
 

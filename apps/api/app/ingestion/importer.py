@@ -81,9 +81,11 @@ class ImportPlan:
     doi: str | None
     title: str | None = None
     candidates: list[PdfCandidate] = field(default_factory=list)
-    # The published version's, from CrossRef (specs/011, FR-006).
+    # The published version's, from CrossRef (specs/011, FR-006; spec 014).
     authors: list[dict[str, str]] | None = None
     year: int | None = None
+    venue: str | None = None
+    abstract: str | None = None
     # A direct PDF link (source "url").
     pdf_url: str | None = None
 
@@ -100,6 +102,9 @@ class ImportedPaper:
     # For author-year citations (specs/011, FR-006): None when unknown.
     authors: list[dict[str, str]] | None = None
     year: int | None = None
+    # For the library's details (specs/014): None when unknown, "" when none.
+    venue: str | None = None
+    abstract: str | None = None
 
 
 def parse_import_reference(raw: str) -> ImportReference | None:
@@ -158,6 +163,8 @@ async def resolve_import(reference: ImportReference) -> ImportPlan:
         candidates=resolution.candidates,
         authors=resolution.authors,
         year=resolution.year,
+        venue=resolution.venue,
+        abstract=resolution.abstract,
     )
 
 
@@ -213,6 +220,8 @@ async def _download_arxiv(arxiv_id: str, doi: str | None) -> ImportedPaper:
         doi,
         authors=details.authors,
         year=details.year,
+        venue=details.venue,
+        abstract=details.abstract,
     )
 
 
@@ -238,6 +247,8 @@ async def _download_doi(plan: ImportPlan) -> ImportedPaper:
             note=PREPRINT_NOTE if candidate.preprint else None,
             authors=plan.authors,
             year=plan.year,
+            venue=plan.venue,
+            abstract=plan.abstract,
         )
 
     if plan.arxiv_id is not None:
@@ -264,6 +275,9 @@ async def _download_doi(plan: ImportPlan) -> ImportedPaper:
                 note=PREPRINT_NOTE,
                 authors=details.authors if preprint else plan.authors,
                 year=details.year if preprint else plan.year,
+                # The published version's venue still names where it appeared.
+                venue=plan.venue or (details.venue if preprint else None),
+                abstract=(details.abstract if preprint else None) or plan.abstract,
             )
 
     nothing_tried = not plan.candidates and plan.arxiv_id is None

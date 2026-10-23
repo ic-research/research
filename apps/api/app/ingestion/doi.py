@@ -150,6 +150,10 @@ class DoiResolution:
     title: str | None = None
     authors: list[dict[str, str]] | None = None
     year: int | None = None
+    # CrossRef's journal or proceedings title, and its abstract as plain
+    # text (specs/014-paper-library): "" when it has none, None without a record.
+    venue: str | None = None
+    abstract: str | None = None
     candidates: list[PdfCandidate] = field(default_factory=list)
     preprint_arxiv_id: str | None = None
 
@@ -246,6 +250,26 @@ def _crossref_year(message: dict) -> int | None:
     return None
 
 
+def _crossref_venue(message: dict) -> str:
+    """The journal or proceedings, longest name first (CrossRef lists the
+    full name and abbreviations)."""
+    names = [n for n in message.get("container-title") or [] if isinstance(n, str) and n.strip()]
+    return " ".join(max(names, key=len).split()) if names else ""
+
+
+_JATS_TAG = re.compile(r"<[^>]+>")
+
+
+def _crossref_abstract(message: dict) -> str:
+    """CrossRef abstracts are JATS XML: tags removed, a leading "Abstract"
+    heading dropped, entities decoded, whitespace collapsed."""
+    raw = message.get("abstract")
+    if not isinstance(raw, str):
+        return ""
+    text = " ".join(html.unescape(_JATS_TAG.sub(" ", raw)).split())
+    return re.sub(r"^abstract[:.]?\s+", "", text, flags=re.IGNORECASE)
+
+
 def _crossref_pdf_links(message: dict) -> list[str]:
     urls = []
     for link in message.get("link") or []:
@@ -269,11 +293,12 @@ def _unpaywall_locations(record: dict) -> list[tuple[str, bool]]:
 
 async def lookup_crossref_details(
     doi: str, *, client: httpx.AsyncClient | None = None
-) -> tuple[list[dict[str, str]], int | None] | None:
-    """(authors, year) from CrossRef alone, for papers imported before
-    their authors were stored (specs/011-author-year-citations, FR-007).
-    ([], None) when CrossRef has no record of the DOI (it answered); None
-    when it couldn't be reached, which is worth retrying later."""
+) -> tuple[list[dict[str, str]], int | None, str, str] | None:
+    """(authors, year, venue, abstract) from CrossRef alone, for papers
+    imported before these were stored (specs/011-author-year-citations,
+    FR-007; specs/014-paper-library). ([], None, "", "") when CrossRef has
+    no record of the DOI (it answered); None when it couldn't be reached,
+    which is worth retrying later."""
     if client is None:
         async with httpx.AsyncClient(
             timeout=httpx.Timeout(20.0, connect=10.0),
@@ -286,8 +311,13 @@ async def lookup_crossref_details(
         return None
     message = crossref.get("message") if isinstance(crossref, dict) else None
     if not isinstance(message, dict):
-        return [], None
-    return _crossref_authors(message), _crossref_year(message)
+        return [], None, "", ""
+    return (
+        _crossref_authors(message),
+        _crossref_year(message),
+        _crossref_venue(message),
+        _crossref_abstract(message),
+    )
 
 
 async def resolve_doi(
@@ -342,6 +372,8 @@ async def _resolve(doi: str, client: httpx.AsyncClient, email: str | None) -> Do
         preprint_arxiv_id=_arxiv_preprint(message) if message else None,
         authors=_crossref_authors(message) if message else None,
         year=_crossref_year(message) if message else None,
+        venue=_crossref_venue(message) if message else None,
+        abstract=_crossref_abstract(message) if message else None,
     )
     unpaywall_locations = _unpaywall_locations(record) if record else []
     published = [
