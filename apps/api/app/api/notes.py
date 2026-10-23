@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agents.note_extender.graph import run_note_extender
-from app.api.lookups import first_for, get_document_or_404, get_project_or_404
+from app.api.lookups import first_for, get_document_or_404, get_project_or_404, is_in_project
 from app.db.session import get_session
 from app.models.note import Note
 from app.models.note_proposal import NoteProposal
@@ -82,7 +82,7 @@ async def quote_into_notes(
     — the only place a SourceExcerpt is ever created (specs/007)."""
     await get_project_or_404(session, project_id)
     document = await get_document_or_404(session, body.document_id)
-    if document.project_id != project_id:
+    if not await is_in_project(session, project_id, document.id):
         raise HTTPException(status_code=404, detail="Document not found in this project")
 
     block = _format_quote_block(body.quoted_text)

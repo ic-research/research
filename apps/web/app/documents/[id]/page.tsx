@@ -12,7 +12,9 @@ export default function LegacyDocumentRedirect() {
   useEffect(() => {
     getDocument(params.id)
       .then((document) => {
-        router.replace(`/projects/${document.project_id}?paper=${document.id}`);
+        // Its first project, until the library has its own page for it (spec 014, T012).
+        const project = document.project_ids[0];
+        router.replace(project ? `/projects/${project}?paper=${document.id}` : "/");
       })
       .catch(() => {
         router.replace("/");

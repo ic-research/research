@@ -124,11 +124,11 @@ def vector_deletions(monkeypatch):
     of the real call, so no test reaches the real vector store when papers are
     deleted. Returns the list of document ids whose vectors were removed."""
     from app.api import documents as documents_module
-    from app.api import projects as projects_module
     from app.ingestion import job as job_module
 
+    # Deleting a project no longer deletes its papers (specs/014-paper-library).
     deleted: list = []
-    for module in (documents_module, projects_module, job_module):
+    for module in (documents_module, job_module):
         monkeypatch.setattr(module, "delete_document_points", deleted.append)
     return deleted
 

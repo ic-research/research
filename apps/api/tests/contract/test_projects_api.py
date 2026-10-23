@@ -30,23 +30,27 @@ async def test_rename_and_get_project(client, fake_session):
     assert body["documents"][0]["title"] == "Paper A"
 
 
-async def test_delete_project_removes_notes_and_articles(client, fake_session, monkeypatch):
-    from app.api import documents as documents_module
+async def test_delete_project_removes_notes_and_articles_but_keeps_its_papers(
+    client, fake_session, vector_deletions
+):
     from app.models.project import Project
+    from app.models.project_paper import ProjectPaper
 
     project = make_project(fake_session, title="To remove")
     document = make_document(fake_session, project)
     fake_session.add(Note(project_id=project.id, content="Keep? No."))
     fake_session.add(Article(project_id=project.id, title="Draft", content="Body"))
 
-    monkeypatch.setattr(documents_module, "delete_document_points", lambda document_id: None)
-
     response = await client.delete(f"/api/projects/{project.id}")
     assert response.status_code == 204
     assert await fake_session.get(Project, project.id) is None
-    assert await fake_session.get(type(document), document.id) is None
     assert not any(isinstance(obj, Note) for obj in fake_session._objects.values())
     assert not any(isinstance(obj, Article) for obj in fake_session._objects.values())
+    # The paper stays in the library, with its vectors; only the membership goes
+    # (specs/014-paper-library, FR-005).
+    assert await fake_session.get(type(document), document.id) is document
+    assert not any(isinstance(obj, ProjectPaper) for obj in fake_session._objects.values())
+    assert vector_deletions == []
 
 
 async def test_unknown_project_returns_404(client):

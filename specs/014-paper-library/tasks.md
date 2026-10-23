@@ -40,12 +40,38 @@
       - Papers, highlights (0), chat turns and articles are unchanged, and the article still cites the paper.
       - The copy was dropped. The real database is still at `0016`.
     - **Suite:** 983 passed.
-- [ ] T003 Memberships everywhere (FR-004, FR-005, FR-006; decisions 1, 2 and 4):
+- [x] T003 Memberships everywhere (FR-004, FR-005, FR-006; decisions 1, 2 and 4):
   - **Lookups:** `documents_for_project` via `project_paper`, plus `projects_for_document`, `add_to_project` and `remove_from_project`.
   - **Schemas:** `project_ids` in place of `project_id`.
   - **Callers:** notes quoting checks membership; the desk counts through memberships; ingestion and rebuild stop writing the `project_id` payload.
   - **Deleting:** `DELETE /projects/{pid}/papers/{id}` removes the membership. `DELETE /documents/{id}` deletes everywhere. Deleting a project keeps its papers.
   - **Tests:** the existing suite updated to memberships. New contract tests: remove keeps the paper; delete everywhere; project deletion keeps papers; Chat readiness and citations through memberships.
+  - **Done 2026-10-23.**
+    - **Migration `0018`:** drops `document.project_id` (index, foreign key, column). The downgrade restores it, nullable, from each paper's oldest membership.
+    - **Lookups:**
+      - `documents_for_project` reads `project_paper`.
+      - New: `project_ids_for`, `project_ids_by_document` (one query, for lists), `is_in_project`, and `add_to_project`/`remove_from_project` (idempotent, not committed).
+    - **Readers moved:**
+      - `DocumentSummary` and `DocumentDetail` carry `project_ids` (oldest first);
+      - an upload in a project adds the paper's membership;
+      - notes quoting checks membership;
+      - the desk total counts each library paper once (per-project counts through memberships);
+      - ingestion and rebuild no longer write the Qdrant `project_id` payload (nothing read it);
+      - search groups papers and passages by the paper's first project for now (T004 replaces this with the Library group);
+      - the web types use `project_ids`, and the old `/documents/{id}` links go to the first project (T012 points them at the library).
+    - **Deleting:**
+      - `DELETE /projects/{pid}/papers/{id}` removes only that membership (404 when the paper isn't in the project).
+      - `DELETE /documents/{id}` also removes memberships, category links and the paper's note. The database cascades these, and they're listed so every session sees them go.
+      - Deleting a project removes its memberships and keeps its papers and their vectors.
+    - **Tests:**
+      - the fixtures and the ingestion race tests are updated (project deletion now removes no vectors);
+      - `tests/factories.project_id_of()` replaces `document.project_id` in tests;
+      - 11 new contract tests in `test_project_papers_api.py`: removing keeps the paper everywhere else and leaves the project's other papers; delete everywhere; project deletion keeping papers; `project_ids`; Chat ready via membership only; quoting needing membership; a citation reading as removed once its paper leaves the project; the desk counting once; vectors without a project.
+    - **Mutation checks:** 8 rules, all caught (a project listing every paper, removal taking the project's other papers, project deletion deleting papers, deletion leaving links, quoting from any paper, the desk counting per project, the detail without projects, an upload without membership). "Removal takes the others" was missed until the two-paper test was added.
+    - **Database checks:**
+      - `0018` round-tripped on a throwaway database, with `alembic check` clean;
+      - on a fresh copy of the real database, `0017` → `0018`: the column is gone, CAT-Q's paper is still a member of CAT-Q, and counts are unchanged. The copy was dropped.
+    - **Suites:** backend 994, e2e 176/176, and `tsc` clean.
 - [ ] T004 Search's Library group (decision 5): papers and passages appear once, in a group with `project: null`. Projects' groups keep projects, notes and drafts. Tests in the search suites are updated and extended: a paper in two projects appears once, and a paper in no project is found.
 
 ## Library API (User Story 1)

@@ -3,7 +3,7 @@ import uuid
 
 from app.models.chat_turn import ChatTurn, ChatTurnStatus
 from app.models.document import IngestionStatus
-from tests.factories import make_document, make_project
+from tests.factories import make_document, make_project, project_id_of
 
 
 def _make_ready_project(fake_session):
@@ -28,7 +28,7 @@ async def test_chat_returns_complete_event_and_persists_turn(client, fake_sessio
     monkeypatch.setattr(chat_module, "run_explainer", fake_run_explainer)
 
     response = await client.post(
-        f"/api/projects/{document.project_id}/chat",
+        f"/api/projects/{project_id_of(fake_session, document)}/chat",
         json={"question": "What is self-attention?", "selected_text": None, "focused_document_id": str(document.id)},
     )
 
@@ -41,7 +41,7 @@ async def test_chat_returns_complete_event_and_persists_turn(client, fake_sessio
     assert len(turns) == 1
     assert turns[0].status.value == "complete"
     assert turns[0].answer is not None
-    assert turns[0].project_id == document.project_id
+    assert turns[0].project_id == project_id_of(fake_session, document)
     assert turns[0].focused_document_id == document.id
 
 
@@ -56,7 +56,7 @@ async def test_chat_returns_error_event_and_marks_turn_failed(client, fake_sessi
     monkeypatch.setattr(chat_module, "run_explainer", fake_run_explainer)
 
     response = await client.post(
-        f"/api/projects/{document.project_id}/chat",
+        f"/api/projects/{project_id_of(fake_session, document)}/chat",
         json={"question": "What is self-attention?"},
     )
 
@@ -82,7 +82,7 @@ async def test_chat_rejects_when_no_paper_is_ready(client, fake_session):
 async def test_get_chat_history_returns_persisted_turns(client, fake_session):
     document = _make_ready_project(fake_session)
     chat_turn = ChatTurn(
-        project_id=document.project_id,
+        project_id=project_id_of(fake_session, document),
         focused_document_id=document.id,
         question="What is attention?",
         answer="An answer.",
@@ -93,7 +93,7 @@ async def test_get_chat_history_returns_persisted_turns(client, fake_session):
     fake_session.add(chat_turn)
     await fake_session.refresh(chat_turn)
 
-    response = await client.get(f"/api/projects/{document.project_id}/chat")
+    response = await client.get(f"/api/projects/{project_id_of(fake_session, document)}/chat")
 
     assert response.status_code == 200
     body = response.json()
@@ -114,7 +114,7 @@ async def test_chat_rejects_empty_text_without_image(client, fake_session):
     document = _make_ready_project(fake_session)
 
     response = await client.post(
-        f"/api/projects/{document.project_id}/chat", json={"question": "   "}
+        f"/api/projects/{project_id_of(fake_session, document)}/chat", json={"question": "   "}
     )
 
     assert response.status_code == 422
@@ -147,7 +147,7 @@ async def test_chat_persists_image_and_exposes_it_on_history(
 
     encoded = base64.b64encode(_PNG_1X1).decode("ascii")
     response = await client.post(
-        f"/api/projects/{document.project_id}/chat",
+        f"/api/projects/{project_id_of(fake_session, document)}/chat",
         json={
             "question": "",
             "images": [
@@ -168,12 +168,12 @@ async def test_chat_persists_image_and_exposes_it_on_history(
     assert Path(turns[0].images[1]["path"]).read_bytes() == _PNG_1X1
     assert turns[0].question == ""
 
-    history = await client.get(f"/api/projects/{document.project_id}/chat")
+    history = await client.get(f"/api/projects/{project_id_of(fake_session, document)}/chat")
     assert history.status_code == 200
     row = history.json()[0]
     assert row["image_urls"] == [
-        f"/api/projects/{document.project_id}/chat/{turns[0].id}/image/0",
-        f"/api/projects/{document.project_id}/chat/{turns[0].id}/image/1",
+        f"/api/projects/{project_id_of(fake_session, document)}/chat/{turns[0].id}/image/0",
+        f"/api/projects/{project_id_of(fake_session, document)}/chat/{turns[0].id}/image/1",
     ]
     assert row["question"] == ""
 

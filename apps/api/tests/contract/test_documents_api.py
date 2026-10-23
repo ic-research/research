@@ -3,7 +3,7 @@ import io
 import uuid
 
 from app.ingestion.arxiv import ArxivDetails
-from tests.factories import make_document, make_project
+from tests.factories import make_document, make_project, project_id_of
 
 
 async def test_upload_valid_document_returns_processing(client, fake_session, monkeypatch):
@@ -21,7 +21,7 @@ async def test_upload_valid_document_returns_processing(client, fake_session, mo
     assert response.status_code == 201
     body = response.json()
     assert body["ingestion_status"] == "processing"
-    assert body["project_id"] == str(project.id)
+    assert body["project_ids"] == [str(project.id)]
     assert "id" in body
 
 
@@ -115,7 +115,7 @@ async def test_get_document_detail_returns_ready_document(client, fake_session):
     body = response.json()
     assert body["ingestion_status"] == "ready"
     assert body["page_count"] == 15
-    assert body["project_id"] == str(document.project_id)
+    assert body["project_ids"] == [str(project_id_of(fake_session, document))]
 
 
 async def test_get_document_file_available_while_processing(client, fake_session, tmp_path, monkeypatch):
@@ -189,10 +189,10 @@ async def test_delete_document_keeps_project_notes_chat_and_article(client, fake
     from app.models.pdf_highlight import PdfHighlight
 
     document = make_document(fake_session)
-    note = Note(project_id=document.project_id, content="A note.")
+    note = Note(project_id=project_id_of(fake_session, document), content="A note.")
     fake_session.add(note)
-    fake_session.add(Article(project_id=document.project_id, title="Draft", content="Body."))
-    fake_session.add(ChatTurn(project_id=document.project_id, focused_document_id=document.id, question="What is attention?"))
+    fake_session.add(Article(project_id=project_id_of(fake_session, document), title="Draft", content="Body."))
+    fake_session.add(ChatTurn(project_id=project_id_of(fake_session, document), focused_document_id=document.id, question="What is attention?"))
     fake_session.add(
         ChunkRef(
             document_id=document.id,

@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.lookups import project_ids_by_document
 from app.db.qdrant import get_qdrant_client
 from app.models.document import Document
 from app.providers.embeddings import build_embeddings
@@ -142,12 +143,14 @@ async def search_meaning(session: AsyncSession, query: str) -> list[PassageHit]:
         str(document.id): document
         for document in (await session.execute(select(Document))).scalars().all()
     }
+    memberships = await project_ids_by_document(session)
+    first_project = {str(document_id): ids[0] for document_id, ids in memberships.items()}
     hits: list[PassageHit] = []
     per_paper: dict[str, int] = {}
     for point in sorted(response.points, key=lambda p: p.score, reverse=True):
         payload = point.payload or {}
         document = documents.get(str(payload.get("document_id")))
-        if document is None:
+        if document is None or str(document.id) not in first_project:
             continue  # an orphaned passage from a deleted paper (FR-005)
         key = str(document.id)
         if per_paper.get(key, 0) >= PASSAGES_PER_PAPER:
@@ -156,7 +159,7 @@ async def search_meaning(session: AsyncSession, query: str) -> list[PassageHit]:
         text = plain_text(payload.get("text"))
         hits.append(
             PassageHit(
-                project_id=document.project_id,
+                project_id=first_project[str(document.id)],
                 document_id=document.id,
                 title=document.title,
                 source_filename=document.source_filename,

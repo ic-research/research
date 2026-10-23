@@ -12,7 +12,8 @@ export default function LegacyWriteRedirect() {
   useEffect(() => {
     getDocument(params.id)
       .then((document) => {
-        router.replace(`/projects/${document.project_id}/write`);
+        const project = document.project_ids[0];
+        router.replace(project ? `/projects/${project}/write` : "/");
       })
       .catch(() => {
         router.replace("/");

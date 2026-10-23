@@ -158,7 +158,6 @@ async def test_a_failed_ingestion_keeps_no_vectors(
 def ordering(fake_session, monkeypatch, vector_deletions):
     """Records commits and vector removals in the order they happen."""
     from app.api import documents as documents_module
-    from app.api import projects as projects_module
 
     events: list = []
     real_commit = fake_session.commit
@@ -173,7 +172,6 @@ def ordering(fake_session, monkeypatch, vector_deletions):
 
     monkeypatch.setattr(fake_session, "commit", commit)
     monkeypatch.setattr(documents_module, "delete_document_points", remove_vectors)
-    monkeypatch.setattr(projects_module, "delete_document_points", remove_vectors)
     return events
 
 
@@ -188,19 +186,16 @@ async def test_deleting_a_paper_removes_its_vectors_after_the_commit(
     assert ordering == ["commit", ("vectors", document.id)]
 
 
-async def test_deleting_a_project_removes_every_papers_vectors_after_the_commit(
-    client, fake_session, ordering
-):
+async def test_deleting_a_project_keeps_its_papers_vectors(client, fake_session, ordering):
+    """Its papers stay in the library (specs/014-paper-library, FR-005), so
+    their vectors stay too."""
     from tests.factories import make_project
 
     project = make_project(fake_session)
-    first = make_document(fake_session, project=project)
-    second = make_document(fake_session, project=project)
+    make_document(fake_session, project=project)
+    make_document(fake_session, project=project)
 
     response = await client.delete(f"/api/projects/{project.id}")
 
     assert response.status_code == 204
-    assert ordering[0] == "commit"
-    assert sorted(ordering[1:], key=str) == sorted(
-        [("vectors", first.id), ("vectors", second.id)], key=str
-    )
+    assert ordering == ["commit"]

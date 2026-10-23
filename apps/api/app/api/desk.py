@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.lookups import documents_for_project
 from app.db.session import get_session
 from app.models.article import Article
-from app.models.document import IngestionStatus
+from app.models.document import Document, IngestionStatus
 from app.models.note import Note
 from app.models.project import Project
 from app.models.schemas import DeskProject, DeskRead
@@ -32,12 +32,15 @@ async def get_desk(session: AsyncSession = Depends(get_session)):
     notes_started = 0
     articles_drafted = 0
 
+    # The library's papers, each once, wherever they are (specs/014-paper-library).
+    library = (await session.execute(select(Document))).scalars().all()
+    papers = len(library)
+    ready = sum(1 for document in library if document.ingestion_status == IngestionStatus.READY)
+
     for project in projects:
         documents = await documents_for_project(session, project.id)
         paper_count = len(documents)
         ready_count = sum(1 for document in documents if document.ingestion_status == IngestionStatus.READY)
-        papers += paper_count
-        ready += ready_count
 
         note = notes_by_project.get(project.id)
         has_notes = bool(note and note.content.strip())

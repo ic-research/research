@@ -72,7 +72,6 @@ async def run_rebuild(session: AsyncSession, index_id: uuid.UUID) -> None:
                     store_in_index,
                     index_target,
                     document.id,
-                    document.project_id,
                     [ref.id for ref in passages],
                     [
                         Chunk(text=r.text, index=r.chunk_index, source_locator=r.source_locator)

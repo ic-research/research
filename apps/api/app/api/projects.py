@@ -1,14 +1,19 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.documents import delete_document_tree, ingest_upload, to_summary
-from app.api.lookups import documents_for_project, get_project_or_404, rows_for
-from app.db.qdrant import delete_document_points
+from app.api.documents import ingest_upload, to_summary
+from app.api.lookups import (
+    documents_for_project,
+    get_project_or_404,
+    project_ids_by_document,
+    remove_from_project,
+    rows_for,
+)
 from app.db.session import get_session
 from app.models.article import Article
 from app.models.chat_turn import ChatTurn
@@ -17,6 +22,7 @@ from app.models.note import Note
 from app.models.note_proposal import NoteProposal
 from app.models.article_proposal import ArticleProposal
 from app.models.project import Project
+from app.models.project_paper import ProjectPaper
 from app.models.schemas import (
     DocumentSummary,
     ProjectCreate,
@@ -76,12 +82,15 @@ async def get_project(project_id: uuid.UUID, session: AsyncSession = Depends(get
     await session.refresh(project)
     documents = await documents_for_project(session, project.id)
     documents.sort(key=lambda item: item.created_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
+    by_document = await project_ids_by_document(session)
     return ProjectDetail(
         id=project.id,
         title=project.title,
         created_at=project.created_at,
         last_opened_at=project.last_opened_at,
-        documents=[to_summary(document) for document in documents],
+        documents=[
+            to_summary(document, by_document.get(document.id, [])) for document in documents
+        ],
     )
 
 
@@ -112,12 +121,21 @@ async def rename_project(
 @router.delete("/{project_id}", status_code=204)
 async def delete_project(project_id: uuid.UUID, session: AsyncSession = Depends(get_session)):
     project = await get_project_or_404(session, project_id)
-    document_ids = [document.id for document in await documents_for_project(session, project.id)]
     await _delete_project_tree(session, project)
     await session.commit()
-    # Vectors go after the commit, as for a single paper (delete_document_tree).
-    for document_id in document_ids:
-        delete_document_points(document_id)
+    return Response(status_code=204)
+
+
+@router.delete("/{project_id}/papers/{document_id}", status_code=204)
+async def remove_project_paper(
+    project_id: uuid.UUID, document_id: uuid.UUID, session: AsyncSession = Depends(get_session)
+):
+    """Take a paper out of this project only: it stays in the library, in any
+    other project, with its highlights and notes (specs/014, FR-004)."""
+    await get_project_or_404(session, project_id)
+    if not await remove_from_project(session, project_id, document_id):
+        raise HTTPException(status_code=404, detail="Paper not found in this project")
+    await session.commit()
     return Response(status_code=204)
 
 
@@ -126,7 +144,8 @@ async def list_project_documents(project_id: uuid.UUID, session: AsyncSession = 
     await get_project_or_404(session, project_id)
     documents = await documents_for_project(session, project_id)
     documents.sort(key=lambda item: item.created_at or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
-    return [to_summary(document) for document in documents]
+    by_document = await project_ids_by_document(session)
+    return [to_summary(document, by_document.get(document.id, [])) for document in documents]
 
 
 @router.post("/{project_id}/documents", status_code=201, response_model=DocumentSummary)
@@ -167,7 +186,8 @@ async def _delete_project_tree(session: AsyncSession, project: Project) -> None:
                 Path(image["path"]).unlink(missing_ok=True)
         await session.delete(turn)
 
-    for document in await documents_for_project(session, project.id):
-        await delete_document_tree(session, document)
+    # Its papers stay in the library: only its memberships go (spec 014, FR-005).
+    for row in await rows_for(session, ProjectPaper, "project_id", project.id):
+        await session.delete(row)
 
     await session.delete(project)

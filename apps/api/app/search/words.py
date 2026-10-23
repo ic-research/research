@@ -18,6 +18,7 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.api.lookups import project_ids_by_document
 from app.models.article import Article
 from app.models.document import Document
 from app.models.note import Note
@@ -78,15 +79,19 @@ async def search_words(session: AsyncSession, query: str) -> WordResults:
             )
 
     papers_by_project: dict[uuid.UUID, list[WordHit]] = {}
+    first_project = {
+        document_id: ids[0] for document_id, ids in (await project_ids_by_document(session)).items()
+    }
     for document in sorted(await _all(session, Document), key=_newest_first, reverse=True):
-        if document.project_id not in projects:
+        project_id = first_project.get(document.id)
+        if project_id not in projects:
             continue
         match = match_text(document.title, query)
         if match:
-            papers_by_project.setdefault(document.project_id, []).append(
+            papers_by_project.setdefault(project_id, []).append(
                 WordHit(
                     "paper",
-                    document.project_id,
+                    project_id,
                     match.snippet,
                     match.highlights,
                     match.match_count,

@@ -77,7 +77,6 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
             chunk_ids, written = await embed_and_store_chunks(
                 doc_id,
                 chunks,
-                project_id=document.project_id,
                 targets=[target(index) for index in indexes],
             )
             points_written = bool(chunk_ids)

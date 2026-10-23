@@ -9,7 +9,12 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.lookups import documents_for_project, get_document_or_404, rows_for
+from app.api.lookups import (
+    documents_for_project,
+    get_document_or_404,
+    project_ids_for,
+    rows_for,
+)
 from app.config import get_settings
 from app.db.qdrant import delete_document_points
 from app.db.redis import get_arq_pool
@@ -24,10 +29,13 @@ from app.ingestion.importer import (
     within,
 )
 from app.models.chat_turn import ChatTurn
+from app.models.category import PaperCategory
 from app.models.chunk_ref import ChunkRef
 from app.models.document import Document, IngestionStatus
+from app.models.paper_note import PaperNote
 from app.models.pdf_highlight import PdfHighlight
 from app.models.project import Project
+from app.models.project_paper import ProjectPaper
 from app.models.schemas import (
     Author,
     DocumentDetail,
@@ -58,10 +66,10 @@ async def enqueue_ingestion_job(document_id: uuid.UUID, file_bytes: bytes, filen
     await pool.enqueue_job("run_ingestion", str(document_id), file_bytes, filename)
 
 
-def to_summary(document: Document) -> DocumentSummary:
+def to_summary(document: Document, project_ids: list[uuid.UUID]) -> DocumentSummary:
     return DocumentSummary(
         id=document.id,
-        project_id=document.project_id,
+        project_ids=project_ids,
         title=document.title,
         ingestion_status=document.ingestion_status,
         last_opened_at=document.last_opened_at,
@@ -70,10 +78,10 @@ def to_summary(document: Document) -> DocumentSummary:
     )
 
 
-def to_detail(document: Document) -> DocumentDetail:
+def to_detail(document: Document, project_ids: list[uuid.UUID]) -> DocumentDetail:
     return DocumentDetail(
         id=document.id,
-        project_id=document.project_id,
+        project_ids=project_ids,
         title=document.title,
         ingestion_status=document.ingestion_status,
         page_count=document.page_count,
@@ -87,7 +95,7 @@ async def store_and_enqueue(
     file_bytes: bytes,
     filename: str,
     title: str,
-    project_id: uuid.UUID,
+    project_id: uuid.UUID | None,
     *,
     arxiv_id: str | None = None,
     doi: str | None = None,
@@ -126,7 +134,6 @@ async def store_and_enqueue(
         )
 
     document = Document(
-        project_id=project_id,
         title=title,
         source_filename=filename,
         file_size_bytes=len(file_bytes),
@@ -138,6 +145,10 @@ async def store_and_enqueue(
         year=year,
     )
     session.add(document)
+    if project_id is not None:
+        # Added in a project: in the library and in that project (spec 014).
+        await session.flush()
+        session.add(ProjectPaper(project_id=project_id, document_id=document.id))
     await session.commit()
     await session.refresh(document)
 
@@ -146,7 +157,7 @@ async def store_and_enqueue(
     file_path.write_bytes(file_bytes)
 
     await enqueue_ingestion_job(document.id, file_bytes, filename)
-    return to_summary(document)
+    return to_summary(document, [project_id] if project_id else [])
 
 
 async def find_duplicate(
@@ -283,7 +294,7 @@ async def get_document_detail(document_id: uuid.UUID, session: AsyncSession = De
     document.last_opened_at = datetime.now(timezone.utc)
     await session.commit()
     await session.refresh(document)
-    return to_detail(document)
+    return to_detail(document, await project_ids_for(session, document.id))
 
 
 @router.get("/{document_id}/file")
@@ -426,7 +437,7 @@ async def update_document_details(
         document.year = body.year
     await session.commit()
     await session.refresh(document)
-    return to_summary(document)
+    return to_summary(document, await project_ids_for(session, document.id))
 
 
 @router.delete("/{document_id}", status_code=204)
@@ -451,9 +462,10 @@ def _purge_document_files(document: Document) -> None:
 
 
 async def delete_document_tree(session: AsyncSession, document: Document) -> None:
-    """Drop files, highlights, and chunks for this paper.
+    """Delete this paper everywhere: files, highlights, chunks, its project
+    memberships, categories and notes (specs/014-paper-library, FR-005).
 
-    Notes, chat, and the article stay with the project (FR-014). Chat turns that
+    Projects' notes, chat, and articles stay (FR-014). Chat turns that
     pointed at this paper keep their text; focused_document_id is cleared.
 
     Its vectors are NOT removed here: the caller removes them with
@@ -469,6 +481,11 @@ async def delete_document_tree(session: AsyncSession, document: Document) -> Non
 
     for chunk in await rows_for(session, ChunkRef, "document_id", document.id):
         await session.delete(chunk)
+
+    # The database cascades these; listed so every session sees them go.
+    for model in (ProjectPaper, PaperCategory, PaperNote):
+        for row in await rows_for(session, model, "document_id", document.id):
+            await session.delete(row)
 
     _purge_document_files(document)
     await session.delete(document)

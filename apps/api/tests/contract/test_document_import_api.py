@@ -85,11 +85,15 @@ async def add(client, project, pasted):
 
 
 def documents_in(fake_session, project):
-    return [
-        o
+    # A project's papers are its memberships (specs/014-paper-library).
+    from app.models.project_paper import ProjectPaper
+
+    members = {
+        o.document_id
         for o in fake_session._objects.values()
-        if isinstance(o, Document) and o.project_id == project.id
-    ]
+        if isinstance(o, ProjectPaper) and o.project_id == project.id
+    }
+    return [o for o in fake_session._objects.values() if isinstance(o, Document) and o.id in members]
 
 
 async def test_an_arxiv_import_stores_its_unversioned_id(client, fake_session, network):

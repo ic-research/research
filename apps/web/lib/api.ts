@@ -12,7 +12,8 @@ export interface Author {
 
 export interface DocumentSummary {
   id: string;
-  project_id: string;
+  /** The projects it's in, oldest first; none for a library-only paper (spec 014). */
+  project_ids: string[];
   title: string;
   ingestion_status: IngestionStatus;
   last_opened_at: string | null;
@@ -26,7 +27,7 @@ export interface DocumentSummary {
 
 export interface DocumentDetail {
   id: string;
-  project_id: string;
+  project_ids: string[];
   title: string;
   ingestion_status: IngestionStatus;
   page_count: number;

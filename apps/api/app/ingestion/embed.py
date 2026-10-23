@@ -18,14 +18,13 @@ from app.search.indexes import IndexTarget
 logger = logging.getLogger("ic_research.ingestion")
 
 
-def _points(document_id, project_id, chunk_ids, chunks, vectors) -> list[PointStruct]:
+def _points(document_id, chunk_ids, chunks, vectors) -> list[PointStruct]:
     return [
         PointStruct(
             id=str(chunk_id),
             vector=vector,
             payload={
                 "document_id": str(document_id),
-                "project_id": str(project_id) if project_id else None,
                 "chunk_index": chunk.index,
                 "source_locator": chunk.source_locator,
                 # Duplicated from ChunkRef.text so the explainer's retrieve node
@@ -41,7 +40,6 @@ def _points(document_id, project_id, chunk_ids, chunks, vectors) -> list[PointSt
 def store_in_index(
     target: IndexTarget,
     document_id: uuid.UUID,
-    project_id: uuid.UUID | None,
     chunk_ids: list[uuid.UUID],
     chunks: list[Chunk],
 ) -> int:
@@ -53,7 +51,7 @@ def store_in_index(
     ensure_collection(embedding_dim=len(vectors[0]), collection_name=target.collection)
     get_qdrant_client().upsert(
         collection_name=target.collection,
-        points=_points(document_id, project_id, chunk_ids, chunks, vectors),
+        points=_points(document_id, chunk_ids, chunks, vectors),
     )
     return len(vectors[0])
 
@@ -61,7 +59,6 @@ def store_in_index(
 async def embed_and_store_chunks(
     document_id: uuid.UUID,
     chunks: list[Chunk],
-    project_id: uuid.UUID | None = None,
     targets: list[IndexTarget] | None = None,
 ) -> tuple[list[uuid.UUID], list[IndexTarget]]:
     """Embeds each chunk into every target index. Returns the chunk ids used
@@ -82,16 +79,16 @@ async def embed_and_store_chunks(
         ensure_collection(embedding_dim=len(vectors[0]))
         get_qdrant_client().upsert(
             collection_name=get_settings().qdrant_collection,
-            points=_points(document_id, project_id, chunk_ids, chunks, vectors),
+            points=_points(document_id, chunk_ids, chunks, vectors),
         )
         return chunk_ids, []
 
     active, *building = targets
-    store_in_index(active, document_id, project_id, chunk_ids, chunks)
+    store_in_index(active, document_id, chunk_ids, chunks)
     written = [active]
     for target in building:
         try:
-            store_in_index(target, document_id, project_id, chunk_ids, chunks)
+            store_in_index(target, document_id, chunk_ids, chunks)
             written.append(target)
         except Exception:  # noqa: BLE001 - the rebuild will index this paper later
             logger.warning(

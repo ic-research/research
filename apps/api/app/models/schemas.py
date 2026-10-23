@@ -53,7 +53,8 @@ class DocumentSummary(BaseModel):
     """GET /api/documents list item and the POST .../documents response body."""
 
     id: uuid.UUID
-    project_id: uuid.UUID
+    # The projects it's in, oldest first; none for a library-only paper (spec 014).
+    project_ids: list[uuid.UUID] = []
     title: str
     ingestion_status: IngestionStatus
     last_opened_at: datetime | None = None
@@ -71,7 +72,7 @@ class DocumentDetail(BaseModel):
     including while ingestion is still running (the original file is already on disk)."""
 
     id: uuid.UUID
-    project_id: uuid.UUID
+    project_ids: list[uuid.UUID] = []
     title: str
     ingestion_status: IngestionStatus
     page_count: int
