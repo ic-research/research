@@ -154,7 +154,8 @@ The detail panel's **Notes** tab holds the researcher's own notes on this paper,
 - **Papers duplicated before this feature:** papers already in two projects as two copies stay two library entries. Merging them is out of scope. New additions never duplicate (scenario 1.3).
 - **Identical files:** a file identical to one already in the library is recognised by its content, whatever its name.
 - **A paper in a project's article:** removing it from that project leaves the article's citations pointing to a paper the project no longer has. They read as removed sources for that project, as today, and the paper stays in the library.
-- **Project Chat** searches only that project's papers, as today. Cross-project search (spec 010) searches every library paper, and lists library papers in no project under the library.
+- **Project Chat** searches only that project's papers, as today.
+- **Cross-project search** (spec 010) searches every library paper, and lists papers and passages once, in a **Library** group, each opening the paper's own screen. Projects' groups keep projects, notes and drafts. A paper in two projects isn't listed twice. (Decided in the plan.)
 - **Categories** hold papers, not projects. A project isn't a category.
 - **The library's search** filters the list by title, authors and venue. The app's global search (spec 010) is unchanged and also finds library papers.
 - **Many papers:** the list stays responsive with a few thousand papers, showing them as they scroll rather than all at once.
