@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useCallback,
+  useDeferredValue,
   useEffect,
   useMemo,
   useRef,
@@ -46,6 +47,9 @@ const POLL_INTERVAL_MS = 2000;
 const SORT_STORAGE_KEY = "ic-research.library-sort";
 // Category chips on a row before "+N".
 const CHIPS_SHOWN = 3;
+// Rows rendered at first, and added each time the list's end comes near
+// (SC-005: 2,000 papers open and filter as fast as 20).
+const ROWS_AT_A_TIME = 100;
 
 function storedSort(): LibrarySort {
   try {
@@ -112,10 +116,22 @@ export function LibraryView() {
     () => (library ? papersInSelection(library.papers, selection, categories) : []),
     [library, selection, categories],
   );
+  // Typing stays responsive while the list catches up.
+  const deferredQuery = useDeferredValue(query);
   const shown = useMemo(
-    () => sortPapers(searchPapers(inSelection, query), sort),
-    [inSelection, query, sort],
+    () => sortPapers(searchPapers(inSelection, deferredQuery), sort),
+    [inSelection, deferredQuery, sort],
   );
+  // A new search, sort or category starts from the top again; adjusted during
+  // render, per React's "storing information from previous renders".
+  const listKey = `${deferredQuery}\u0000${sort}\u0000${categoryParam ?? ""}`;
+  const [rowLimit, setRowLimit] = useState(ROWS_AT_A_TIME);
+  const [limitKey, setLimitKey] = useState(listKey);
+  if (limitKey !== listKey) {
+    setLimitKey(listKey);
+    setRowLimit(ROWS_AT_A_TIME);
+  }
+  const visible = shown.length > rowLimit ? shown.slice(0, rowLimit) : shown;
   // Selected papers that still exist; a deleted one drops out.
   const selectedIds = useMemo(
     () => (library ? library.papers.filter((p) => selected.has(p.id)).map((p) => p.id) : []),
@@ -223,11 +239,11 @@ export function LibraryView() {
     <main className="h-full overflow-y-auto">
       <div
         className={`mx-auto px-6 pb-16 ${
-          populated ? "grid max-w-6xl gap-10 lg:grid-cols-[13.5rem_minmax(0,1fr)]" : "max-w-5xl"
+          populated ? "grid max-w-6xl gap-10 xl:grid-cols-[13.5rem_minmax(0,1fr)]" : "max-w-5xl"
         }`}
       >
         {populated && (
-          <aside className="sticky top-0 hidden max-h-[calc(100dvh-3.5rem)] self-start overflow-y-auto pb-6 pt-[4.75rem] lg:block">
+          <aside className="sticky top-0 hidden max-h-[calc(100dvh-3.5rem)] self-start overflow-y-auto pb-6 pt-[4.75rem] xl:block">
             {nav(true)}
           </aside>
         )}
@@ -262,7 +278,7 @@ export function LibraryView() {
                     onClear={() => setSelected(new Set())}
                   />
                 ) : (
-                  <div className="order-3 flex w-full items-center gap-2 lg:order-2 lg:w-auto">
+                  <div className="order-3 flex w-full items-center gap-2 xl:order-2 xl:w-auto">
                     <NarrowCategoryPicker title={title === "Library" ? "All papers" : title}>
                       {nav(false)}
                     </NarrowCategoryPicker>
@@ -281,7 +297,7 @@ export function LibraryView() {
                         onKeyDown={(event) => {
                           if (event.key === "Escape") setQuery("");
                         }}
-                        className="h-8 w-full rounded-md border border-input bg-card pl-8 pr-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none lg:w-56 xl:w-64 [&::-webkit-search-cancel-button]:hidden"
+                        className="h-8 w-full rounded-md border border-input bg-card pl-8 pr-2.5 text-sm text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none xl:w-64 [&::-webkit-search-cancel-button]:hidden"
                       />
                     </div>
                     <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -303,7 +319,7 @@ export function LibraryView() {
                 <button
                   type="button"
                   onClick={() => setAdding(true)}
-                  className="order-2 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background lg:order-3"
+                  className="order-2 inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background xl:order-3"
                 >
                   <Plus aria-hidden className="h-3.5 w-3.5" />
                   Add paper
@@ -342,7 +358,7 @@ export function LibraryView() {
             />
           ) : (
             <ul aria-label="Papers">
-              {shown.map((paper) => (
+              {visible.map((paper) => (
                 <PaperRow
                   key={paper.id}
                   paper={paper}
@@ -357,6 +373,9 @@ export function LibraryView() {
                   onDeleted={() => handleDeleted(paper)}
                 />
               ))}
+              {visible.length < shown.length && (
+                <MoreRows onNear={() => setRowLimit((limit) => limit + ROWS_AT_A_TIME)} />
+              )}
             </ul>
           )}
         </div>
@@ -369,14 +388,36 @@ export function LibraryView() {
   );
 }
 
-/** Below `lg` there's no room for the side column, so the same column opens
+/** Marks the end of the rows rendered so far; more come as it nears view. */
+function MoreRows({ onNear }: { onNear: () => void }) {
+  const ref = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onNear();
+      },
+      { rootMargin: "800px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [onNear]);
+  return (
+    <li ref={ref} aria-hidden className="py-6 text-center text-xs text-muted-foreground">
+      Loading more papers…
+    </li>
+  );
+}
+
+/** Below `xl` there's no room for the side column, so the same column opens
  * from a button in the header. There's no dragging there: Categories… and
  * Add to category still file papers. Choosing a category closes it. */
 function NarrowCategoryPicker({ title, children }: { title: string; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   return (
-    <div className="lg:hidden">
+    <div className="xl:hidden">
       <button
         ref={buttonRef}
         type="button"
@@ -428,7 +469,7 @@ function SelectionBar({
     <div
       role="toolbar"
       aria-label="Selected papers"
-      className="order-3 flex w-full items-center gap-2 lg:order-2 lg:w-auto"
+      className="order-3 flex w-full items-center gap-2 xl:order-2 xl:w-auto"
     >
       <span className="mr-1 text-sm tabular-nums text-foreground">{count} selected</span>
       <button

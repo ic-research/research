@@ -330,7 +330,22 @@
 
 ## Verification
 
-- [ ] T015 Screenshot round across the new screens: the library (empty, many papers, a category chosen), the category menus, and the paper screen (each tab, the panel collapsed), in dark and light, at 1440 and 1024 px. One round of fixes.
+- [x] T015 Screenshot round across the new screens: the library (empty, many papers, a category chosen), the category menus, and the paper screen (each tab, the panel collapsed), in dark and light, at 1440 and 1024 px. One round of fixes.
+  - **Done 2026-10-24.**
+    - **The round:** dark and light at 1440 and 1024 px.
+      - **Library:** empty; 20 real-looking papers in every state, with categories; Quantization chosen; its ⋯ menu; a row's Categories… checklist.
+      - **Paper screen:** Details, Notes, Highlights and collapsed.
+      - **SC-005**, timed with 20 and 2,000 papers.
+    - **Found, and fixed in one round:**
+      - **The library at 1024 px.** The app sidebar plus the category column left the list about 430px wide: titles wrapped, details were cut, and the header took three lines. The category column now waits for `xl` (1280px). Below that the header's category picker does its job, and the header takes two lines (title and Add paper; then picker, search and sort).
+      - **The paper screen at 1024 px.** The panel beside the paper squeezed it to about 330px, and the viewer's toolbar wrapped onto two rows. Below `xl` the panel now covers the paper's right side instead, and starts closed, so the paper comes first. Opening or closing it there isn't remembered; the choice made with room beside the paper is. Choosing a highlight steps the panel aside below `xl`.
+      - **SC-005.** With 2,000 papers, the library opened in 1,651 ms (943 ms with 20), and a search keystroke took 259 ms (20 ms), since every match was rendered. Rows are now rendered 100 at a time: more come as the end of the list nears (an `IntersectionObserver` 800px ahead), and a new search, sort or category starts from the top again. The search runs on `useDeferredValue`, so typing doesn't wait. After: 544 ms to open and 57 ms a keystroke with 2,000 papers, against 675 ms and 47 ms with 20.
+    - **Rechecked at 1024 px in both themes** (the library with the picker open, a category chosen, the paper opened, Details over it, Highlights), and 1440 px unchanged. The design detector found nothing.
+    - **Tests:**
+      - `library.spec.ts`: 2,000 papers render 100, then 200 on scroll; search finds the 2,000th; a new search starts at 100 again.
+      - `paper-screen.spec.ts`: at 1024 px the panel starts closed, opens over the paper, steps aside for a highlight, and closes with its button; a wide window still opens it.
+    - **Mutation checks:** 5, all caught (one after adding the close with the panel's own button): every row rendered at once, no more on scroll, a new search keeping the old length, the panel open by default over the paper, and a close at 1024 px remembered.
+    - **Suites:** e2e 229/229 (4 workers), `tsc` clean, backend 1058.
 - [ ] T016 Live, on a throwaway database through the real app, from a temporary working directory (nothing written to `apps/api/data`).
   - **Library and categories:** import an arXiv paper into the library; file it under a subcategory and a second category.
   - **Projects:** add it to two projects (it's indexed once); ask about it in one project's Chat; remove it from one project; delete a project (the paper stays); then delete the paper (it's gone everywhere).

@@ -47,8 +47,17 @@ const LOOKUP_CHECK_MS = 3000;
 const LOOKUP_CHECKS = 5;
 const PANEL_STORAGE_KEY = "ic-research.paper-panel";
 
+// From here the panel sits beside the paper; below, it would cover it.
+const PANEL_BESIDE_QUERY = "(min-width: 1280px)";
+
+function panelFitsBeside(): boolean {
+  return window.matchMedia(PANEL_BESIDE_QUERY).matches;
+}
+
+/** Remembered beside the paper; below that it starts closed, paper first. */
 function storedPanelOpen(): boolean {
   try {
+    if (!panelFitsBeside()) return false;
     return localStorage.getItem(PANEL_STORAGE_KEY) !== "closed";
   } catch {
     return true;
@@ -153,6 +162,8 @@ export function PaperScreen({ paperId }: { paperId: string }) {
 
   function togglePanel(open: boolean) {
     setPanelOpen(open);
+    // Only the choice made with the panel beside the paper is kept.
+    if (!panelFitsBeside()) return;
     try {
       localStorage.setItem(PANEL_STORAGE_KEY, open ? "open" : "closed");
     } catch {
@@ -162,8 +173,8 @@ export function PaperScreen({ paperId }: { paperId: string }) {
 
   function chooseHighlight(id: string) {
     setFocusHighlight((current) => ({ id, request: (current?.request ?? 0) + 1 }));
-    // Below lg the panel covers the paper: step aside, without remembering it.
-    if (!window.matchMedia("(min-width: 1024px)").matches) setPanelOpen(false);
+    // Below xl the panel covers the paper: step aside, without remembering it.
+    if (!panelFitsBeside()) setPanelOpen(false);
   }
 
   async function retry() {
@@ -300,7 +311,7 @@ export function PaperScreen({ paperId }: { paperId: string }) {
 
       <div
         className={`relative grid min-h-0 flex-1 gap-4 ${
-          paper && panelOpen ? "lg:grid-cols-[minmax(0,1fr)_22rem]" : "grid-cols-1"
+          paper && panelOpen ? "xl:grid-cols-[minmax(0,1fr)_22rem]" : "grid-cols-1"
         }`}
       >
         <section
@@ -328,10 +339,10 @@ export function PaperScreen({ paperId }: { paperId: string }) {
         </section>
 
         {paper && panelOpen && (
-          // Below lg there's no room beside the paper: the panel covers its right side.
+          // Below xl there's no room beside the paper: the panel covers its right side.
           <aside
             aria-label="About this paper"
-            className="absolute inset-y-0 right-0 z-20 flex w-[min(22rem,100%)] min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[0_12px_32px_-12px_rgb(0_0_0/0.45)] lg:static lg:w-auto lg:shadow-none"
+            className="absolute inset-y-0 right-0 z-20 flex w-[min(22rem,100%)] min-h-0 flex-col overflow-hidden rounded-lg border border-border bg-card shadow-[0_12px_32px_-12px_rgb(0_0_0/0.45)] xl:static xl:w-auto xl:shadow-none"
           >
             <div className="flex shrink-0 items-center gap-1 border-b border-border px-2">
               <div

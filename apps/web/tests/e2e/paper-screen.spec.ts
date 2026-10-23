@@ -390,20 +390,34 @@ test("a paper with no highlights says how to make one", async ({ page }) => {
   );
 });
 
-test("on a narrow screen, choosing a highlight moves the panel aside", async ({ page }) => {
+test("below 1280px the panel starts closed, over the paper, and isn't remembered", async ({
+  page,
+}) => {
   await mockPaper(page, samplePaper({ page_count: 5 }), MULTIPAGE_PDF, {
     highlights: [highlight("hl-4", 4, 0.3, "on page four")],
   });
-  await page.setViewportSize({ width: 820, height: 900 });
+  await page.setViewportSize({ width: 1024, height: 900 });
   await page.goto(`/library/${PAPER}`);
+  // The paper first: the panel would cover half of it.
+  await expect(page.getByRole("button", { name: "Show side panel" })).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Show side panel" }).click();
   await tab(page, "Highlights").click();
   await panel(page)
     .getByRole("button", { name: /^on page four/ })
     .click();
-
+  // It steps aside for the highlight.
   await expect(panel(page)).toHaveCount(0);
   await expect(page.locator('[data-highlight-id="hl-4"]').first()).toBeInViewport();
-  // Not remembered as closed: it's back on the next visit.
+
+  // Closed with its own button there too.
+  await page.getByRole("button", { name: "Show side panel" }).click();
+  await panel(page).getByRole("button", { name: "Hide side panel" }).click();
+  await expect(panel(page)).toHaveCount(0);
+
+  // None of that changes what a wide window remembers: open.
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.reload();
   await expect(panel(page)).toBeVisible();
 });

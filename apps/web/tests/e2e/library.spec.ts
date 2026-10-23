@@ -229,3 +229,29 @@ test("a paper in no project says so before it's deleted", async ({ page }) => {
   await expect(dialog).toHaveCount(0);
   expect(library.deleted).toEqual([]);
 });
+
+test("a long library renders in steps, and search covers all of it", async ({ page }) => {
+  // SC-005: 2,000 papers open and filter as fast as 20.
+  const base = samplePapers()[3];
+  const papers = Array.from({ length: 2000 }, (_, i) => ({
+    ...base,
+    id: `cccc${String(i).padStart(4, "0")}-0000-4000-8000-000000000000`,
+    title: `Paper number ${i}`,
+    created_at: new Date(Date.UTC(2026, 9, 22) - i * 60_000).toISOString(),
+  }));
+  await mockLibrary(page, papers);
+  await page.goto("/library");
+
+  await expect(page.getByText("2000 papers")).toBeVisible();
+  await expect(rows(page)).toHaveCount(100);
+  await rows(page).last().scrollIntoViewIfNeeded();
+  await expect(rows(page)).toHaveCount(200);
+
+  // Far past what's rendered.
+  await page.getByRole("searchbox", { name: "Search the library" }).fill("number 1999");
+  await expect(titles(page)).toHaveText(["Paper number 1999"]);
+  await expect(page.getByText("1 of 2000 papers")).toBeVisible();
+  // A new search starts from the top, 100 at a time.
+  await page.getByRole("searchbox", { name: "Search the library" }).fill("paper");
+  await expect(rows(page)).toHaveCount(100);
+});
