@@ -346,8 +346,31 @@
       - `paper-screen.spec.ts`: at 1024 px the panel starts closed, opens over the paper, steps aside for a highlight, and closes with its button; a wide window still opens it.
     - **Mutation checks:** 5, all caught (one after adding the close with the panel's own button): every row rendered at once, no more on scroll, a new search keeping the old length, the panel open by default over the paper, and a close at 1024 px remembered.
     - **Suites:** e2e 229/229 (4 workers), `tsc` clean, backend 1058.
-- [ ] T016 Live, on a throwaway database through the real app, from a temporary working directory (nothing written to `apps/api/data`).
+- [x] T016 Live, on a throwaway database through the real app, from a temporary working directory (nothing written to `apps/api/data`).
   - **Library and categories:** import an arXiv paper into the library; file it under a subcategory and a second category.
   - **Projects:** add it to two projects (it's indexed once); ask about it in one project's Chat; remove it from one project; delete a project (the paper stays); then delete the paper (it's gone everywhere).
   - **Real data:** apply `0017` to the real database only after T002's copy check, and with the researcher's go-ahead.
   - **Suites:** the full backend, e2e and `tsc` suites.
+  - **Done 2026-10-24.**
+    - **Set-up:** a throwaway api container ran its own uvicorn and arq worker, with:
+      - a throwaway database (`t016_live`, at 0019);
+      - a throwaway Qdrant collection (`t016_live_chunks`, which the empty database adopts as its index);
+      - Redis database 9, so the running worker never saw the jobs;
+      - files under `/tmp/t016`.
+
+      The models were the app's own: OpenAI `gpt-6-astra` and `text-embedding-3-large`. All four were deleted at the end, and `apps/api/data` was checked unchanged.
+    - **Library and categories:** arXiv 1706.03762 was added to the library in no project. It was ready in about 17 s, with 29 passages and 29 vectors. Its title, authors and abstract came from arXiv, and its file was under `/tmp`. It was filed under Architectures › Attention and Reading list; the counts were 1, 1 and 1, and Unfiled 0.
+    - **Projects:**
+      - Added to two projects, it was in both and still indexed once: 29 passages, 29 vectors, one paper, nothing processed again.
+      - Chat in the first answered in 4 s with 2 cited passages: "The paper proposes the Transformer, an encoder–decoder architecture built from stacked attention mechanisms and position-wise feed-forward layers, without recurrence or convolutions."
+      - Removing it from the second project left it in the first, with its vectors.
+      - Deleting the first project left the paper in no project, with its vectors, its note and its highlight's text.
+    - **Deleting the paper:** it was gone, with its vectors, passages, filings, note, highlight, memberships and file. The three categories stayed, empty.
+    - **Result:** 31 of 31 checks.
+      - **Earlier runs stopped on the script's own mistakes:** a throwaway database address that also renamed the user, and Chat read as JSON when it streams server-sent events. Each run still cleaned up, and the app needed no change.
+      - **Cost:** three embedding passes of one 15-page paper, and one Chat answer.
+    - **Real data, unchanged:** 2 papers, 4 projects, and 78 vectors for 78 passages in `document_chunks`. The real database had been at 0019 since T013; 0017 was applied in T002, after its copy check.
+    - **Suites:**
+      - Backend: 1058 passed.
+      - `tsc`: clean.
+      - e2e: 229/229 with 4 workers, twice. One run before had a single failure in `write-layout.spec.ts` (Extend), which passes alone every time and isn't touched by this spec.
