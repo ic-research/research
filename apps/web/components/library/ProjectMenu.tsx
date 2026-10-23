@@ -206,7 +206,8 @@ export function ProjectMenu({
           <p className="text-sm leading-relaxed text-muted-foreground">
             <span className="text-foreground">{title}</span>
             <span className="mt-2 block">
-              Papers, notes, chat, and the article in this project are removed. This cannot be undone.
+              Its notes, chat and article are deleted. Its papers stay in your library and in
+              any other project. This cannot be undone.
             </span>
           </p>
           {error && <p className="mt-3 text-sm text-destructive">{error}</p>}

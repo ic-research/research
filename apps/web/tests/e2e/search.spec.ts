@@ -406,6 +406,8 @@ test.describe("each result opens the right place", () => {
     await mockSampleDocument(page);
     await mockMultipagePaper(page);
     await openResult(page, [{ project: null, results: [passage()], more_papers: 0 }], "passage");
+    // On the paper's library screen (specs/014-paper-library, T014).
+    await expect(page).toHaveURL(new RegExp(`/library/${DOCUMENT_ID}\\?page=4`));
     await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
   });
 

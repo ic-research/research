@@ -396,6 +396,17 @@ export async function addPapersToProject(
   return response.json();
 }
 
+/** Take a paper out of a project only: it stays in the library and in any
+ * other project (specs/014-paper-library, FR-004). */
+export async function removeFromProject(projectId: string, documentId: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/api/projects/${projectId}/papers/${documentId}`, {
+    method: "DELETE",
+  });
+  if (!response.ok && response.status !== 204) {
+    throw new Error("Could not remove this paper from the project.");
+  }
+}
+
 export async function deleteDocument(id: string): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}`, { method: "DELETE" });
   if (!response.ok && response.status !== 204) {

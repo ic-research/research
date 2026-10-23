@@ -509,6 +509,7 @@ test("Edit details in the paper menu shows the paper's details and checks them",
           {
             id: DOCUMENT_ID,
             project_id: PROJECT_ID,
+            project_ids: [PROJECT_ID],
             title: "Sample Paper",
             ingestion_status: "ready",
             last_opened_at: null,
@@ -653,7 +654,7 @@ test("renaming a paper from its menu in the workspace renames its tab", async ({
         created_at: new Date().toISOString(),
         last_opened_at: null,
         documents: [
-          { id: DOCUMENT_ID, project_id: PROJECT_ID, title, ingestion_status: "ready", last_opened_at: null, authors: null, year: null },
+          { id: DOCUMENT_ID, project_id: PROJECT_ID, project_ids: [PROJECT_ID], title, ingestion_status: "ready", last_opened_at: null, authors: null, year: null },
         ],
       }),
     });

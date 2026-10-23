@@ -302,12 +302,31 @@
       - **Plus** the settle check above.
     - **Suites:** e2e 222/222, `tsc` clean, backend 1058.
     - **Before restarting the api:** apply migration 0019. The new code reads `pdf_highlight.text`.
-- [ ] T014 Projects (User Story 2):
+- [x] T014 Projects (User Story 2):
   - the Add paper dialog's **From your library** tab (search, and a checklist of papers not in the project);
   - a paper pill's **Remove from project** and **Delete from library…**;
   - the project-delete confirmation saying its papers stay in the library;
   - search's Library group, opening `/library/{id}` at a passage's page.
   - **Playwright** in `project-papers.spec.ts`, with existing specs updated.
+  - **Done 2026-10-23.**
+    - **Add paper in a project** has two tabs: Upload or link, as before, and **From your library** (`LibraryPicker`).
+      - It lists the library's papers that aren't in this project, newest first, each with its authors and year, and Processing or "Couldn't be processed" where it applies.
+      - Search covers title, authors and venue, as in the library, and starts focused. Checkboxes choose; the button reads "Add paper" or "Add 2 papers", with "2 chosen" beside it.
+      - Adding calls T008's `POST /projects/{pid}/papers` in the listed order. Nothing is uploaded or processed again. The dialog closes, toasts, and the project opens the first added paper.
+      - **Empty states:** "Every paper in your library is already in this project", and an empty library.
+    - **The paper pill's menu** (`DocumentMenu` with `projectId`):
+      - Edit details, as before.
+      - **Open in library** (`/library/{id}`).
+      - **Remove from project**, at once, toasting that it's still in the library (`DELETE /projects/{pid}/papers/{id}`).
+      - After a divider, **Delete from library…**, confirmed with Keep focused. It names the projects that use the paper and points to Remove from project.
+      - The menu now opens from the pill's left edge, over the paper, rather than back over the sidebar.
+      - **Found in the full suite:** papers mocked without `project_ids` (shaped as before spec 014) broke the pill's menu. It now treats a missing list as none. Two `author-year.spec.ts` mocks now send it too; removing the fallback still fails older specs, so it stays covered.
+    - **Project delete** now says "Its notes, chat and article are deleted. Its papers stay in your library and in any other project."
+    - **Search's Library group** has opened `/library/{id}?page=` since T004 and T012. `search.spec.ts` now checks the URL as well as the page.
+    - **Tests:** 6 in `project-library.spec.ts` (named so beside `library.spec.ts`; the task said `project-papers.spec.ts`): only papers not in the project, and search; adding two in order and opening the first; nothing left to add; Remove from project (no delete sent); Delete from library (asks, names the project, Keep, then deletes); the project-delete copy.
+    - **Screenshot round** (dark and light): the library tab with two chosen, the pill's menu, and the delete confirmation. Fixed from it: the menu opening back over the sidebar.
+    - **Mutation checks:** 9, all caught, plus the `project_ids` fallback: papers already in the project offered, search ignored, unchosen papers added, the added paper not opened, Remove deleting from the library, the projects unnamed, no library tab, the project-delete copy, and no Remove choice.
+    - **Suites:** e2e 228/228, with 4 workers. With the default 8, two runs lost 8 to 10 tests to timeouts while another project's `yarn build` held the machine's load average near 97. Each failing spec passed on its own. `tsc` clean, backend 1058.
 
 ## Verification
 

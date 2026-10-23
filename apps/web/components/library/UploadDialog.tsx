@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { useToast } from "@/components/toast/ToastProvider";
+import { LibraryPicker } from "@/components/library/LibraryPicker";
 import { Modal } from "@/components/ui/Modal";
 import { ProjectSummary, DocumentSummary, UploadError, addLibraryPaper, uploadDocument } from "@/lib/api";
 
@@ -30,6 +31,7 @@ export function UploadDialog({
   onClose,
   onUploaded,
   onAddedToLibrary,
+  onAddedFromLibrary,
   projectId,
   library = false,
 }: {
@@ -38,6 +40,8 @@ export function UploadDialog({
   /** Library mode: the paper goes into the library in no project, and the
    * dialog closes without leaving the page (specs/014-paper-library). */
   onAddedToLibrary?: (document: DocumentSummary) => void;
+  /** In a project: papers chosen from the library's own tab (spec 014, T014). */
+  onAddedFromLibrary?: (documents: DocumentSummary[]) => void;
   projectId?: string;
   library?: boolean;
 }) {
@@ -49,6 +53,8 @@ export function UploadDialog({
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState("");
   const [dragging, setDragging] = useState(false);
+  // A project's dialog also offers its library's papers (spec 014, T014).
+  const [source, setSource] = useState<"new" | "library">("new");
   const [busy, setBusy] = useState(false);
   const [waitHint, setWaitHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -136,6 +142,48 @@ export function UploadDialog({
 
   return (
     <Modal kicker={library ? "Library" : "Project"} title="Add a paper" onClose={() => !busy && onClose()} size="lg">
+      {projectId && (
+        <div role="tablist" aria-label="Where the paper comes from" className="-mt-1 mb-5 flex gap-1 border-b border-border">
+          {(
+            [
+              ["new", "Upload or link"],
+              ["library", "From your library"],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={source === id}
+              disabled={busy}
+              onClick={() => setSource(id)}
+              className={`-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors disabled:opacity-50 ${
+                source === id
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {projectId && source === "library" ? (
+        <LibraryPicker
+          projectId={projectId}
+          onCancel={onClose}
+          onAdded={(documents) => {
+            onAddedFromLibrary?.(documents);
+            onClose();
+            showToast(
+              documents.length === 1
+                ? `Added \u201c${documents[0].title}\u201d from your library.`
+                : `Added ${documents.length} papers from your library.`,
+              "success",
+            );
+          }}
+        />
+      ) : (
       <form onSubmit={submit}>
         <label
           htmlFor={fileInputId}
@@ -256,6 +304,7 @@ export function UploadDialog({
           </button>
         </div>
       </form>
+      )}
     </Modal>
   );
 }

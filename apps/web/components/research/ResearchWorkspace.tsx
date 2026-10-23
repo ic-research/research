@@ -271,6 +271,7 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
                 <PaperPill
                   key={paper.id}
                   paper={paper}
+                  projectId={projectId}
                   selected={paper.id === paperId}
                   onSelect={() => selectPaper(paper.id)}
                   onChanged={refreshProject}
@@ -362,6 +363,10 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
             refreshProject();
             selectPaper(result.document.id);
           }}
+          onAddedFromLibrary={(documents) => {
+            refreshProject();
+            if (documents[0]) selectPaper(documents[0].id);
+          }}
         />
       )}
     </main>
@@ -370,11 +375,13 @@ export function ResearchWorkspace({ projectId }: { projectId: string }) {
 
 function PaperPill({
   paper,
+  projectId,
   selected,
   onSelect,
   onChanged,
 }: {
   paper: DocumentSummary;
+  projectId: string;
   selected: boolean;
   onSelect: () => void;
   onChanged: () => void;
@@ -390,7 +397,7 @@ function PaperPill({
       >
         {paper.title}
       </button>
-      <DocumentMenu paper={paper} onUpdated={onChanged} onDeleted={onChanged} />
+      <DocumentMenu paper={paper} projectId={projectId} onUpdated={onChanged} onDeleted={onChanged} />
     </li>
   );
 }
