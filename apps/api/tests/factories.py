@@ -1,7 +1,9 @@
 """Shared model factories for API tests. FakeAsyncSession ignores SQL FKs, but
-Document.project_id is required on the model after spec 005."""
+Document.project_id is required on the model after spec 005. A paper made in
+a project is also a member of it (specs/014-paper-library), as uploads are."""
 from app.models.document import Document, IngestionStatus
 from app.models.project import Project
+from app.models.project_paper import ProjectPaper
 
 
 def make_project(fake_session, title: str = "Research project") -> Project:
@@ -24,4 +26,5 @@ def make_document(fake_session, project: Project | None = None, **kwargs) -> Doc
     values.update(kwargs)
     document = Document(**values)
     fake_session.add(document)
+    fake_session.add(ProjectPaper(project_id=project.id, document_id=document.id))
     return document

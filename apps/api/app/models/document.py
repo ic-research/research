@@ -59,3 +59,10 @@ class Document(Base):
     # known (never looked up or entered); [] when looked up with none listed.
     authors: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Paper details for the library (specs/014-paper-library, FR-012), from
+    # arXiv or Crossref on import, or entered.
+    venue: Mapped[str | None] = mapped_column(String, nullable=True)
+    abstract: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # SHA-256 of the original file, for the library-wide duplicate check
+    # (FR-003). NULL for a paper whose file wasn't found when backfilling.
+    content_sha256: Mapped[str | None] = mapped_column(String, nullable=True, index=True)

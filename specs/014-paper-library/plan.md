@@ -18,7 +18,7 @@ A paper stops belonging to one project.
 **Primary Dependencies**: None new.
 
 **Storage**:
-- **Migration `0017`:**
+- **Migration `0017`**, with `0018` in T003 dropping `document.project_id` once nothing reads it:
   - three tables: `project_paper`, `category`, `paper_category`;
   - `paper_note`;
   - three `document` columns;

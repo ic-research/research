@@ -11,7 +11,7 @@
 
 ## Foundation
 
-- [ ] T002 Migration `0017` and models (data model in plan.md):
+- [x] T002 Migration `0017` and models (data model in plan.md):
   - the `project_paper`, `category`, `paper_category` and `paper_note` tables;
   - the `document` columns `venue`, `abstract` and `content_sha256`, with the hash backfilled from original files where present;
   - a membership for every existing paper; dropping `document.project_id`;
@@ -22,6 +22,24 @@
     - `alembic check` clean;
     - the partial unique indexes refusing duplicate sibling names;
     - the migration on a throwaway copy of the real database (`pg_dump`), with the CAT-Q paper a member of its project and its highlights and article citations intact.
+  - **Done 2026-10-23.**
+    - **One change from the plan:** `0017` keeps `document.project_id`. Dropping it here would break its dozen readers until T003 moves them, and every commit in between would fail the test gate. A `0018` in T003 drops it once nothing reads it. The end state is the same.
+    - **Models:**
+      - `ProjectPaper` (the project and paper pair, `added_at`);
+      - `Category` (a self-referencing `parent_id` with cascade, and two partial unique indexes on `lower(name)`: one for top-level categories, one per parent);
+      - `PaperCategory`, `PaperNote`;
+      - `Document.venue`, `.abstract` and `.content_sha256` (indexed).
+    - **Migration `0017`:**
+      - each existing paper becomes a member of its project, dated `created_at`;
+      - `content_sha256` is hashed from `data/documents/{id}/original.*` where the file exists (relative to where alembic runs, as the app stores files);
+      - the downgrade drops what it added.
+    - **Factory:** `make_document()` creates the membership, so tests keep their shape. The fake session already keys composite primary keys (spec 013).
+    - **Throwaway database:** upgrade, downgrade and upgrade again succeeded, and `alembic check` found no difference (functional indexes included). "Quantization" and "quantization" were refused at the top level, "Ternary" and "TERNARY" were refused under one parent, and "Ternary" was allowed at the top level. Dropped afterwards.
+    - **Copy of the real database** (`pg_dump` into a scratch database): `0016` → `0017`.
+      - The CAT-Q paper is a member of the CAT-Q project, dated when it was added (`added_at = created_at`), and its fingerprint was computed from its file (64 hex characters).
+      - Papers, highlights (0), chat turns and articles are unchanged, and the article still cites the paper.
+      - The copy was dropped. The real database is still at `0016`.
+    - **Suite:** 983 passed.
 - [ ] T003 Memberships everywhere (FR-004, FR-005, FR-006; decisions 1, 2 and 4):
   - **Lookups:** `documents_for_project` via `project_paper`, plus `projects_for_document`, `add_to_project` and `remove_from_project`.
   - **Schemas:** `project_ids` in place of `project_id`.
