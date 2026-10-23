@@ -271,7 +271,8 @@ export interface SearchResult {
 }
 
 export interface SearchGroup {
-  project: { id: string; title: string };
+  /** null for the Library group: papers and passages, each paper once (spec 014). */
+  project: { id: string; title: string } | null;
   results: SearchResult[];
   more_papers: number;
 }

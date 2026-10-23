@@ -72,7 +72,22 @@
       - `0018` round-tripped on a throwaway database, with `alembic check` clean;
       - on a fresh copy of the real database, `0017` → `0018`: the column is gone, CAT-Q's paper is still a member of CAT-Q, and counts are unchanged. The copy was dropped.
     - **Suites:** backend 994, e2e 176/176, and `tsc` clean.
-- [ ] T004 Search's Library group (decision 5): papers and passages appear once, in a group with `project: null`. Projects' groups keep projects, notes and drafts. Tests in the search suites are updated and extended: a paper in two projects appears once, and a paper in no project is found.
+- [x] T004 Search's Library group (decision 5): papers and passages appear once, in a group with `project: null`. Projects' groups keep projects, notes and drafts. Tests in the search suites are updated and extended: a paper in two projects appears once, and a paper in no project is found.
+  - **Done 2026-10-23.**
+    - **Search rules:**
+      - Paper word matches have no project and are capped library-wide (`PAPERS_SHOWN` = 5, the rest counted in `more_papers`).
+      - Passages no longer carry a project.
+      - `group_results` builds the projects' groups from project, note and draft matches, and one Library group (`project: null`) from papers then passages (best first), ranked on the same scale as before.
+    - **Web:**
+      - The search box shows the group as "Library", linking to `/library`, with "+N more papers in your library".
+      - Papers open `/library/{id}`, and passages open `/library/{id}?page=` (or `section=`).
+      - Until T012 builds that screen, `/library/[id]` is a placeholder that opens the paper's first project at the page asked for (inside a Suspense boundary, as `useSearchParams` needs).
+    - **Tests:**
+      - backend: the words and grouping tests are rewritten for the Library group, adding a paper in two projects found once and one in no project found, the cap being library-wide, and passages alone ranking the Library group after projects' word matches;
+      - e2e: the search mocks now use the Library group, and the paper mocks carry `project_ids`.
+    - **Mutation checks:** 4 rules, all caught (passages dropped, the Library group always last, its "more papers" lost, the cap ignored).
+    - **Found:** applying `0018` broke the running api (still on pre-T003 code, reading `document.project_id`): `/api/desk` returned 500 until the api and worker were restarted onto the new code. Migrations that remove a column have to go together with the restart.
+    - **Suites:** backend 996 passed, e2e 175/176. The one failure, `upload-dialog.spec`, runs against the live api and failed because of that 500.
 
 ## Library API (User Story 1)
 

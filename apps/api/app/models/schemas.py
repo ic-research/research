@@ -526,9 +526,11 @@ class SearchProjectRead(BaseModel):
 
 
 class SearchGroupRead(BaseModel):
-    project: SearchProjectRead
+    # None for the Library group: papers and passages, each paper once
+    # (specs/014-paper-library). Projects' groups hold projects, notes, drafts.
+    project: SearchProjectRead | None
     results: list[SearchResultRead]
-    # Paper-title matches in this project beyond the ones shown.
+    # Paper-title matches beyond the ones shown (Library group only).
     more_papers: int = 0
 
 

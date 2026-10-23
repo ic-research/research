@@ -134,7 +134,7 @@ async def test_passages_come_back_best_first_labelled_from_postgres(fake_session
 
     assert [h.similarity for h in hits] == [0.71, 0.52]
     best = hits[0]
-    assert (best.project_id, best.document_id, best.title) == (project.id, paper.id, "CAT-Q paper")
+    assert (best.document_id, best.title) == (paper.id, "CAT-Q paper")
     assert best.section == "2.1. Preliminary Concepts"  # the most specific heading
     assert hits[1].snippet == "Ternary weights use three levels."  # markdown removed
     assert embeddings.queries == ["why do experts collapse"]

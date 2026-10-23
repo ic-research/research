@@ -18,7 +18,6 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.lookups import project_ids_by_document
 from app.models.article import Article
 from app.models.document import Document
 from app.models.note import Note
@@ -26,7 +25,9 @@ from app.models.project import Project
 from app.search.text import match_text
 
 MIN_QUERY_LENGTH = 2
-PAPERS_PER_PROJECT = 5
+# Paper-title matches shown in the Library group; the rest are counted
+# (specs/014-paper-library: papers are listed once, in the library).
+PAPERS_SHOWN = 5
 
 WordKind = Literal["project", "paper", "note", "draft"]
 
@@ -34,7 +35,9 @@ WordKind = Literal["project", "paper", "note", "draft"]
 @dataclass(frozen=True)
 class WordHit:
     kind: WordKind
-    project_id: uuid.UUID
+    # The project for project, note and draft matches; None for a paper,
+    # which belongs to the library.
+    project_id: uuid.UUID | None
     snippet: str
     highlights: list[tuple[int, int]]
     match_count: int
@@ -46,8 +49,8 @@ class WordHit:
 @dataclass
 class WordResults:
     hits: list[WordHit] = field(default_factory=list)
-    # Paper-title matches beyond PAPERS_PER_PROJECT, per project.
-    more_papers: dict[uuid.UUID, int] = field(default_factory=dict)
+    # Paper-title matches beyond PAPERS_SHOWN.
+    more_papers: int = 0
 
 
 def is_searchable(query: str) -> bool:
@@ -78,20 +81,14 @@ async def search_words(session: AsyncSession, query: str) -> WordResults:
                 WordHit("project", project.id, match.snippet, match.highlights, match.match_count)
             )
 
-    papers_by_project: dict[uuid.UUID, list[WordHit]] = {}
-    first_project = {
-        document_id: ids[0] for document_id, ids in (await project_ids_by_document(session)).items()
-    }
+    papers: list[WordHit] = []
     for document in sorted(await _all(session, Document), key=_newest_first, reverse=True):
-        project_id = first_project.get(document.id)
-        if project_id not in projects:
-            continue
         match = match_text(document.title, query)
         if match:
-            papers_by_project.setdefault(project_id, []).append(
+            papers.append(
                 WordHit(
                     "paper",
-                    project_id,
+                    None,
                     match.snippet,
                     match.highlights,
                     match.match_count,
@@ -99,10 +96,8 @@ async def search_words(session: AsyncSession, query: str) -> WordResults:
                     title=document.title,
                 )
             )
-    for project_id, hits in papers_by_project.items():
-        results.hits.extend(hits[:PAPERS_PER_PROJECT])
-        if len(hits) > PAPERS_PER_PROJECT:
-            results.more_papers[project_id] = len(hits) - PAPERS_PER_PROJECT
+    results.hits.extend(papers[:PAPERS_SHOWN])
+    results.more_papers = max(len(papers) - PAPERS_SHOWN, 0)
 
     for note in await _all(session, Note):
         if note.project_id not in projects or not (note.content or "").strip():

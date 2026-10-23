@@ -56,6 +56,7 @@ export async function mockSampleDocument(
           {
             id: documentId,
             project_id: projectId,
+            project_ids: [projectId],
             title: "Sample Paper",
             ingestion_status: ingestionStatus,
             last_opened_at: null,
@@ -87,6 +88,7 @@ export async function mockSampleDocument(
       body: JSON.stringify({
         id: documentId,
         project_id: projectId,
+            project_ids: [projectId],
         title: "Sample Paper",
         ingestion_status: ingestionStatus,
         page_count: 1,

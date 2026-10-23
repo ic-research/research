@@ -77,7 +77,7 @@ async def get(client, q, meaning=False):
 
 
 def group_titles(body):
-    return [group["project"]["title"] for group in body["groups"]]
+    return [group["project"]["title"] if group["project"] else "Library" for group in body["groups"]]
 
 
 async def test_groups_are_ordered_by_their_best_result(client, fake_session, search_world):
@@ -95,14 +95,28 @@ async def test_groups_are_ordered_by_their_best_result(client, fake_session, sea
 
     body = await get(client, "routing", meaning=True)
 
+    # Papers and passages are the library's (specs/014-paper-library): one
+    # group, ranked by its best result, a paper-title match.
     assert group_titles(body) == [
         "Routing experiments",  # project title match
-        "Zeta",  # paper title match
+        "Library",  # a paper title match, then passages
         "Alpha",  # note match
-        "Yankee",  # passages only, by similarity (0.81)
-        "Xray",  # (0.55)
     ]
+    library = next(g for g in body["groups"] if g["project"] is None)
+    assert [r["kind"] for r in library["results"]] == ["paper", "passage", "passage"]
+    assert [r["title"] for r in library["results"][1:]] == ["S", "W"]  # by similarity
     assert body["meaning"] == {"ran": True, "error": None}
+
+
+async def test_passages_alone_rank_the_library_group_last(client, fake_session, search_world):
+    make_project(fake_session, title="Routing experiments")
+    paper = make_document(fake_session, project=make_project(fake_session, title="Zeta"), title="W")
+    search_world.install([point(paper, 0.55)])
+
+    assert group_titles(await get(client, "routing", meaning=True)) == [
+        "Routing experiments",
+        "Library",
+    ]
 
 
 async def test_within_a_group_word_matches_come_before_passages(client, fake_session, search_world):
@@ -112,11 +126,12 @@ async def test_within_a_group_word_matches_come_before_passages(client, fake_ses
     fake_session.add(Article(project_id=project.id, title="Draft", content="<p>routing</p>"))
     search_world.install([point(paper, 0.5), point(paper, 0.7)])
 
-    [group] = (await get(client, "routing", meaning=True))["groups"]
+    project_group, library = (await get(client, "routing", meaning=True))["groups"]
 
-    kinds = [result["kind"] for result in group["results"]]
-    assert kinds == ["project", "paper", "note", "draft", "passage", "passage"]
-    passages = [r["similarity"] for r in group["results"] if r["kind"] == "passage"]
+    assert [r["kind"] for r in project_group["results"]] == ["project", "note", "draft"]
+    # The library's word matches come before its passages, best first.
+    assert [r["kind"] for r in library["results"]] == ["paper", "passage", "passage"]
+    passages = [r["similarity"] for r in library["results"] if r["kind"] == "passage"]
     assert passages == [0.7, 0.5]
 
 

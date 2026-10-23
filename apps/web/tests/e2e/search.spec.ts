@@ -15,6 +15,7 @@ async function mockMultipagePaper(page: Page) {
       body: JSON.stringify({
         id: DOCUMENT_ID,
         project_id: PROJECT_ID,
+        project_ids: [PROJECT_ID],
         title: "Sample Paper",
         ingestion_status: "ready",
         page_count: 5,
@@ -141,11 +142,20 @@ function result(kind: string, fields: Result = {}): Result {
   };
 }
 
+// Papers and passages are the library's (specs/014-paper-library): one group
+// with no project, after the projects' groups it outranks or not.
 const wordGroups = [
   {
     project: { id: PROJECT_ID, title: "Sample project" },
     results: [
       result("project", { snippet: "Routing studies", highlights: [[0, 7]], match_count: 1 }),
+      result("draft", { snippet: "On routing", highlights: [[3, 10]], match_count: 2, title: "Draft" }),
+    ],
+    more_papers: 0,
+  },
+  {
+    project: null,
+    results: [
       result("paper", {
         snippet: "Expert routing at scale",
         highlights: [[7, 14]],
@@ -153,7 +163,6 @@ const wordGroups = [
         document_id: DOCUMENT_ID,
         title: "Expert routing at scale",
       }),
-      result("draft", { snippet: "On routing", highlights: [[3, 10]], match_count: 2, title: "Draft" }),
     ],
     more_papers: 2,
   },
@@ -222,8 +231,9 @@ test("typing shows word matches grouped by project, highlighted, without meaning
 
   await expect(panel(page).getByRole("region", { name: "Sample project" })).toBeVisible();
   await expect(panel(page).getByRole("region", { name: "Second project" })).toBeVisible();
+  await expect(panel(page).getByRole("region", { name: "Library" })).toBeVisible();
   await expect(panel(page).locator("mark").first()).toHaveText(/routing/i);
-  await expect(panel(page).getByText("+2 more papers in this project")).toBeVisible();
+  await expect(panel(page).getByText("+2 more papers in your library")).toBeVisible();
   await expect(panel(page).getByText(/Press\s*Enter\s*to also search passages/)).toBeVisible();
   expect(sent).toEqual([{ q: "routing", meaning: false }]);
 });
@@ -373,9 +383,10 @@ test.describe("each result opens the right place", () => {
     await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}$`));
   });
 
-  test("a paper", async ({ page }) => {
+  test("a paper opens its library screen", async ({ page }) => {
     await mockSampleDocument(page);
     await openResult(page, wordGroups, "paper");
+    // Until the library's paper screen exists (T012), it opens the paper's first project.
     await expect(page).toHaveURL(new RegExp(`/projects/${PROJECT_ID}\\?paper=${DOCUMENT_ID}$`));
   });
 
@@ -394,7 +405,7 @@ test.describe("each result opens the right place", () => {
   test("a passage opens its paper at its page", async ({ page }) => {
     await mockSampleDocument(page);
     await mockMultipagePaper(page);
-    await openResult(page, [{ project: { id: PROJECT_ID, title: "Sample project" }, results: [passage()], more_papers: 0 }], "passage");
+    await openResult(page, [{ project: null, results: [passage()], more_papers: 0 }], "passage");
     await expect(page.getByLabel("Current page")).toHaveValue("4", { timeout: 15000 });
   });
 
@@ -402,7 +413,7 @@ test.describe("each result opens the right place", () => {
     await mockSampleDocument(page);
     await openResult(
       page,
-      [{ project: { id: PROJECT_ID, title: "Sample project" }, results: [passage({ page: null })], more_papers: 0 }],
+      [{ project: null, results: [passage({ page: null })], more_papers: 0 }],
       "passage",
     );
     await expect(page.getByRole("status").filter({ hasText: "This passage is in" })).toContainText("2.3. Load balancing");

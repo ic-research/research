@@ -33,23 +33,26 @@ function normalize(text: string) {
 }
 
 /** Where opening a result goes (specs/010-cross-project-search, FR-008).
- * The workspace reads ?tab=, ?page= and ?section= (T008). */
-export function resultHref(projectId: string, result: SearchResult): string {
+ * Papers and passages open the paper's own screen in the library, outside
+ * any project (specs/014-paper-library); the rest open their project, whose
+ * workspace reads ?tab= (T008). */
+export function resultHref(projectId: string | null, result: SearchResult): string {
   const project = `/projects/${projectId}`;
   switch (result.kind) {
     case "project":
       return project;
     case "paper":
-      return `${project}?paper=${result.document_id}`;
+      return `/library/${result.document_id}`;
     case "note":
       return `${project}?tab=notes`;
     case "draft":
       return `${project}/write`;
     case "passage": {
-      const params = new URLSearchParams({ paper: result.document_id ?? "" });
+      const params = new URLSearchParams();
       if (result.page) params.set("page", String(result.page));
       else if (result.section) params.set("section", result.section);
-      return `${project}?${params}`;
+      const query = params.toString();
+      return `/library/${result.document_id}${query ? `?${query}` : ""}`;
     }
   }
 }
@@ -73,7 +76,7 @@ function Highlighted({ text, ranges }: { text: string; ranges: [number, number][
   return <>{parts}</>;
 }
 
-function ResultRow({ projectId, result, onOpen }: { projectId: string; result: SearchResult; onOpen: () => void }) {
+function ResultRow({ projectId, result, onOpen }: { projectId: string | null; result: SearchResult; onOpen: () => void }) {
   const { label, icon: Icon } = KIND[result.kind];
   const text = <Highlighted text={result.snippet} ranges={result.highlights} />;
   return (
@@ -119,27 +122,35 @@ function ResultRow({ projectId, result, onOpen }: { projectId: string; result: S
 function Group({ group, showPassages, onOpen }: { group: SearchGroup; showPassages: boolean; onOpen: () => void }) {
   const results = showPassages ? group.results : group.results.filter((r) => r.kind !== "passage");
   if (results.length === 0) return null;
+  // The Library group (papers and passages) has no project.
+  const title = group.project?.title ?? "Library";
+  const home = group.project ? `/projects/${group.project.id}` : "/library";
   return (
-    <section aria-label={group.project.title} className="py-1.5">
+    <section aria-label={title} className="py-1.5">
       <Link
-        href={`/projects/${group.project.id}`}
+        href={home}
         onClick={onOpen}
         className="block truncate px-2.5 pb-1 text-xs font-semibold text-foreground hover:underline"
       >
-        {group.project.title}
+        {title}
       </Link>
       <ul>
         {results.map((result, index) => (
-          <ResultRow key={`${result.kind}-${result.document_id ?? ""}-${index}`} projectId={group.project.id} result={result} onOpen={onOpen} />
+          <ResultRow
+            key={`${result.kind}-${result.document_id ?? ""}-${index}`}
+            projectId={group.project?.id ?? null}
+            result={result}
+            onOpen={onOpen}
+          />
         ))}
       </ul>
       {group.more_papers > 0 && (
         <Link
-          href={`/projects/${group.project.id}`}
+          href={home}
           onClick={onOpen}
           className="block px-2.5 pt-0.5 text-[11px] text-muted-foreground hover:text-foreground"
         >
-          +{group.more_papers} more {group.more_papers === 1 ? "paper" : "papers"} in this project
+          +{group.more_papers} more {group.more_papers === 1 ? "paper" : "papers"} in your library
         </Link>
       )}
     </section>
@@ -306,7 +317,7 @@ export function SearchBox() {
           ) : (
             <>
               {groups.map((group) => (
-                <Group key={group.project.id} group={group} showPassages={showPassages} onOpen={close} />
+                <Group key={group.project?.id ?? "library"} group={group} showPassages={showPassages} onOpen={close} />
               ))}
               {upToDate && groups.length === 0 && loading === null && (
                 <p className="px-2.5 py-2 text-xs text-muted-foreground">
