@@ -46,7 +46,7 @@ async function openDialog(page: Page) {
 }
 
 async function addByLink(page: Page, pasted: string) {
-  await page.getByLabel("arXiv link or DOI").fill(pasted);
+  await page.getByLabel("arXiv link, DOI or PDF link").fill(pasted);
   await page.getByRole("button", { name: "Add", exact: true }).click();
 }
 
@@ -56,7 +56,7 @@ test("a DOI can be pasted into the link field and lands on the new paper", async
   const sent = await mockImport(page, { status: 201, body: imported("Deciding Equations") });
 
   await openDialog(page);
-  await expect(page.getByLabel("arXiv link or DOI")).toHaveAttribute("placeholder", /10\.1038/);
+  await expect(page.getByLabel("arXiv link, DOI or PDF link")).toHaveAttribute("placeholder", /10\.1038/);
   await addByLink(page, DOI);
 
   await expect(page).toHaveURL(new RegExp(`paper=${IMPORTED_ID}`));
@@ -80,7 +80,7 @@ test("a paper with no downloadable copy explains what to do and stays in the dia
   await expect(page).toHaveURL(new RegExp(`paper=${DOCUMENT_ID}`));
 
   // Editing the link clears the old message.
-  await page.getByLabel("arXiv link or DOI").fill("10.1038/other");
+  await page.getByLabel("arXiv link, DOI or PDF link").fill("10.1038/other");
   await expect(page.getByText(message)).toHaveCount(0);
 });
 
@@ -194,7 +194,7 @@ for (const [label, failUpload] of [
 
     await page.goto("/");
     await page.getByRole("button", { name: "Upload" }).first().click();
-    await page.getByLabel("arXiv link or DOI").fill("10.1038/s41586-021-03819-2");
+    await page.getByLabel("arXiv link, DOI or PDF link").fill("10.1038/s41586-021-03819-2");
     await page.getByRole("button", { name: "Add", exact: true }).click();
 
     await expect(page.getByRole("heading", { name: "Add a paper" })).toBeVisible();

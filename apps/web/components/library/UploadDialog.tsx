@@ -6,7 +6,7 @@ import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 
 import { useToast } from "@/components/toast/ToastProvider";
 import { Modal } from "@/components/ui/Modal";
-import { ProjectSummary, DocumentSummary, UploadError, uploadDocument } from "@/lib/api";
+import { ProjectSummary, DocumentSummary, UploadError, addLibraryPaper, uploadDocument } from "@/lib/api";
 
 function isPdfFile(file: File) {
   return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
@@ -29,11 +29,17 @@ function formatSize(bytes: number) {
 export function UploadDialog({
   onClose,
   onUploaded,
+  onAddedToLibrary,
   projectId,
+  library = false,
 }: {
   onClose: () => void;
-  onUploaded: (result: { project: ProjectSummary; document: DocumentSummary }) => void;
+  onUploaded?: (result: { project: ProjectSummary; document: DocumentSummary }) => void;
+  /** Library mode: the paper goes into the library in no project, and the
+   * dialog closes without leaving the page (specs/014-paper-library). */
+  onAddedToLibrary?: (document: DocumentSummary) => void;
   projectId?: string;
+  library?: boolean;
 }) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -46,9 +52,10 @@ export function UploadDialog({
   const [busy, setBusy] = useState(false);
   const [waitHint, setWaitHint] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Set when the paper is already in the project: the message then offers
-  // a way to open it instead of reading as a failure (specs/009, FR-011).
-  const [existing, setExisting] = useState<{ projectId: string; documentId: string } | null>(null);
+  // Set when the paper is already in the project, or the library: the
+  // message then offers a way to open it instead of reading as a failure
+  // (specs/009, FR-011; specs/014, FR-003).
+  const [existing, setExisting] = useState<string | null>(null);
 
   function clearMessages() {
     setError(null);
@@ -81,7 +88,7 @@ export function UploadDialog({
     event.preventDefault();
     const trimmed = url.trim();
     if (!file && !trimmed) {
-      setError("Choose a PDF file, or paste an arXiv link or a DOI.");
+      setError("Choose a PDF file, or paste an arXiv link, a DOI or a link to a PDF.");
       return;
     }
 
@@ -95,8 +102,15 @@ export function UploadDialog({
           window.setTimeout(() => setWaitHint(SLOW_HINT), SLOW_HINT_MS),
         ];
     try {
+      if (library) {
+        const document = await addLibraryPaper(file ? { file } : { url: trimmed });
+        onAddedToLibrary?.(document);
+        onClose();
+        showToast(document.import_note ?? `Added \u201c${document.title}\u201d to your library.`, "success");
+        return;
+      }
       const result = await uploadDocument(file ? { file } : { url: trimmed }, projectId);
-      onUploaded(result);
+      onUploaded?.(result);
       onClose();
       // The toast lives in the root layout, so it survives the redirect.
       if (result.document.import_note) showToast(result.document.import_note, "info");
@@ -108,8 +122,10 @@ export function UploadDialog({
       }
       setError(err.message);
       const targetProject = err.projectId ?? projectId;
-      if (err.body.error === "already_in_project" && err.body.document_id && targetProject) {
-        setExisting({ projectId: targetProject, documentId: err.body.document_id });
+      if (err.body.error === "already_in_library" && err.body.document_id) {
+        setExisting(`/library/${err.body.document_id}`);
+      } else if (err.body.error === "already_in_project" && err.body.document_id && targetProject) {
+        setExisting(`/projects/${targetProject}?paper=${err.body.document_id}`);
       }
     } finally {
       hints.forEach((hint) => window.clearTimeout(hint));
@@ -119,7 +135,7 @@ export function UploadDialog({
   }
 
   return (
-    <Modal kicker="Project" title="Add a paper" onClose={() => !busy && onClose()} size="lg">
+    <Modal kicker={library ? "Library" : "Project"} title="Add a paper" onClose={() => !busy && onClose()} size="lg">
       <form onSubmit={submit}>
         <label
           htmlFor={fileInputId}
@@ -178,13 +194,13 @@ export function UploadDialog({
 
         <label htmlFor={urlInputId} className="block">
           <span className="mb-2 block text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            arXiv link or DOI
+            arXiv link, DOI or PDF link
           </span>
           <input
             id={urlInputId}
             value={url}
             disabled={busy}
-            placeholder="https://arxiv.org/abs/1706.03762 or 10.1038/nature14539"
+            placeholder="arxiv.org/abs/1706.03762, 10.1038/nature14539 or https://…/paper.pdf"
             onChange={(event) => {
               setUrl(event.target.value);
               if (event.target.value) setFile(null);
@@ -211,7 +227,7 @@ export function UploadDialog({
               type="button"
               onClick={() => {
                 onClose();
-                router.push(`/projects/${existing.projectId}?paper=${existing.documentId}`);
+                router.push(existing);
               }}
               className="shrink-0 rounded-md bg-primary/15 px-2.5 py-1 text-xs font-medium text-foreground hover:bg-primary/25"
             >

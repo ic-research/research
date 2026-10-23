@@ -49,7 +49,7 @@ export interface UploadRejected {
   error: string;
   message: string;
   limit?: string | number;
-  /** `already_in_project`: the paper that's already there. */
+  /** `already_in_project` or `already_in_library`: the paper that's already there. */
   document_id?: string;
   title?: string;
 }
@@ -222,6 +222,72 @@ export async function updateDocumentDetails(
       body?.message ?? "Could not save this paper's details.",
       body?.error ?? null,
     );
+  }
+  return response.json();
+}
+
+/** One row of the library (specs/014-paper-library, GET /api/library). */
+export interface LibraryPaper {
+  id: string;
+  title: string;
+  /** null until known; [] when none are listed. */
+  authors: Author[] | null;
+  year: number | null;
+  venue: string | null;
+  ingestion_status: IngestionStatus;
+  ingestion_error: string | null;
+  page_count: number;
+  created_at: string;
+  last_opened_at: string | null;
+  project_ids: string[];
+  category_ids: string[];
+}
+
+export interface LibraryCategory {
+  id: string;
+  name: string;
+  /** null for a top-level category. */
+  parent_id: string | null;
+  /** Its papers, its subcategories' included, each once. */
+  paper_count: number;
+}
+
+export interface LibraryRead {
+  papers: LibraryPaper[];
+  /** Parents first, each followed by its subcategories, by name. */
+  categories: LibraryCategory[];
+  /** Papers in no category. */
+  unfiled: number;
+}
+
+export async function getLibrary(): Promise<LibraryRead> {
+  const response = await fetch(`${API_BASE_URL}/api/library`);
+  if (!response.ok) throw new Error("Could not load your library.");
+  return response.json();
+}
+
+/** A paper straight into the library, in no project. A paper already there
+ * is refused with `already_in_library` and its `document_id`. */
+export async function addLibraryPaper(input: { file: File } | { url: string }): Promise<DocumentSummary> {
+  const formData = new FormData();
+  if ("file" in input) formData.append("file", input.file);
+  else formData.append("url", input.url);
+  const response = await fetch(`${API_BASE_URL}/api/library/papers`, { method: "POST", body: formData });
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as UploadRejected | null;
+    throw new UploadError(
+      body ?? { error: "upload_failed", message: "Could not add this paper. Please try again." },
+    );
+  }
+  return response.json();
+}
+
+/** Process a failed paper again from its stored file. */
+export async function retryDocument(id: string): Promise<DocumentSummary> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${id}/retry`, { method: "POST" });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new Error(body?.message ?? "Could not process this paper again.");
   }
   return response.json();
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { FolderPlus, Home, Settings } from "lucide-react";
+import { FolderPlus, Home, Library, Settings } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
@@ -16,13 +16,14 @@ function navClass(active: boolean) {
   }`;
 }
 
-/** Global sidebar: Home and New project, then projects, Settings pinned at the bottom. */
+/** Global sidebar: Home, Library and New project, then projects, Settings pinned at the bottom. */
 export function Sidebar() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [creating, setCreating] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
   const homeActive = pathname === "/";
+  const libraryActive = pathname === "/library" || pathname.startsWith("/library/");
   const settingsActive = pathname === "/settings";
 
   async function handleNewProject() {
@@ -42,6 +43,14 @@ export function Sidebar() {
         <Link href="/" aria-current={homeActive ? "page" : undefined} className={navClass(homeActive)}>
           <Home className="h-4 w-4 shrink-0 text-muted-foreground" />
           Home
+        </Link>
+        <Link
+          href="/library"
+          aria-current={libraryActive ? "page" : undefined}
+          className={navClass(libraryActive)}
+        >
+          <Library className="h-4 w-4 shrink-0 text-muted-foreground" />
+          Library
         </Link>
         <button
           type="button"

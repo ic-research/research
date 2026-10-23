@@ -193,12 +193,27 @@
 
 ## Web (User Stories 1 to 5)
 
-- [ ] T010 Sidebar **Library**, and the `/library` page (User Story 1). Use the `impeccable` workflow.
+- [x] T010 Sidebar **Library**, and the `/library` page (User Story 1). Use the `impeccable` workflow.
   - **Header:** a search field (title, authors, venue), a sort select (added, title, year, last opened) and **Add paper** (`UploadDialog` without a project, with the duplicate message linking to the paper).
   - **Rows:** title, then authors, year and venue, then state (processing, ready, or failed with Retry), with `content-visibility: auto`.
   - **Empty library:** what the library is, and the ways to add a paper.
   - **Row menu:** Delete, naming the projects that use the paper.
   - **Playwright** in `library.spec.ts`.
+  - **Done 2026-10-23.** No PRODUCT.md or DESIGN.md exists, so the screen refines the incumbent "Ink Teal" tokens (globals.css) from the code, as plan decision 11 says.
+    - **Sidebar:** **Library** under Home, current on `/library` and `/library/…`.
+    - **`/library` (`LibraryView`):**
+      - **Header:** the title, a paper count ("1 of 4 papers" while searching), a search field (title, authors and venue words, ignoring case and accents), a sort select (Date added, Last opened, Title, Year; remembered per browser) and **Add paper**, the page's one primary action. At narrow widths, Add paper stays on the title line and search and sort take the next.
+      - **Rows:** hairline-divided, not cards. The title is set in Source Serif (already loaded, unused until now), so each row reads like a reference; that's the screen's one expressive touch. Below it: "Vaswani, Shazeer, Parmar et al. · 2017 · NeurIPS", or the page count when nothing is known. On the right, the date follows the sort ("Added" or "Last opened"), or Processing, or Retry for a failed paper with its error under the title. The ⋯ menu shows on hover or focus (always on touch). The whole row links to `/library/{id}`. `content-visibility: auto` with an intrinsic size.
+      - **States:** skeleton rows while loading; an error with Try again; no matches with Clear search; polling every 2 s only while a paper is processing, and on window focus.
+      - **Empty library:** what the library is, the four ways to add (identifiers in mono, the size limit not), and one **Add your first paper**; the header's search, sort and Add paper are hidden so there's one way, not two.
+    - **Add paper:** `UploadDialog library` posts to `POST /api/library/papers` (never a project), closes, toasts "Added “…” to your library." and refreshes in place. `already_in_library` offers **Open paper** (`/library/{id}`). The link field is now "arXiv link, DOI or PDF link" everywhere, since T005 accepts https PDF links in projects too (`paper-import.spec.ts` follows).
+    - **Delete…** (`LibraryPaperMenu`): Keep is focused. The confirmation names the projects that use the paper ("It's also removed from CAT-Q and Reading group, the 2 projects that use it."), or says it's in none, and that highlights and notes go with it.
+    - **API client:** `getLibrary`, `addLibraryPaper`, `retryDocument` and the `Library*` types; `lib/library.ts` holds search, sort, the author line and dates.
+    - **Until T012:** `/library/{id}` still opens the paper's first project, and a paper in no project goes to Home.
+    - **Tests:** 10 in `library.spec.ts` (mocked API, `libraryMocks.ts`): the sidebar link; rows, details and states; Retry; search (accents, several words, no match, Clear, Escape); sorts and remembering; the empty library; adding into the library with no project request; the duplicate's Open paper; Delete naming two projects; a paper in no project.
+    - **Screenshot round** (dark and light, 1440 and 820 wide): list, hover menu, delete and add dialogs, empty library. Fixed from it: the narrow header's wrapping, and mono on the size limit. The design detector found nothing.
+    - **Mutation checks:** 10, all caught: accents, venue search, the remembered sort, the year sort, adding into a project, the duplicate's link, the projects named in Delete, Retry, two add buttons on an empty library, and "et al.".
+    - **Suites:** e2e 186/186 (twice; one earlier run lost 8 tests to a slow, cold dev server and didn't recur), `tsc` clean, backend unchanged at 1055.
 - [ ] T011 The category column (User Story 3):
   - All papers, Unfiled, the tree with counts, "New category" and "New subcategory";
   - rename and delete on hover (deleting a category with subcategories is confirmed);
