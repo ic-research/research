@@ -716,3 +716,15 @@ class ProjectPapersAdd(BaseModel):
     (specs/014-paper-library, User Story 2)."""
 
     document_ids: list[uuid.UUID]
+
+
+class PaperNoteRead(BaseModel):
+    """GET and PUT /api/documents/{id}/note (specs/014-paper-library, FR-013).
+    `updated_at` is None until something is written."""
+
+    content: str
+    updated_at: datetime | None = None
+
+
+class PaperNotePut(BaseModel):
+    content: str

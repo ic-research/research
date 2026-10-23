@@ -179,7 +179,17 @@
     - **Throwaway Postgres** (then dropped): adding, re-adding with a repeat (no primary-key clash), an unknown paper, the project listing both as ready, and 2 memberships stored.
     - **Mutation checks:** 7, all caught: an unknown paper's companions added, papers re-added, repeats kept, the order lost, stale `project_ids`, papers processed again, and an unknown project accepted.
     - **Suites:** backend 1049.
-- [ ] T009 Paper notes: `GET` and `PUT /documents/{id}/note`, autosaved, deleted with the paper. Contract tests.
+- [x] T009 Paper notes: `GET` and `PUT /documents/{id}/note`, autosaved, deleted with the paper. Contract tests.
+  - **Done 2026-10-23.** `app/api/paper_notes.py`:
+    - **`GET /documents/{id}/note`:** `{content, updated_at}`. A paper with no notes reads as `""` with `updated_at: null`, and nothing is stored until something is written (unlike project notes, which are created on first read).
+    - **`PUT /documents/{id}/note {content}`:** saves the whole text exactly as written, with whitespace and newlines kept. The client debounces it (T013), and the last save wins. Emptied by hand stays as an empty note.
+      - If two tabs' first saves race, the primary key refuses the second insert. It's rolled back and written as an update, so the later save still wins.
+    - **Belongs to the paper:** its projects' notes are untouched, and taking the paper out of a project keeps them. They're deleted with the paper (`delete_document_tree`, since T003).
+    - **An unknown paper** is a 404 for both, and nothing is stored.
+    - **Tests:** 6 in `test_paper_notes_api.py`: empty and not stored; saved as written, overwritten, and emptied; the paper's own (projects' notes and another paper's untouched, kept after leaving a project); an unknown paper; deleted with the paper; the racing first save.
+    - **Throwaway Postgres** (then dropped): empty read, `updated_at` set by the database moving on each save, the race (another session inserting between our read and insert) answered 200 with our text, and no notes left after deleting the paper.
+    - **Mutation checks:** 8, all caught: GET creating a row, a later save trimmed (missed at first, because only the first save had whitespace; the test now checks both), the first save trimmed, an existing note not overwritten, the other tab winning the race, an unknown paper accepted, notes kept when the paper is deleted, and notes not keyed by paper.
+    - **Suites:** backend 1055.
 
 ## Web (User Stories 1 to 5)
 
