@@ -16,12 +16,15 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import { PaperDetails } from "@/components/paper/PaperDetails";
+import { PaperHighlights } from "@/components/paper/PaperHighlights";
+import { PaperNotes } from "@/components/paper/PaperNotes";
 import { useToast } from "@/components/toast/ToastProvider";
 import {
   DocumentDetail,
   DocumentLoadError,
   LibraryCategory,
   ProjectSummary,
+  StoredHighlight,
   getDocument,
   getDocumentFileUrl,
   getDocumentStatus,
@@ -54,6 +57,13 @@ function storedPanelOpen(): boolean {
 
 const NOOP = () => {};
 
+type PanelTab = "details" | "notes" | "highlights";
+const PANEL_TABS: { id: PanelTab; label: string }[] = [
+  { id: "details", label: "Details" },
+  { id: "notes", label: "Notes" },
+  { id: "highlights", label: "Highlights" },
+];
+
 /**
  * A paper's own screen, outside any project (specs/014-paper-library, User
  * Story 4, FR-011): the paper in the viewer, without Ask (Chat stays in
@@ -78,6 +88,10 @@ export function PaperScreen({ paperId }: { paperId: string }) {
   const [panelOpen, setPanelOpen] = useState(storedPanelOpen);
   const [sectionDismissed, setSectionDismissed] = useState(false);
   const [lookupChecks, setLookupChecks] = useState(0);
+  const [tab, setTab] = useState<PanelTab>("details");
+  // From the viewer, which loads and saves them; null until it has.
+  const [highlights, setHighlights] = useState<StoredHighlight[] | null>(null);
+  const [focusHighlight, setFocusHighlight] = useState<{ id: string; request: number }>();
 
   const loadPaper = useCallback(
     () =>
@@ -146,6 +160,12 @@ export function PaperScreen({ paperId }: { paperId: string }) {
     }
   }
 
+  function chooseHighlight(id: string) {
+    setFocusHighlight((current) => ({ id, request: (current?.request ?? 0) + 1 }));
+    // Below lg the panel covers the paper: step aside, without remembering it.
+    if (!window.matchMedia("(min-width: 1024px)").matches) setPanelOpen(false);
+  }
+
   async function retry() {
     try {
       await retryDocument(paperId);
@@ -209,8 +229,8 @@ export function PaperScreen({ paperId }: { paperId: string }) {
           <button
             type="button"
             onClick={() => togglePanel(true)}
-            aria-label="Show details"
-            title="Show details"
+            aria-label="Show side panel"
+            title="Show side panel"
             className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <PanelRightOpen className="h-4 w-4" />
@@ -300,6 +320,8 @@ export function PaperScreen({ paperId }: { paperId: string }) {
                 onTextSelected={NOOP}
                 onAddToNotes={NOOP}
                 onRegionCaptured={NOOP}
+                onHighlightsChange={setHighlights}
+                focusHighlight={focusHighlight}
               />
             )
           )}
@@ -317,22 +339,42 @@ export function PaperScreen({ paperId }: { paperId: string }) {
                 aria-label="About this paper"
                 className="flex min-w-0 flex-1 gap-1"
               >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected
-                  id="paper-tab-details"
-                  aria-controls="paper-panel-details"
-                  className="border-b-2 border-primary px-3 py-2.5 text-sm font-medium text-foreground"
-                >
-                  Details
-                </button>
+                {PANEL_TABS.map((item) => {
+                  const selected = tab === item.id;
+                  const count =
+                    item.id === "highlights" && highlights && highlights.length > 0
+                      ? highlights.length
+                      : null;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={selected}
+                      id={`paper-tab-${item.id}`}
+                      aria-controls={`paper-panel-${item.id}`}
+                      onClick={() => setTab(item.id)}
+                      className={`inline-flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-sm font-medium transition-colors ${
+                        selected
+                          ? "border-primary text-foreground"
+                          : "border-transparent text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {item.label}
+                      {count !== null && (
+                        <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
               <button
                 type="button"
                 onClick={() => togglePanel(false)}
-                aria-label="Hide details"
-                title="Hide details"
+                aria-label="Hide side panel"
+                title="Hide side panel"
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <PanelRightClose className="h-4 w-4" />
@@ -340,16 +382,22 @@ export function PaperScreen({ paperId }: { paperId: string }) {
             </div>
             <div
               role="tabpanel"
-              id="paper-panel-details"
-              aria-labelledby="paper-tab-details"
-              className="min-h-0 flex-1 overflow-y-auto px-3 py-4"
+              id={`paper-panel-${tab}`}
+              aria-labelledby={`paper-tab-${tab}`}
+              className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-4"
             >
-              <PaperDetails
-                paper={paper}
-                categories={categories}
-                projects={projects}
-                onChanged={refresh}
-              />
+              {tab === "details" ? (
+                <PaperDetails
+                  paper={paper}
+                  categories={categories}
+                  projects={projects}
+                  onChanged={refresh}
+                />
+              ) : tab === "notes" ? (
+                <PaperNotes documentId={paper.id} />
+              ) : (
+                <PaperHighlights highlights={highlights} onChoose={chooseHighlight} />
+              )}
             </div>
           </aside>
         )}

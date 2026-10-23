@@ -266,13 +266,42 @@
     - **Screenshot round** (dark and light, 1440 and 820 wide): the paper and panel, hover, editing authors, the category checklist, collapsed, and a failed paper on a narrow screen. Fixed from it: labels 8px off their values, the DOI breaking mid-identifier, Pages and Added out of line with the fields above, and the narrow panel covering the failure notice and Retry. Rechecked in both themes. The design detector found nothing.
     - **Mutation checks:** 16, all caught (two after adding the unreadable author line and a second category): Ask on, Escape keeping the edit, a refusal closing the field, Enter not saving, the year unchecked, authors unparsed, the DOI link, removing every category, offering projects it's in, the panel not remembered, processing never rechecked, Retry not sent, a lookup never rechecked, `?page=` ignored, old links going home, and a 404 read as unreachable.
     - **Suites:** e2e 215/215, `tsc` clean, backend unchanged at 1055.
-- [ ] T013 Notes and Highlights tabs (User Story 5):
+- [x] T013 Notes and Highlights tabs (User Story 5):
   - **Found in T003:** `pdf_highlight` stores a page, boxes, colour and thickness, but not the highlighted text. New highlights should send their text (an added nullable column). Existing ones are listed by page ("Highlight on page 4").
   - paper notes, autosaved;
   - highlights listed in page order, each focusing in the viewer (`PdfViewer` `focusHighlight`);
   - an empty state;
   - the same highlights as in the paper's projects.
   - **Playwright** in `paper-screen.spec.ts`.
+  - **Done 2026-10-23.**
+    - **Highlight text** (migration 0019, a nullable `pdf_highlight.text`):
+      - The viewer sends a new highlight's selected text, whitespace collapsed and cut at 2000 characters. The API does the same, and turns blank into null.
+      - PUT keeps sending back what was loaded, so existing text survives a save. Older highlights have none and are listed as "Highlight on page 4".
+      - Round-tripped (upgrade, downgrade, upgrade) on a throwaway Postgres, then dropped; `alembic check` is clean.
+    - **`PdfViewer`:**
+      - **`onHighlightsChange`** reports the paper's highlights once they've loaded, and on every change, so the tab is live as marks are drawn or deleted.
+      - **`focusHighlight: {id, request}`** waits up to 10 s for the mark's page to render, scrolls it to the centre (no smooth scroll with reduced motion), and pulses it for 1.6 s (`.pdf-highlight-pulse`: an outline and two fading rings, static with reduced motion). It checks again at 0.5, 1.2 and 2.5 s and scrolls back if pages still being sized pushed it out of view, unless the reader scrolls first.
+        - **Found in the full suite:** choosing a highlight straight after opening the paper, while its pages were still sizing, left it out of view. The checks fix it (8/8 under load). Removing them fails again, so they're what fixed it.
+      - The ref for the callback is updated in an effect, so the viewer's lint count stays at HEAD's 10.
+    - **The panel's tabs:** Details, Notes and Highlights (with a count), styled as the project companion's. The collapse control is now "Hide side panel" and "Show side panel".
+    - **`PaperNotes`:**
+      - "Kept with the paper, the same in every project", in a text area like project notes.
+      - Saved 750 ms after the last keystroke, as spec 003 does, with "Saving…", "Saved" and "Not saved" (plus a toast).
+      - A save still waiting goes at once when the tab or the paper is left (`keepalive` on `pagehide`).
+    - **`PaperHighlights`:**
+      - In reading order (page, then down, then across), each with its colour's dot, the text in serif (3 lines at most) and its page.
+      - Choosing one focuses it in the viewer. Below `lg` the panel steps aside for it, without remembering that as closed.
+      - **Empty state:** how to make one with the highlighter, and that they're the same in every project the paper is in.
+    - **Tests:**
+      - **Backend:** 3 new in `test_highlights_api.py`: the text kept and cleaned; none, or blank, saved as null; a long one cut with "…". Suite 1058.
+      - **Browser:** 7 new in `paper-screen.spec.ts`, 22 in all: notes loaded, saved once after typing and kept across tabs; a waiting save sent on leaving the tab; reading order and older highlights; choosing one (pulsed, in view, the page box reading 4, again on a second choice); a new highlight's text saved and listed; the empty state; the narrow panel stepping aside, not remembered. `paperMocks.ts` now holds highlights and the note.
+    - **Screenshot round** (dark and light): the Highlights list, a chosen highlight on page 4, Notes, and the empty state. Nothing to fix. The design detector found nothing.
+    - **Mutation checks:** 17, all caught.
+      - **Backend (5):** text not stored, not read back, whitespace kept, long text kept whole, blank kept as blank.
+      - **Browser (11):** not in reading order, older highlights unnamed, no count on the tab, the viewer not reporting highlights, not scrolled to, not pulsed, a new highlight losing its text, every keystroke saved, a waiting save lost on leaving, the narrow panel staying over the paper, the narrow close remembered.
+      - **Plus** the settle check above.
+    - **Suites:** e2e 222/222, `tsc` clean, backend 1058.
+    - **Before restarting the api:** apply migration 0019. The new code reads `pdf_highlight.text`.
 - [ ] T014 Projects (User Story 2):
   - the Add paper dialog's **From your library** tab (search, and a checklist of papers not in the project);
   - a paper pill's **Remove from project** and **Delete from library…**;

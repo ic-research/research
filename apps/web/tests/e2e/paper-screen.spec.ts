@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { PROJECT_A, PROJECT_B, QUANTIZATION, READING_LIST, TERNARY } from "./libraryMocks";
-import { MULTIPAGE_PDF, PAPER, mockPaper, samplePaper } from "./paperMocks";
+import { MULTIPAGE_PDF, PAPER, highlight, mockPaper, samplePaper } from "./paperMocks";
+import { selectSamplePassage } from "./pdfHelpers";
 
 // specs/014-paper-library, User Story 4 (T012): a paper's own screen.
 
@@ -187,13 +188,13 @@ test("the panel collapses, and stays collapsed", async ({ page }) => {
   await mockPaper(page);
   await open(page);
 
-  await panel(page).getByRole("button", { name: "Hide details" }).click();
+  await panel(page).getByRole("button", { name: "Hide side panel" }).click();
   await expect(panel(page)).toHaveCount(0);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Show details" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show side panel" })).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Show details" }).click();
+  await page.getByRole("button", { name: "Show side panel" }).click();
   await expect(panel(page)).toBeVisible();
   await page.reload();
   await expect(panel(page)).toBeVisible();
@@ -279,4 +280,130 @@ test("a paper that isn't in the library says so", async ({ page }) => {
     "href",
     "/library",
   );
+});
+
+// --- Notes and Highlights (T013) -------------------------------------------------
+
+const tab = (page: Page, name: string) =>
+  panel(page).getByRole("tab", { name: new RegExp(`^${name}`) });
+
+test("the paper's notes are kept with it, saved as they're written", async ({ page }) => {
+  const mock = await mockPaper(page, samplePaper(), undefined, {
+    note: "Check the warm-up schedule.",
+  });
+  await open(page);
+
+  await tab(page, "Notes").click();
+  const notes = panel(page).getByRole("textbox", { name: "Notes on this paper" });
+  await expect(notes).toHaveValue("Check the warm-up schedule.");
+  await expect(panel(page)).toContainText("Kept with the paper, the same in every project.");
+
+  await notes.fill("Check the warm-up schedule.\nCompare with the ternary run.");
+  await expect(panel(page).getByText("Saved")).toBeVisible();
+  // One save for the burst of typing, after it stops.
+  expect(mock.notePuts).toEqual(["Check the warm-up schedule.\nCompare with the ternary run."]);
+
+  await tab(page, "Details").click();
+  await tab(page, "Notes").click();
+  await expect(notes).toHaveValue("Check the warm-up schedule.\nCompare with the ternary run.");
+});
+
+test("notes still waiting to save go when the tab is left", async ({ page }) => {
+  const mock = await mockPaper(page);
+  await open(page);
+  await tab(page, "Notes").click();
+  const notes = panel(page).getByRole("textbox", { name: "Notes on this paper" });
+  await expect(notes).toBeEditable();
+
+  await notes.fill("Quick thought");
+  await tab(page, "Highlights").click();
+
+  await expect.poll(() => mock.notePuts).toEqual(["Quick thought"]);
+});
+
+test("highlights are listed in reading order, older ones by page", async ({ page }) => {
+  await mockPaper(page, samplePaper({ page_count: 5 }), MULTIPAGE_PDF, {
+    highlights: [
+      highlight("hl-4", 4, 0.3, null, "yellow"),
+      highlight("hl-2b", 2, 0.6, "a later passage on page two"),
+      highlight("hl-2a", 2, 0.2, "an earlier passage on page two"),
+    ],
+  });
+  await open(page);
+
+  await expect(tab(page, "Highlights")).toContainText("3");
+  await tab(page, "Highlights").click();
+  const items = panel(page).getByRole("list", { name: "Highlights" }).getByRole("button");
+  await expect(items).toHaveText([
+    /^an earlier passage on page twoPage 2$/,
+    /^a later passage on page twoPage 2$/,
+    "Highlight on page 4",
+  ]);
+  await expect(panel(page)).toContainText("3 highlights, in reading order");
+});
+
+test("choosing a highlight shows it on its page", async ({ page }) => {
+  await mockPaper(page, samplePaper({ page_count: 5 }), MULTIPAGE_PDF, {
+    highlights: [highlight("hl-2", 2, 0.2, "on page two"), highlight("hl-4", 4, 0.3, null)],
+  });
+  await open(page);
+  await expect(page.getByLabel("Current page")).toHaveValue("1", { timeout: 15000 });
+
+  await tab(page, "Highlights").click();
+  await panel(page).getByRole("button", { name: "Highlight on page 4" }).click();
+
+  const mark = page.locator('[data-highlight-id="hl-4"]').first();
+  await expect(mark).toHaveClass(/pdf-highlight-pulse/);
+  await expect(mark).toBeInViewport();
+  await expect(page.getByLabel("Current page")).toHaveValue("4");
+  // It fades, and choosing it again pulses it again.
+  await expect(mark).not.toHaveClass(/pdf-highlight-pulse/, { timeout: 4000 });
+  await panel(page).getByRole("button", { name: "Highlight on page 4" }).click();
+  await expect(mark).toHaveClass(/pdf-highlight-pulse/);
+});
+
+test("a new highlight keeps its text and joins the list", async ({ page }) => {
+  const mock = await mockPaper(page);
+  await open(page);
+  await tab(page, "Highlights").click();
+  await expect(panel(page)).toContainText("No highlights yet.");
+
+  await page.getByRole("button", { name: "Highlight", exact: true }).click();
+  await selectSamplePassage(page, { snippet: "Attention mechanisms" });
+
+  const items = panel(page).getByRole("list", { name: "Highlights" }).getByRole("button");
+  await expect(items).toHaveText([
+    /^Attention mechanisms allow models to focus on relevant context\.Page 1$/,
+  ]);
+  await expect
+    .poll(() => mock.highlightPuts.at(-1)?.[0]?.text)
+    .toBe("Attention mechanisms allow models to focus on relevant context.");
+});
+
+test("a paper with no highlights says how to make one", async ({ page }) => {
+  await mockPaper(page);
+  await open(page);
+  await tab(page, "Highlights").click();
+  await expect(panel(page)).toContainText("No highlights yet.");
+  await expect(panel(page)).toContainText(
+    "They’re the same here and in every project this paper is in.",
+  );
+});
+
+test("on a narrow screen, choosing a highlight moves the panel aside", async ({ page }) => {
+  await mockPaper(page, samplePaper({ page_count: 5 }), MULTIPAGE_PDF, {
+    highlights: [highlight("hl-4", 4, 0.3, "on page four")],
+  });
+  await page.setViewportSize({ width: 820, height: 900 });
+  await page.goto(`/library/${PAPER}`);
+  await tab(page, "Highlights").click();
+  await panel(page)
+    .getByRole("button", { name: /^on page four/ })
+    .click();
+
+  await expect(panel(page)).toHaveCount(0);
+  await expect(page.locator('[data-highlight-id="hl-4"]').first()).toBeInViewport();
+  // Not remembered as closed: it's back on the next visit.
+  await page.reload();
+  await expect(panel(page)).toBeVisible();
 });

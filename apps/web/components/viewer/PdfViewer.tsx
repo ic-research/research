@@ -66,7 +66,17 @@ type SavedHighlight = {
   boxes: PctBox[];
   color: HighlightColorId;
   thickness: number;
+  text?: string | null;
 };
+
+// A highlight's text, for listing it (the API cuts it at 2000 characters).
+const HIGHLIGHT_TEXT_LIMIT = 2000;
+// How long a highlight chosen from a list pulses on its page.
+const HIGHLIGHT_PULSE_MS = 1600;
+// How long to wait for that highlight's page to render.
+const HIGHLIGHT_FIND_MS = 10_000;
+// After scrolling to it, when to check it's still in view.
+const HIGHLIGHT_SETTLE_CHECKS_MS = [500, 1200, 2500];
 
 function toSavedHighlight(mark: StoredHighlight): SavedHighlight {
   const color = HIGHLIGHT_COLORS.some((item) => item.id === mark.color)
@@ -78,6 +88,7 @@ function toSavedHighlight(mark: StoredHighlight): SavedHighlight {
     boxes: mark.boxes,
     color,
     thickness: mark.thickness,
+    text: mark.text ?? null,
   };
 }
 
@@ -88,6 +99,7 @@ function toStoredHighlight(item: SavedHighlight): StoredHighlight {
     boxes: item.boxes,
     color: item.color,
     thickness: item.thickness,
+    text: item.text ?? null,
   };
 }
 
@@ -123,6 +135,8 @@ export function PdfViewer({
   onAddToNotes,
   onRegionCaptured,
   askEnabled = true,
+  onHighlightsChange,
+  focusHighlight,
 }: {
   documentId?: string;
   fileUrl: string;
@@ -142,6 +156,11 @@ export function PdfViewer({
   onAddToNotes: (text: string, page: number) => void;
   onRegionCaptured: (file: File) => void;
   askEnabled?: boolean;
+  /** The paper's highlights whenever they change, once they've loaded
+   * (specs/014-paper-library, T013: the paper's Highlights tab). */
+  onHighlightsChange?: (highlights: StoredHighlight[]) => void;
+  /** Scroll to this highlight and pulse it; bump `request` to do it again. */
+  focusHighlight?: { id: string; request: number };
 }) {
   const [numPages, setNumPages] = useState<number>(0);
   // Which document `numPages` describes. Right after `documentId` changes,
@@ -167,6 +186,8 @@ export function PdfViewer({
   const [highlightThickness, setHighlightThickness] = useState(2);
   const [showHighlights, setShowHighlights] = useState(true);
   const [selectedHighlightId, setSelectedHighlightId] = useState<string | null>(null);
+  const [pulsingHighlightId, setPulsingHighlightId] = useState<string | null>(null);
+  const [highlightsLoaded, setHighlightsLoaded] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
   const [findQuery, setFindQuery] = useState("");
   const [findCaseSensitive, setFindCaseSensitive] = useState(false);
@@ -219,6 +240,10 @@ export function PdfViewer({
   captureModeRef.current = captureMode;
   highlightModeRef.current = highlightMode;
   onRegionCapturedRef.current = onRegionCaptured;
+  const onHighlightsChangeRef = useRef(onHighlightsChange);
+  useEffect(() => {
+    onHighlightsChangeRef.current = onHighlightsChange;
+  });
 
   useEffect(() => {
     if (!askEnabled) {
@@ -232,6 +257,7 @@ export function PdfViewer({
     setPageDraft("1");
     setScale(DEFAULT_SCALE);
     setSavedHighlights([]);
+    setHighlightsLoaded(false);
     setSelectedHighlightId(null);
     setHighlightMode(false);
     setHighlightMenuOpen(false);
@@ -281,6 +307,7 @@ export function PdfViewer({
             return [...loaded, ...current];
           });
           highlightsReadyRef.current = true;
+          setHighlightsLoaded(true);
         })
         .catch(() => {
           if (cancelled) return;
@@ -359,6 +386,70 @@ export function PdfViewer({
     }, HIGHLIGHT_AUTOSAVE_MS);
     return () => window.clearTimeout(timer);
   }, [documentId, savedHighlights]);
+
+  // The host lists the paper's highlights (specs/014-paper-library, T013):
+  // only once they've loaded, so an empty list means there are none.
+  useEffect(() => {
+    if (!highlightsLoaded) return;
+    onHighlightsChangeRef.current?.(savedHighlights.map(toStoredHighlight));
+  }, [highlightsLoaded, savedHighlights]);
+
+  // A highlight chosen from that list: scroll to it and pulse it. Its page may
+  // still be rendering, so it's looked for until it appears, for a while: a
+  // busy machine can take seconds to render a long paper's later pages. Pages
+  // still being sized can then push it out of view again, so it's checked a
+  // few more times, unless the reader scrolls in the meantime.
+  const focusId = focusHighlight?.id;
+  const focusRequest = focusHighlight?.request;
+  useEffect(() => {
+    if (!focusId || numPages === 0) return;
+    let frame = 0;
+    const giveUpAt = performance.now() + HIGHLIGHT_FIND_MS;
+    let pulseTimer: number | undefined;
+    const settleTimers: number[] = [];
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const pane = pagePaneRef.current;
+    const markNow = () =>
+      contentRef.current?.querySelector<HTMLElement>(`[data-highlight-id="${CSS.escape(focusId)}"]`);
+    const inView = (mark: HTMLElement) => {
+      if (!pane) return true;
+      const box = mark.getBoundingClientRect();
+      const view = pane.getBoundingClientRect();
+      return box.bottom > view.top && box.top < view.bottom;
+    };
+    const stopSettling = () => settleTimers.splice(0).forEach((timer) => window.clearTimeout(timer));
+    const find = () => {
+      setShowHighlights(true);
+      const mark = markNow();
+      if (!mark) {
+        if (performance.now() < giveUpAt) frame = requestAnimationFrame(find);
+        return;
+      }
+      mark.scrollIntoView({ block: "center", behavior: reduced ? "auto" : "smooth" });
+      setPulsingHighlightId(focusId);
+      pulseTimer = window.setTimeout(() => setPulsingHighlightId(null), HIGHLIGHT_PULSE_MS);
+      for (const delay of HIGHLIGHT_SETTLE_CHECKS_MS) {
+        settleTimers.push(
+          window.setTimeout(() => {
+            const again = markNow();
+            if (again && !inView(again)) again.scrollIntoView({ block: "center" });
+          }, delay),
+        );
+      }
+    };
+    frame = requestAnimationFrame(find);
+    pane?.addEventListener("wheel", stopSettling, { passive: true });
+    pane?.addEventListener("touchstart", stopSettling, { passive: true });
+    pane?.addEventListener("keydown", stopSettling);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(pulseTimer);
+      stopSettling();
+      pane?.removeEventListener("wheel", stopSettling);
+      pane?.removeEventListener("touchstart", stopSettling);
+      pane?.removeEventListener("keydown", stopSettling);
+    };
+  }, [focusId, focusRequest, numPages]);
 
   useEffect(() => {
     if (reloadNonce === 0) return;
@@ -660,6 +751,7 @@ export function PdfViewer({
     const boxes = boxesToPct(mergeSelectionRects(range, page), page);
     if (boxes.length === 0) return false;
     const pageNumber = Number(page.dataset.pageNumber) || 1;
+    const text = selection.toString().split(/\s+/).join(" ").trim().slice(0, HIGHLIGHT_TEXT_LIMIT);
     setSavedHighlights((prev) => {
       const overlapping = prev.filter(
         (item) => item.pageNumber === pageNumber && pctBoxSetsOverlap(item.boxes, boxes),
@@ -680,6 +772,7 @@ export function PdfViewer({
           boxes,
           color: highlightColor,
           thickness: highlightThickness,
+          text: text || null,
         },
       ];
     });
@@ -1038,7 +1131,7 @@ export function PdfViewer({
                                     data-highlight-id={item.id}
                                     className={`pointer-events-none absolute z-[1] ${
                                       selected ? "outline outline-1 outline-offset-[-1px] outline-foreground/80" : ""
-                                    }`}
+                                    } ${item.id === pulsingHighlightId ? "pdf-highlight-pulse" : ""}`}
                                     style={{
                                       top: `${(box.top - grow / 2) * 100}%`,
                                       left: `${box.left * 100}%`,

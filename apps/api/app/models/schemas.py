@@ -590,6 +590,9 @@ class HighlightMark(BaseModel):
     boxes: list[HighlightBox]
     color: str
     thickness: int
+    # The text it marks (specs/014-paper-library, T013); None when unknown,
+    # as for highlights made before it was kept.
+    text: str | None = None
 
 
 class HighlightsRead(BaseModel):

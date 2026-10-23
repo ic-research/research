@@ -1,4 +1,5 @@
 """Contract tests for GET/PUT /api/documents/{id}/highlights."""
+
 import uuid
 
 
@@ -69,3 +70,47 @@ async def test_put_highlights_can_clear_all_marks(client, fake_session):
     cleared = await client.put(f"/api/documents/{document.id}/highlights", json={"highlights": []})
     assert cleared.status_code == 200
     assert cleared.json() == {"highlights": []}
+
+
+# --- The text a highlight marks (specs/014-paper-library, T013) ---------------
+
+
+async def test_a_highlight_keeps_the_text_it_marks(client, fake_session):
+    document = _make_document(fake_session)
+    mark = {**_mark(), "text": "  Attention is\n  all you need. "}
+
+    saved = await client.put(
+        f"/api/documents/{document.id}/highlights", json={"highlights": [mark]}
+    )
+
+    assert saved.json()["highlights"][0]["text"] == "Attention is all you need."
+    loaded = await client.get(f"/api/documents/{document.id}/highlights")
+    assert loaded.json()["highlights"][0]["text"] == "Attention is all you need."
+
+
+async def test_a_highlight_without_text_is_still_saved(client, fake_session):
+    # Highlights from before the text was kept, sent back as they were loaded.
+    document = _make_document(fake_session)
+    older, blank = _mark(page_number=4), {**_mark(page_number=5), "text": "   "}
+
+    await client.put(
+        f"/api/documents/{document.id}/highlights", json={"highlights": [older, blank]}
+    )
+
+    loaded = (await client.get(f"/api/documents/{document.id}/highlights")).json()["highlights"]
+    assert [(m["page_number"], m["text"]) for m in loaded] == [(4, None), (5, None)]
+
+
+async def test_a_long_highlight_is_cut_for_listing(client, fake_session):
+    from app.api.documents import MAX_HIGHLIGHT_TEXT
+
+    document = _make_document(fake_session)
+    mark = {**_mark(), "text": "word " * 1000}
+
+    saved = await client.put(
+        f"/api/documents/{document.id}/highlights", json={"highlights": [mark]}
+    )
+
+    text = saved.json()["highlights"][0]["text"]
+    assert len(text) == MAX_HIGHLIGHT_TEXT
+    assert text.endswith("…")

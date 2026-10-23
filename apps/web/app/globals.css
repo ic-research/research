@@ -677,3 +677,26 @@ body {
   font-family: var(--font-source-serif), Georgia, serif;
   box-shadow: 0 6px 16px -6px rgb(0 0 0 / 0.45);
 }
+
+/* A highlight chosen from a paper's Highlights tab (specs/014-paper-library,
+   T013): outlined, with two soft rings, so the eye finds it on the page. */
+@keyframes pdf-highlight-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(var(--primary) / 0.55);
+  }
+  100% {
+    box-shadow: 0 0 0 7px rgb(var(--primary) / 0);
+  }
+}
+
+.pdf-highlight-pulse {
+  outline: 2px solid rgb(var(--primary));
+  outline-offset: 1px;
+  animation: pdf-highlight-pulse 0.8s ease-out 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pdf-highlight-pulse {
+    animation: none;
+  }
+}

@@ -503,6 +503,31 @@ export interface StoredHighlight {
   boxes: StoredHighlightBox[];
   color: string;
   thickness: number;
+  /** The text it marks (spec 014, T013); null for highlights made before. */
+  text?: string | null;
+}
+
+/** A paper's own notes (specs/014-paper-library, T009): the same in every
+ * project. `updated_at` is null until something is written. */
+export interface PaperNote {
+  content: string;
+  updated_at: string | null;
+}
+
+export async function getPaperNote(documentId: string): Promise<PaperNote> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/note`);
+  if (!response.ok) throw new Error("Could not load this paper's notes.");
+  return response.json();
+}
+
+export async function putPaperNote(documentId: string, content: string): Promise<PaperNote> {
+  const response = await fetch(`${API_BASE_URL}/api/documents/${documentId}/note`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  });
+  if (!response.ok) throw new Error("Could not save these notes.");
+  return response.json();
 }
 
 export async function getDocumentHighlights(documentId: string): Promise<StoredHighlight[]> {

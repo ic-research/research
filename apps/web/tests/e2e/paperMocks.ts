@@ -44,12 +44,46 @@ export interface PaperMock {
   retried: number;
   /** Detail reads so far. */
   reads: number;
+  /** The paper's highlights, as the viewer last saved them (T013). */
+  highlights: Highlight[];
+  highlightPuts: Highlight[][];
+  /** The paper's own notes (T013). */
+  note: string;
+  notePuts: string[];
+}
+
+export interface Highlight {
+  id: string;
+  page_number: number;
+  boxes: { top: number; left: number; width: number; height: number }[];
+  color: string;
+  thickness: number;
+  text?: string | null;
+}
+
+/** A highlight on `page`, `top` of the way down it. */
+export function highlight(
+  id: string,
+  page: number,
+  top: number,
+  text: string | null,
+  color = "teal",
+): Highlight {
+  return {
+    id,
+    page_number: page,
+    boxes: [{ top, left: 0.12, width: 0.5, height: 0.02 }],
+    color,
+    thickness: 2,
+    text,
+  };
 }
 
 export async function mockPaper(
   page: Page,
   paper: Paper = samplePaper(),
   pdf = SAMPLE_PDF,
+  extras: { highlights?: Highlight[]; note?: string } = {},
 ): Promise<PaperMock> {
   const state: PaperMock = {
     paper,
@@ -58,6 +92,10 @@ export async function mockPaper(
     projectAdds: [],
     retried: 0,
     reads: 0,
+    highlights: extras.highlights ?? [],
+    highlightPuts: [],
+    note: extras.note ?? "",
+    notePuts: [],
   };
   const json = (body: unknown, status = 200) => ({
     status,
@@ -93,9 +131,24 @@ export async function mockPaper(
   await page.route(`**/api/documents/${PAPER}/file`, (route) =>
     route.fulfill({ status: 200, contentType: "application/pdf", path: pdf }),
   );
-  await page.route(`**/api/documents/${PAPER}/highlights`, (route) =>
-    route.fulfill(json({ highlights: [] })),
-  );
+  await page.route(`**/api/documents/${PAPER}/note`, (route) => {
+    if (route.request().method() === "PUT") {
+      const { content } = route.request().postDataJSON() as { content: string };
+      state.notePuts.push(content);
+      state.note = content;
+    }
+    return route.fulfill(
+      json({ content: state.note, updated_at: state.note ? "2026-10-23T09:00:00Z" : null }),
+    );
+  });
+  await page.route(`**/api/documents/${PAPER}/highlights`, (route) => {
+    if (route.request().method() === "PUT") {
+      const { highlights } = route.request().postDataJSON() as { highlights: Highlight[] };
+      state.highlightPuts.push(highlights);
+      state.highlights = highlights;
+    }
+    return route.fulfill(json({ highlights: state.highlights }));
+  });
   await page.route(`**/api/documents/${PAPER}/status`, (route) =>
     route.fulfill(
       json({

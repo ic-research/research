@@ -426,7 +426,20 @@ def _to_highlight_mark(row: PdfHighlight) -> HighlightMark:
         boxes=row.boxes,
         color=row.color,
         thickness=row.thickness,
+        text=row.text,
     )
+
+
+# A highlight's text is for listing it, not for reading: whitespace runs
+# collapse and a long one is cut (specs/014-paper-library, T013).
+MAX_HIGHLIGHT_TEXT = 2000
+
+
+def _highlight_text(raw: str | None) -> str | None:
+    text = " ".join((raw or "").split())
+    if len(text) > MAX_HIGHLIGHT_TEXT:
+        text = text[: MAX_HIGHLIGHT_TEXT - 1].rstrip() + "\u2026"
+    return text or None
 
 
 @router.get("/{document_id}/highlights", response_model=HighlightsRead)
@@ -454,10 +467,15 @@ async def put_highlights(
                 boxes=[box.model_dump() for box in mark.boxes],
                 color=mark.color,
                 thickness=mark.thickness,
+                text=_highlight_text(mark.text),
             )
         )
     await session.commit()
-    return HighlightsRead(highlights=body.highlights)
+    return HighlightsRead(
+        highlights=[
+            mark.model_copy(update={"text": _highlight_text(mark.text)}) for mark in body.highlights
+        ]
+    )
 
 
 # Edit details limits (specs/011-author-year-citations, plan.md decision 7).
