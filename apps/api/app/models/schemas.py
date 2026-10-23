@@ -681,3 +681,31 @@ class LibraryRead(BaseModel):
     categories: list[LibraryCategoryRead]
     # Papers in no category.
     unfiled: int
+
+
+class CategoryCreate(BaseModel):
+    """POST /api/categories (specs/014-paper-library, FR-007). With a
+    parent, a subcategory; the parent must be top-level."""
+
+    name: str
+    parent_id: uuid.UUID | None = None
+
+
+class CategoryRename(BaseModel):
+    name: str
+
+
+class PaperCategoriesPut(BaseModel):
+    """PUT /api/documents/{id}/categories: the paper's categories, all of them."""
+
+    category_ids: list[uuid.UUID]
+
+
+class PaperCategoriesRead(BaseModel):
+    category_ids: list[uuid.UUID]
+
+
+class CategoryPapersAdd(BaseModel):
+    """POST /api/categories/{id}/papers: papers dropped onto a category."""
+
+    document_ids: list[uuid.UUID]

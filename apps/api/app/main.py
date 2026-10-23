@@ -36,6 +36,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 from app.api import (  # noqa: E402  (after app/exception handler defined)
     articles,
+    categories,
     chat,
     desk,
     documents,
@@ -59,3 +60,4 @@ app.include_router(settings.router, prefix="/api", tags=["settings"])
 app.include_router(embedding_settings.router, prefix="/api", tags=["settings"])
 app.include_router(search.router, prefix="/api", tags=["search"])
 app.include_router(library.router, prefix="/api", tags=["library"])
+app.include_router(categories.router, prefix="/api", tags=["library"])

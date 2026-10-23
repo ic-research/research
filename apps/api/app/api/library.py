@@ -41,6 +41,22 @@ def category_tree(categories: list[Category]) -> list[Category]:
     return ordered
 
 
+def category_counts(categories: list[Category], links: list[PaperCategory]) -> dict:
+    """Each category's papers, its subcategories' included, each paper once
+    (FR-008)."""
+    in_category: dict = {}
+    for link in links:
+        in_category.setdefault(link.category_id, set()).add(link.document_id)
+    counts = {}
+    for category in categories:
+        papers = set(in_category.get(category.id, set()))
+        for child in categories:
+            if child.parent_id == category.id:
+                papers |= in_category.get(child.id, set())
+        counts[category.id] = len(papers)
+    return counts
+
+
 @router.get("/library", response_model=LibraryRead)
 async def get_library(session: AsyncSession = Depends(get_session)):
     documents = (await session.execute(select(Document))).scalars().all()
@@ -48,19 +64,10 @@ async def get_library(session: AsyncSession = Depends(get_session)):
     links = (await session.execute(select(PaperCategory))).scalars().all()
     projects = await project_ids_by_document(session)
 
-    in_category: dict = {}
-    for link in links:
-        in_category.setdefault(link.category_id, set()).add(link.document_id)
+    counts = category_counts(list(categories), list(links))
     by_document: dict = {}
     for link in links:
         by_document.setdefault(link.document_id, []).append(link.category_id)
-
-    def count(category: Category) -> int:
-        papers = set(in_category.get(category.id, set()))
-        for child in categories:
-            if child.parent_id == category.id:
-                papers |= in_category.get(child.id, set())
-        return len(papers)
 
     return LibraryRead(
         papers=[
@@ -81,7 +88,9 @@ async def get_library(session: AsyncSession = Depends(get_session)):
             for d in sorted(documents, key=_newest_first, reverse=True)
         ],
         categories=[
-            LibraryCategoryRead(id=c.id, name=c.name, parent_id=c.parent_id, paper_count=count(c))
+            LibraryCategoryRead(
+                id=c.id, name=c.name, parent_id=c.parent_id, paper_count=counts[c.id]
+            )
             for c in category_tree(list(categories))
         ],
         unfiled=sum(1 for d in documents if d.id not in by_document),

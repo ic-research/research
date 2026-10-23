@@ -150,12 +150,25 @@
 
 ## Categories, projects and notes API (User Stories 2, 3 and 5)
 
-- [ ] T007 Categories (FR-007 to FR-009, decision 8):
+- [x] T007 Categories (FR-007 to FR-009, decision 8):
   - create (optional parent, which must be top-level), rename and delete (cascading subcategories, papers untouched);
   - case-insensitive sibling uniqueness answered as 422 rather than a database error;
   - `PUT /documents/{id}/categories` and `POST /categories/{id}/papers`;
   - counts that include subcategories once.
   - **Tests:** contract tests for depth, uniqueness, deletes, counts and "Unfiled".
+  - **Done 2026-10-23.** `app/api/categories.py`:
+    - **`POST /categories {name, parent_id?}`** (201): the name's whitespace is collapsed, and it must be 1 to 100 characters (`invalid_name`). A parent that's unknown or is itself a subcategory is refused (`invalid_parent`).
+    - **`PATCH /categories/{id} {name}`:** the same checks. Changing only the case of its own name is fine, and so is its parent's name, since they aren't siblings.
+    - **Names:** unique among siblings by `lower()`, as the database's indexes compare, answered as 422 `name_taken` with a message naming the parent for a subcategory. When two requests pass the check at once, the unique index's `IntegrityError` is rolled back and answered the same way.
+      - **Found on real Postgres:** after that rollback, reading the parent's name lazily loaded an expired row and crashed (`MissingGreenlet`). The names are now taken before the commit.
+    - **`DELETE /categories/{id}`** (204): deletes its subcategories and every filing in them. Papers, their other filings and their projects stay. The client confirms first when there are subcategories (T011).
+    - **`PUT /documents/{id}/categories {category_ids}`:** sets all of a paper's categories (deduplicated) and returns them in the tree's order. An unknown category changes nothing (`unknown_category`).
+    - **`POST /categories/{id}/papers {document_ids}`:** for drag-and-drop. Adds papers that aren't already there and returns the category with its count. An unknown paper adds nothing (`unknown_paper`).
+    - **Counts:** `category_counts` in `library.py` is shared by `GET /library` and these responses.
+    - **Tests:** 16 in `test_categories_api.py`: creating at both levels; depth; an unknown parent; name limits; top-level and per-category uniqueness (the same name elsewhere is fine); the database clash; renaming (siblings, its own case, its parent's name); 404s; deleting a category (subcategories and their filings go, papers and projects stay) and a subcategory (the parent stays); setting, deduplicating and clearing a paper's categories (Unfiled follows); an unknown category; dropping papers once (existing filings untouched); an unknown paper; counts with subcategories once.
+    - **Throwaway Postgres** (at 0018, then dropped): duplicates and the three race paths (top level, subcategory, rename) answer 422, and the session works after; set, re-set and drop; counts; deleting a category with two subcategories cascades with only "Reading list" left.
+    - **Mutation checks:** 13 rules, all caught: depth, case, uniqueness across levels, a rename clashing with itself, the uncaught database clash, an empty name, subcategories kept, every filing deleted, old categories kept on set, unknown categories accepted, filed papers re-added, an unknown paper's companions added, and counts without subcategories.
+    - **Suites:** backend 1046.
 - [ ] T008 Adding library papers to a project: `POST /projects/{pid}/papers {document_ids}`, which is idempotent, needs no ingestion, and leaves ready papers ready at once. Tests cover adding, re-adding, and adding an unknown paper.
 - [ ] T009 Paper notes: `GET` and `PUT /documents/{id}/note`, autosaved, deleted with the paper. Contract tests.
 
