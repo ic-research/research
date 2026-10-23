@@ -169,7 +169,16 @@
     - **Throwaway Postgres** (at 0018, then dropped): duplicates and the three race paths (top level, subcategory, rename) answer 422, and the session works after; set, re-set and drop; counts; deleting a category with two subcategories cascades with only "Reading list" left.
     - **Mutation checks:** 13 rules, all caught: depth, case, uniqueness across levels, a rename clashing with itself, the uncaught database clash, an empty name, subcategories kept, every filing deleted, old categories kept on set, unknown categories accepted, filed papers re-added, an unknown paper's companions added, and counts without subcategories.
     - **Suites:** backend 1046.
-- [ ] T008 Adding library papers to a project: `POST /projects/{pid}/papers {document_ids}`, which is idempotent, needs no ingestion, and leaves ready papers ready at once. Tests cover adding, re-adding, and adding an unknown paper.
+- [x] T008 Adding library papers to a project: `POST /projects/{pid}/papers {document_ids}`, which is idempotent, needs no ingestion, and leaves ready papers ready at once. Tests cover adding, re-adding, and adding an unknown paper.
+  - **Done 2026-10-23.** In `app/api/projects.py`, using T003's `add_to_project`:
+    - **Returns** the papers asked for, in that order and each once, as `DocumentSummary` with their updated `project_ids`, for the From your library tab (T014).
+    - **Nothing is processed again:** no job is queued, a ready paper is ready in the project at once (Chat answers from it straight away), and one still processing stays processing.
+    - **Papers already in the project** are left as they are, so adding again is harmless. Their other projects are untouched.
+    - **Refusals:** an unknown paper adds nothing (422 `unknown_paper`), and an unknown project is a 404.
+    - **Tests:** 3 in `test_project_papers_api.py`: adding a ready and a processing paper (the order, memberships, no job, the project lists both, Chat uses the ready one); re-adding with a repeat (the existing membership kept, other projects untouched); an unknown paper or project.
+    - **Throwaway Postgres** (then dropped): adding, re-adding with a repeat (no primary-key clash), an unknown paper, the project listing both as ready, and 2 memberships stored.
+    - **Mutation checks:** 7, all caught: an unknown paper's companions added, papers re-added, repeats kept, the order lost, stale `project_ids`, papers processed again, and an unknown project accepted.
+    - **Suites:** backend 1049.
 - [ ] T009 Paper notes: `GET` and `PUT /documents/{id}/note`, autosaved, deleted with the paper. Contract tests.
 
 ## Web (User Stories 1 to 5)

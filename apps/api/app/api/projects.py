@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.documents import ingest_upload, to_summary
 from app.api.lookups import (
+    add_to_project,
     documents_for_project,
     get_project_or_404,
     project_ids_by_document,
@@ -21,12 +22,14 @@ from app.models.evaluation_report import EvaluationReport
 from app.models.note import Note
 from app.models.note_proposal import NoteProposal
 from app.models.article_proposal import ArticleProposal
+from app.models.document import Document
 from app.models.project import Project
 from app.models.project_paper import ProjectPaper
 from app.models.schemas import (
     DocumentSummary,
     ProjectCreate,
     ProjectDetail,
+    ProjectPapersAdd,
     ProjectRename,
     ProjectSummary,
 )
@@ -124,6 +127,33 @@ async def delete_project(project_id: uuid.UUID, session: AsyncSession = Depends(
     await _delete_project_tree(session, project)
     await session.commit()
     return Response(status_code=204)
+
+
+@router.post("/{project_id}/papers", response_model=list[DocumentSummary])
+async def add_project_papers(
+    project_id: uuid.UUID, body: ProjectPapersAdd, session: AsyncSession = Depends(get_session)
+):
+    """Library papers into this project, from the Add paper dialog's From
+    your library tab (specs/014, User Story 2). Nothing is processed again:
+    a ready paper is ready here at once. Papers already in the project stay
+    as they are; nothing is added if one is unknown. Returns the papers
+    asked for, in that order."""
+    await get_project_or_404(session, project_id)
+    wanted = list(dict.fromkeys(body.document_ids))
+    papers = [await session.get(Document, document_id) for document_id in wanted]
+    if any(paper is None for paper in papers):
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "unknown_paper",
+                "message": "One of those papers is no longer in your library.",
+            },
+        )
+    for paper in papers:
+        await add_to_project(session, project_id, paper.id)
+    await session.commit()
+    by_document = await project_ids_by_document(session)
+    return [to_summary(paper, by_document.get(paper.id, [])) for paper in papers]
 
 
 @router.delete("/{project_id}/papers/{document_id}", status_code=204)

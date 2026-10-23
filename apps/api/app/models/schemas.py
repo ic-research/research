@@ -709,3 +709,10 @@ class CategoryPapersAdd(BaseModel):
     """POST /api/categories/{id}/papers: papers dropped onto a category."""
 
     document_ids: list[uuid.UUID]
+
+
+class ProjectPapersAdd(BaseModel):
+    """POST /api/projects/{id}/papers: library papers into a project
+    (specs/014-paper-library, User Story 2)."""
+
+    document_ids: list[uuid.UUID]

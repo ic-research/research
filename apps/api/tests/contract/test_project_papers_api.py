@@ -224,3 +224,109 @@ async def test_removing_one_paper_leaves_the_projects_other_papers(client, fake_
 
     assert _members(fake_session, staying) == {project.id}
     assert _members(fake_session, leaving) == set()
+
+
+# --- Adding library papers to a project (T008) ---------------------------------
+
+
+def _library_only(fake_session, **values):
+    paper = make_document(fake_session, **values)
+    for key, row in list(fake_session._objects.items()):
+        if isinstance(row, ProjectPaper) and row.document_id == paper.id:
+            fake_session._objects.pop(key)
+    return paper
+
+
+def _no_processing(monkeypatch):
+    enqueued: list = []
+
+    async def record(document_id, file_bytes, filename):
+        enqueued.append(document_id)
+
+    monkeypatch.setattr("app.api.documents.enqueue_ingestion_job", record)
+    return enqueued
+
+
+async def test_library_papers_are_added_to_a_project_as_they_are(client, fake_session, monkeypatch):
+    from app.api import chat as chat_module
+    from app.models.document import IngestionStatus
+
+    enqueued = _no_processing(monkeypatch)
+    project = make_project(fake_session)
+    ready = _library_only(fake_session, title="Ready")
+    processing = _library_only(
+        fake_session, title="Processing", ingestion_status=IngestionStatus.PROCESSING
+    )
+
+    response = await client.post(
+        f"/api/projects/{project.id}/papers",
+        json={"document_ids": [str(ready.id), str(processing.id)]},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    # The papers asked for, in that order, each now in the project.
+    assert [p["id"] for p in body] == [str(ready.id), str(processing.id)]
+    assert [p["project_ids"] for p in body] == [[str(project.id)]] * 2
+    assert [p["ingestion_status"] for p in body] == ["ready", "processing"]
+    assert _members(fake_session, ready) == {project.id}
+    # Nothing is processed again: the ready paper is ready here at once.
+    assert enqueued == []
+    assert ready.ingestion_status == IngestionStatus.READY
+    listed = (await client.get(f"/api/projects/{project.id}")).json()["documents"]
+    assert {d["id"] for d in listed} == {str(ready.id), str(processing.id)}
+
+    seen = {}
+
+    async def fake_run_explainer(document_ids, question, selected_text, **kwargs):
+        seen["ids"] = document_ids
+        return {"status": "complete", "answer": "Yes.", "cited_chunk_ids": []}
+
+    monkeypatch.setattr(chat_module, "run_explainer", fake_run_explainer)
+    chat = await client.post(f"/api/projects/{project.id}/chat", json={"question": "Why?"})
+    assert chat.status_code == 200
+    assert seen["ids"] == [ready.id]
+
+
+async def test_adding_papers_already_in_the_project_changes_nothing(client, fake_session):
+    project = make_project(fake_session, title="This one")
+    member = make_document(fake_session, project)
+    other = _in_second_project(fake_session, member)
+    original = fake_session._objects[(ProjectPaper, (project.id, member.id))]
+    newcomer = _library_only(fake_session)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/papers",
+        json={"document_ids": [str(member.id), str(newcomer.id), str(newcomer.id)]},
+    )
+
+    assert response.status_code == 200
+    assert [p["id"] for p in response.json()] == [str(member.id), str(newcomer.id)]
+    assert sorted(response.json()[0]["project_ids"]) == sorted([str(project.id), str(other.id)])
+    # Not added again: the database would refuse a second identical row.
+    assert fake_session._objects[(ProjectPaper, (project.id, member.id))] is original
+    assert _members(fake_session, member) == {project.id, other.id}
+    assert _members(fake_session, newcomer) == {project.id}
+    again = await client.post(
+        f"/api/projects/{project.id}/papers", json={"document_ids": [str(newcomer.id)]}
+    )
+    assert again.status_code == 200
+    assert _members(fake_session, newcomer) == {project.id}
+
+
+async def test_an_unknown_paper_adds_nothing(client, fake_session):
+    project = make_project(fake_session)
+    paper = _library_only(fake_session)
+
+    response = await client.post(
+        f"/api/projects/{project.id}/papers",
+        json={"document_ids": [str(paper.id), str(uuid.uuid4())]},
+    )
+
+    assert (response.status_code, response.json()["error"]) == (422, "unknown_paper")
+    assert _members(fake_session, paper) == set()
+    missing = await client.post(
+        f"/api/projects/{uuid.uuid4()}/papers", json={"document_ids": [str(paper.id)]}
+    )
+    assert missing.status_code == 404
+    assert _members(fake_session, paper) == set()
