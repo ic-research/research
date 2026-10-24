@@ -384,6 +384,15 @@
     - **Tests:** `library.spec.ts` (a row added to the project it isn't in; afterwards both are ticked) and `library-categories.spec.ts` (two selected papers added to a project only one of them is in).
     - **Mutation checks:** 5, all caught (one after taking the processing paper out of the row test, whose polling refreshed the list anyway): projects it's in offered again, "in any" in place of "in all", no refresh after adding, every paper's projects rather than the selection's, and only the first selected paper added.
 
-- [ ] T018 **Add to notes from a selection on the paper screen.** With Ask off, selecting text in the paper does nothing. `PdfViewer` gains `notesFromSelection`, which offers the selection menu with **Add to notes** alone. The paper screen appends the passage to the paper's own notes (cleaned as project notes are), opens the Notes tab and saves. Playwright in `paper-screen.spec.ts`.
+- [x] T018 **Add to notes from a selection on the paper screen.** With Ask off, selecting text in the paper does nothing. `PdfViewer` gains `notesFromSelection`, which offers the selection menu with **Add to notes** alone. The paper screen appends the passage to the paper's own notes (cleaned as project notes are), opens the Notes tab and saves. Playwright in `paper-screen.spec.ts`.
+  - **Done 2026-10-24.**
+    - **`PdfViewer`'s `notesFromSelection`:** a selection opens the menu even with Ask off. Region capture stays off, and `SelectionMenu` shows Add to chat only when there's Chat, so projects' menus are unchanged.
+    - **The paper screen:**
+      - The passage goes to `PaperNotes`, which adds it once its notes have loaded: after a blank line, cleaned by project notes' own `toNotePassage` (now exported from `NotesEditor.tsx`).
+      - It saves at once, then tells the screen, so switching tabs never adds it twice.
+      - The Notes tab opens. Below `xl` the panel opens over the paper, not remembered.
+    - **Tests:** 2 in `paper-screen.spec.ts`: a passage under an earlier note, a second one, and no repeat after switching tabs; at 1024px the panel opening at Notes. The selection, viewer and citation specs (31) pass unchanged.
+    - **Mutation checks:** 9, all caught: no menu with Ask off, Add to chat offered without Chat, the notes replaced, the passage not cleaned, not saved, added again after switching tabs, the Notes tab not opened, the panel not opened below `xl`, and projects' Add to chat lost.
+
 - [ ] T019 **Remove `components/library/DocumentList.tsx`**, unused since the sidebar listed projects rather than papers.
 

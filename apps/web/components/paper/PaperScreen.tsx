@@ -13,7 +13,7 @@ import {
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PaperDetails } from "@/components/paper/PaperDetails";
 import { PaperHighlights } from "@/components/paper/PaperHighlights";
@@ -101,6 +101,9 @@ export function PaperScreen({ paperId }: { paperId: string }) {
   // From the viewer, which loads and saves them; null until it has.
   const [highlights, setHighlights] = useState<StoredHighlight[] | null>(null);
   const [focusHighlight, setFocusHighlight] = useState<{ id: string; request: number }>();
+  // A passage selected in the paper, on its way into the paper's notes (T018).
+  const [noteAppend, setNoteAppend] = useState<{ id: number; text: string } | null>(null);
+  const appendCount = useRef(0);
 
   const loadPaper = useCallback(
     () =>
@@ -169,6 +172,14 @@ export function PaperScreen({ paperId }: { paperId: string }) {
     } catch {
       /* remembered for this visit only */
     }
+  }
+
+  function addToNotes(text: string) {
+    appendCount.current += 1;
+    setNoteAppend({ id: appendCount.current, text });
+    setTab("notes");
+    // Not remembered: below xl it covers the paper until closed again.
+    setPanelOpen(true);
   }
 
   function chooseHighlight(id: string) {
@@ -329,7 +340,8 @@ export function PaperScreen({ paperId }: { paperId: string }) {
                 fileName={paper.title}
                 askEnabled={false}
                 onTextSelected={NOOP}
-                onAddToNotes={NOOP}
+                notesFromSelection
+                onAddToNotes={addToNotes}
                 onRegionCaptured={NOOP}
                 onHighlightsChange={setHighlights}
                 focusHighlight={focusHighlight}
@@ -405,7 +417,13 @@ export function PaperScreen({ paperId }: { paperId: string }) {
                   onChanged={refresh}
                 />
               ) : tab === "notes" ? (
-                <PaperNotes documentId={paper.id} />
+                <PaperNotes
+                  documentId={paper.id}
+                  append={noteAppend}
+                  onAppended={(id) =>
+                    setNoteAppend((current) => (current?.id === id ? null : current))
+                  }
+                />
               ) : (
                 <PaperHighlights highlights={highlights} onChoose={chooseHighlight} />
               )}

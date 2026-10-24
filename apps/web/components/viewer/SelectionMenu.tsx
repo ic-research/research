@@ -24,7 +24,8 @@ export function SelectionMenu({
 }: {
   top: number;
   left: number;
-  onAddToChat: () => void;
+  /** Absent where there's no Chat (a paper's own screen, spec 014). */
+  onAddToChat?: () => void;
   onAddToNotes: () => void;
 }) {
   const clampedLeft = Math.min(
@@ -41,15 +42,17 @@ export function SelectionMenu({
       className="fixed z-50 rounded-md border border-border bg-popover p-1 text-popover-foreground shadow-sm"
       onMouseDown={(event) => event.preventDefault()}
     >
-      <button
-        type="button"
-        role="menuitem"
-        className="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-sm text-foreground hover:bg-accent"
-        onClick={onAddToChat}
-      >
-        <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
-        Add to chat
-      </button>
+      {onAddToChat && (
+        <button
+          type="button"
+          role="menuitem"
+          className="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-sm text-foreground hover:bg-accent"
+          onClick={onAddToChat}
+        >
+          <MessageSquare className="h-3.5 w-3.5 text-muted-foreground" />
+          Add to chat
+        </button>
+      )}
       <button
         type="button"
         role="menuitem"

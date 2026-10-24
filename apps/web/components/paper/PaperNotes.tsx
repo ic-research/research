@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { toNotePassage } from "@/components/notes/NotesEditor";
 import { useToast } from "@/components/toast/ToastProvider";
 import { API_BASE_URL, getPaperNote, putPaperNote } from "@/lib/api";
 
@@ -13,13 +14,34 @@ const AUTOSAVE_DEBOUNCE_MS = 750;
  * set per paper, the same wherever it's opened, saved as you write. A save
  * still waiting when the tab or the page is left goes at once.
  */
-export function PaperNotes({ documentId }: { documentId: string }) {
+export function PaperNotes({
+  documentId,
+  append,
+  onAppended,
+}: {
+  documentId: string;
+  /** A passage chosen in the paper to add, once (T018). */
+  append?: { id: number; text: string } | null;
+  /** The passage is in the notes and on its way to being saved. */
+  onAppended?: (id: number) => void;
+}) {
   const { showToast } = useToast();
   const [content, setContent] = useState<string | null>(null);
   const [status, setStatus] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [loadFailed, setLoadFailed] = useState(false);
   const pending = useRef<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  // A passage added from the paper: the text to save at once, and which one.
+  const [appended, setAppended] = useState<{ id: number; content: string } | null>(null);
+
+  // Once the notes have loaded, the passage goes at their end, cleaned as a
+  // project's quotes are; adjusted during render, as React advises.
+  if (append && content !== null && append.id !== appended?.id) {
+    const block = toNotePassage(append.text);
+    const next = content.trim() ? `${content.replace(/\s+$/, "")}\n\n${block}\n` : `${block}\n`;
+    setContent(next);
+    setAppended({ id: append.id, content: next });
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -49,6 +71,16 @@ export function PaperNotes({ documentId }: { documentId: string }) {
       if (pending.current !== null) void putPaperNote(documentId, pending.current).catch(() => {});
     };
   }, [documentId]);
+
+  useEffect(() => {
+    if (!appended) return;
+    pending.current = appended.content;
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(() => void save(appended.content), 0);
+    onAppended?.(appended.id);
+    // save and onAppended change every render; the passage is what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appended]);
 
   async function save(value: string) {
     setStatus("saving");

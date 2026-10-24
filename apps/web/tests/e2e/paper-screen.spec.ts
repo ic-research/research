@@ -421,3 +421,56 @@ test("below 1280px the panel starts closed, over the paper, and isn't remembered
   await page.reload();
   await expect(panel(page)).toBeVisible();
 });
+
+// --- Add to notes from a selection (T018) ------------------------------------------
+
+test("a selected passage goes into the paper's notes", async ({ page }) => {
+  const mock = await mockPaper(page, samplePaper(), undefined, { note: "Earlier thought." });
+  await open(page);
+
+  await selectSamplePassage(page, { snippet: "Attention mechanisms" });
+  const menu = page.getByRole("menu", { name: "Selection" });
+  await expect(menu.getByRole("menuitem")).toHaveText(["Add to notes"]);
+  await menu.getByRole("menuitem", { name: "Add to notes" }).click();
+
+  await expect(tab(page, "Notes")).toHaveAttribute("aria-selected", "true");
+  const notes = panel(page).getByRole("textbox", { name: "Notes on this paper" });
+  const expected =
+    "Earlier thought.\n\nAttention mechanisms allow models to focus on relevant context.\n";
+  await expect(notes).toHaveValue(expected);
+  await expect.poll(() => mock.notePuts.at(-1)).toBe(expected);
+
+  // A second passage follows the first; switching tabs doesn't add either again.
+  await tab(page, "Details").click();
+  await selectSamplePassage(page, { snippet: "Attention mechanisms" });
+  await page
+    .getByRole("menu", { name: "Selection" })
+    .getByRole("menuitem", { name: "Add to notes" })
+    .click();
+  await expect(notes).toHaveValue(
+    `${expected}\nAttention mechanisms allow models to focus on relevant context.\n`,
+  );
+  await tab(page, "Highlights").click();
+  await tab(page, "Notes").click();
+  await expect(notes).toHaveValue(
+    `${expected}\nAttention mechanisms allow models to focus on relevant context.\n`,
+  );
+});
+
+test("below 1280px, adding to notes opens the panel at Notes", async ({ page }) => {
+  await mockPaper(page);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await page.goto(`/library/${PAPER}`);
+  await expect(panel(page)).toHaveCount(0);
+
+  await selectSamplePassage(page, { snippet: "Attention mechanisms" });
+  await page
+    .getByRole("menu", { name: "Selection" })
+    .getByRole("menuitem", { name: "Add to notes" })
+    .click();
+
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).getByRole("textbox", { name: "Notes on this paper" })).toHaveValue(
+    "Attention mechanisms allow models to focus on relevant context.\n",
+  );
+});

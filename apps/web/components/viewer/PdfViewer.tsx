@@ -135,6 +135,7 @@ export function PdfViewer({
   onAddToNotes,
   onRegionCaptured,
   askEnabled = true,
+  notesFromSelection = false,
   onHighlightsChange,
   focusHighlight,
 }: {
@@ -156,6 +157,9 @@ export function PdfViewer({
   onAddToNotes: (text: string, page: number) => void;
   onRegionCaptured: (file: File) => void;
   askEnabled?: boolean;
+  /** With Ask off, still offer Add to notes for a selection (a paper's own
+   * screen, specs/014-paper-library, T018). */
+  notesFromSelection?: boolean;
   /** The paper's highlights whenever they change, once they've loaded
    * (specs/014-paper-library, T013: the paper's Highlights tab). */
   onHighlightsChange?: (highlights: StoredHighlight[]) => void;
@@ -817,7 +821,7 @@ export function PdfViewer({
       else selectHighlightAtEvent(event.nativeEvent);
       return;
     }
-    if (!askEnabled) {
+    if (!askEnabled && !notesFromSelection) {
       if (isClick || !hasText) selectHighlightAtEvent(event.nativeEvent);
       return;
     }
@@ -1169,14 +1173,18 @@ export function PdfViewer({
           </Document>
         </div>
       </div>
-      {menu && askEnabled && !highlightMode && (
+      {menu && (askEnabled || notesFromSelection) && !highlightMode && (
         <SelectionMenu
           top={menu.top}
           left={menu.left}
-          onAddToChat={() => {
-            onTextSelected(menu.text);
-            dismissSelection();
-          }}
+          onAddToChat={
+            askEnabled
+              ? () => {
+                  onTextSelected(menu.text);
+                  dismissSelection();
+                }
+              : undefined
+          }
           onAddToNotes={() => {
             onAddToNotes(menu.text, menu.page);
             dismissSelection();

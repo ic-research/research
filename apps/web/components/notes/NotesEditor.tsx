@@ -19,7 +19,7 @@ import { BusyOverlay } from "@/components/ui/BusyOverlay";
 
 const AUTOSAVE_DEBOUNCE_MS = 750;
 
-function toNotePassage(text: string) {
+export function toNotePassage(text: string) {
   return text
     .trim()
     .split(/\n{2,}/)
