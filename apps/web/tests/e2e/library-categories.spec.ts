@@ -5,6 +5,8 @@ import {
   BINARY,
   FAILED,
   PROCESSING,
+  PROJECT_A,
+  PROJECT_B,
   QUANTIZATION,
   READING_LIST,
   SCHRODINGER,
@@ -332,4 +334,22 @@ test("on a narrow screen the column opens from the header", async ({ page }) => 
   await expect(column(page)).toHaveCount(0);
   await expect(titles(page)).toHaveText(["Attention Is All You Need"]);
   await expect(page.getByRole("button", { name: "Category: Reading list" })).toBeVisible();
+});
+
+test("selected papers are added to a project from the header", async ({ page }) => {
+  // T017: Attention is in both projects, Schrödinger's paper in Reading group.
+  const library = await openLibrary(page);
+
+  await page.getByRole("checkbox", { name: "Select Attention Is All You Need" }).check();
+  await page.getByRole("checkbox", { name: "Select Quantisierung als Eigenwertproblem" }).check();
+  const bar = page.getByRole("toolbar", { name: "Selected papers" });
+  await bar.getByRole("button", { name: "Add to project" }).click();
+  const list = page.getByRole("menu", { name: "Add to project" });
+  // Not every selected paper is in CAT-Q, so it can be chosen; both are in Reading group.
+  await expect(list.getByRole("menuitem", { name: "Reading group" })).toBeDisabled();
+  await list.getByRole("menuitem", { name: "CAT-Q" }).click();
+
+  await expect(page.getByText("Added 2 papers to “CAT-Q”.")).toBeVisible();
+  expect(library.projectAdds).toEqual([[PROJECT_A, [SCHRODINGER, ATTENTION]]]);
+  expect(PROJECT_B).toBeTruthy();
 });

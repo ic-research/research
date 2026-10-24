@@ -91,6 +91,8 @@ export interface LibraryMock {
   added: FormData[];
   retried: string[];
   deleted: string[];
+  /** Papers added to projects, as [projectId, documentIds] (T017). */
+  projectAdds: [string, string[]][];
 }
 
 /** Serves GET /api/library from `papers`, and records adds, retries and
@@ -107,6 +109,7 @@ export async function mockLibrary(
     retried: [],
     deleted: [],
     requests: [],
+    projectAdds: [],
   };
   const json = (body: unknown, status = 200) => ({
     status,
@@ -116,6 +119,17 @@ export async function mockLibrary(
 
   await page.route("**/api/library", (route) => route.fulfill(json(libraryBody(state))));
   await mockCategories(page, state);
+  await page.route("**/api/projects/*/papers", (route) => {
+    const project = route.request().url().split("/").at(-2)!;
+    const { document_ids } = route.request().postDataJSON() as { document_ids: string[] };
+    state.projectAdds.push([project, document_ids]);
+    state.papers = state.papers.map((p) =>
+      document_ids.includes(p.id) && !(p.project_ids as string[]).includes(project)
+        ? { ...p, project_ids: [...(p.project_ids as string[]), project] }
+        : p,
+    );
+    return route.fulfill(json(state.papers.filter((p) => document_ids.includes(p.id))));
+  });
   await page.route("**/api/projects", (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     return route.fulfill(

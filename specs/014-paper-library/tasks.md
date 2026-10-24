@@ -374,3 +374,16 @@
       - Backend: 1058 passed.
       - `tsc`: clean.
       - e2e: 229/229 with 4 workers, twice. One run before had a single failure in `write-layout.spec.ts` (Extend), which passes alone every time and isn't touched by this spec.
+
+## Addendum: follow-ups after T016
+
+- [x] T017 **Add to project from the library.** plan.md decision 11 gave a row's ⋯ menu "Add to project…", but no task carried it, so it wasn't built. A row's menu gets **Add to project…** (the projects, those it's in marked), and the selection bar gets **Add to project**, for several papers at once. Both use T008's `POST /projects/{pid}/papers`. Playwright in `library.spec.ts` and `library-categories.spec.ts`.
+  - **Done 2026-10-24.** `AddToProjectList` lists the projects. One every chosen paper is already in is ticked and can't be chosen (the first open one takes focus); choosing any other adds them all, as they are, through T008's endpoint, toasts, and refreshes the list.
+    - **A row's ⋯ menu:** Categories…, **Add to project…**, Delete…. The menu turns into the list, as Categories… does.
+    - **The selection bar:** N selected · Add to category · **Add to project** · Clear selection. It fits one line at 1440px and two at 1024px, checked in both themes.
+    - **Tests:** `library.spec.ts` (a row added to the project it isn't in; afterwards both are ticked) and `library-categories.spec.ts` (two selected papers added to a project only one of them is in).
+    - **Mutation checks:** 5, all caught (one after taking the processing paper out of the row test, whose polling refreshed the list anyway): projects it's in offered again, "in any" in place of "in all", no refresh after adding, every paper's projects rather than the selection's, and only the first selected paper added.
+
+- [ ] T018 **Add to notes from a selection on the paper screen.** With Ask off, selecting text in the paper does nothing. `PdfViewer` gains `notesFromSelection`, which offers the selection menu with **Add to notes** alone. The paper screen appends the passage to the paper's own notes (cleaned as project notes are), opens the Notes tab and saves. Playwright in `paper-screen.spec.ts`.
+- [ ] T019 **Remove `components/library/DocumentList.tsx`**, unused since the sidebar listed projects rather than papers.
+

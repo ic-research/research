@@ -1,6 +1,14 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { ATTENTION, FAILED, mockLibrary, samplePapers } from "./libraryMocks";
+import {
+  ATTENTION,
+  FAILED,
+  PROJECT_A,
+  PROJECT_B,
+  SCHRODINGER,
+  mockLibrary,
+  samplePapers,
+} from "./libraryMocks";
 
 // specs/014-paper-library, User Story 1 (T010): the library page.
 
@@ -254,4 +262,34 @@ test("a long library renders in steps, and search covers all of it", async ({ pa
   // A new search starts from the top, 100 at a time.
   await page.getByRole("searchbox", { name: "Search the library" }).fill("paper");
   await expect(rows(page)).toHaveCount(100);
+});
+
+test("a row's menu adds the paper to a project it isn't in", async ({ page }) => {
+  // T017: Schrödinger's paper is in Reading group only.
+  // No paper processing: the list mustn't refresh itself while polling.
+  const library = await mockLibrary(
+    page,
+    samplePapers().filter((paper) => paper.ingestion_status !== "processing"),
+  );
+  await page.goto("/library");
+  const row = rows(page).filter({ hasText: "Quantisierung" });
+
+  await row.hover();
+  await row.getByRole("button", { name: /^Actions for Quantisierung/ }).click();
+  await page.getByRole("menuitem", { name: "Add to project…" }).click();
+  const list = page.getByRole("menu", { name: "Add to project" });
+  await expect(list.getByRole("menuitem", { name: "Reading group" })).toBeDisabled();
+  await expect(list.getByRole("menuitem", { name: "CAT-Q" })).toBeFocused();
+  await list.getByRole("menuitem", { name: "CAT-Q" }).click();
+
+  await expect(page.getByText("Added to “CAT-Q”.")).toBeVisible();
+  expect(library.projectAdds).toEqual([[PROJECT_A, [SCHRODINGER]]]);
+  // Now in both: both are ticked.
+  await row.hover();
+  await row.getByRole("button", { name: /^Actions for Quantisierung/ }).click();
+  await page.getByRole("menuitem", { name: "Add to project…" }).click();
+  await expect(
+    page.getByRole("menu", { name: "Add to project" }).getByRole("menuitem", { disabled: true }),
+  ).toHaveCount(2);
+  expect(PROJECT_B).toBeTruthy();
 });

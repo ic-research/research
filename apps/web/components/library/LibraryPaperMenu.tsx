@@ -1,12 +1,21 @@
 "use client";
 
-import { Ellipsis, FolderTree, Trash2 } from "lucide-react";
+import { Ellipsis, FolderPlus, FolderTree, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
+import { AddToProjectList } from "@/components/library/AddToProjectList";
 import { PaperCategoriesChecklist } from "@/components/library/PaperCategoriesChecklist";
+import { useToast } from "@/components/toast/ToastProvider";
 import { Modal } from "@/components/ui/Modal";
 import { Popover } from "@/components/ui/Popover";
-import { LibraryCategory, LibraryPaper, deleteDocument, listProjects } from "@/lib/api";
+import {
+  LibraryCategory,
+  LibraryPaper,
+  ProjectSummary,
+  addPapersToProject,
+  deleteDocument,
+  listProjects,
+} from "@/lib/api";
 
 const MENU_WIDTH = 176;
 const CHECKLIST_WIDTH = 248;
@@ -16,23 +25,27 @@ function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** A library row's ⋯ menu (specs/014-paper-library, T010, T011). Categories…
- * turns the menu into a checklist of the tree. Delete removes the paper
- * everywhere, so the confirmation names the projects that use it. */
+/** A library row's ⋯ menu (specs/014-paper-library, T010, T011, T017).
+ * Categories… turns the menu into a checklist of the tree, Add to project…
+ * into the projects. Delete removes the paper everywhere, so the
+ * confirmation names the projects that use it. */
 export function LibraryPaperMenu({
   paper,
   categories,
   onCategoriesChanged,
+  onProjectsChanged,
   onDeleted,
 }: {
   paper: LibraryPaper;
   categories: LibraryCategory[];
   onCategoriesChanged: () => void;
+  onProjectsChanged: () => void;
   onDeleted: (id: string) => void;
 }) {
+  const { showToast } = useToast();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<"menu" | "categories">("menu");
+  const [view, setView] = useState<"menu" | "categories" | "projects">("menu");
   const [confirming, setConfirming] = useState(false);
   const [projects, setProjects] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +65,20 @@ export function LibraryPaperMenu({
       cancelled = true;
     };
   }, [confirming, paper.project_ids]);
+
+  async function addTo(project: ProjectSummary) {
+    setOpen(false);
+    try {
+      await addPapersToProject(project.id, [paper.id]);
+      showToast(`Added to \u201c${project.title}\u201d.`, "success");
+      onProjectsChanged();
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Could not add this paper to the project.",
+        "error",
+      );
+    }
+  }
 
   async function confirmDelete() {
     setBusy(true);
@@ -91,10 +118,21 @@ export function LibraryPaperMenu({
         open={open}
         onClose={() => setOpen(false)}
         anchorRef={buttonRef}
-        label={view === "menu" ? "Paper actions" : `Categories for ${paper.title}`}
+        label={
+          view === "menu"
+            ? "Paper actions"
+            : view === "categories"
+              ? `Categories for ${paper.title}`
+              : `Add ${paper.title} to a project`
+        }
         width={view === "menu" ? MENU_WIDTH : CHECKLIST_WIDTH}
       >
-        {view === "categories" ? (
+        {view === "projects" ? (
+          <AddToProjectList
+            papersProjectIds={[paper.project_ids]}
+            onChoose={(project) => void addTo(project)}
+          />
+        ) : view === "categories" ? (
           <PaperCategoriesChecklist
             documentId={paper.id}
             categoryIds={paper.category_ids}
@@ -112,6 +150,15 @@ export function LibraryPaperMenu({
             >
               <FolderTree className="h-3.5 w-3.5 text-muted-foreground" />
               Categories…
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => setView("projects")}
+              className="flex w-full items-center gap-2.5 rounded-[5px] px-2.5 py-2 text-left text-sm text-foreground hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+            >
+              <FolderPlus className="h-3.5 w-3.5 text-muted-foreground" />
+              Add to project…
             </button>
             <button
               type="button"

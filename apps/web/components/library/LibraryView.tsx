@@ -1,6 +1,15 @@
 "use client";
 
-import { ChevronDown, FolderInput, LoaderCircle, Plus, RotateCw, Search, X } from "lucide-react";
+import {
+  ChevronDown,
+  FolderInput,
+  FolderPlus,
+  LoaderCircle,
+  Plus,
+  RotateCw,
+  Search,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
@@ -14,6 +23,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { AddToProjectList } from "@/components/library/AddToProjectList";
 import { CategoryNav } from "@/components/library/CategoryNav";
 import { LibraryPaperMenu } from "@/components/library/LibraryPaperMenu";
 import { UploadDialog } from "@/components/library/UploadDialog";
@@ -23,7 +33,9 @@ import {
   LibraryCategory,
   LibraryPaper,
   LibraryRead,
+  ProjectSummary,
   addPapersToCategory,
+  addPapersToProject,
   getLibrary,
   retryDocument,
 } from "@/lib/api";
@@ -197,6 +209,20 @@ export function LibraryView() {
     refresh();
   }
 
+  async function addToProject(project: ProjectSummary, documentIds: string[]) {
+    try {
+      await addPapersToProject(project.id, documentIds);
+      const what = documentIds.length === 1 ? "1 paper" : `${documentIds.length} papers`;
+      showToast(`Added ${what} to “${project.title}”.`, "success");
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Could not add these papers to the project.",
+        "error",
+      );
+    }
+    refresh();
+  }
+
   function startDrag(event: DragEvent, paper: LibraryPaper) {
     // Dragging a selected paper carries the whole selection.
     const ids = selected.has(paper.id) && selectedIds.length > 0 ? selectedIds : [paper.id];
@@ -274,7 +300,11 @@ export function LibraryView() {
                   <SelectionBar
                     count={selectedIds.length}
                     categories={categories}
+                    papersProjectIds={library.papers
+                      .filter((paper) => selected.has(paper.id))
+                      .map((paper) => paper.project_ids)}
                     onFile={(category) => void fileInto(category, selectedIds)}
+                    onAddToProject={(project) => void addToProject(project, selectedIds)}
                     onClear={() => setSelected(new Set())}
                   />
                 ) : (
@@ -455,16 +485,28 @@ function NarrowCategoryPicker({ title, children }: { title: string; children: Re
 function SelectionBar({
   count,
   categories,
+  papersProjectIds,
   onFile,
+  onAddToProject,
   onClear,
 }: {
   count: number;
   categories: LibraryCategory[];
+  /** The selected papers' projects. */
+  papersProjectIds: string[][];
   onFile: (category: LibraryCategory) => void;
+  onAddToProject: (project: ProjectSummary) => void;
   onClear: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState<"category" | "project" | null>(null);
+  const open = opened === "category";
+  const setOpen = (value: boolean | ((current: boolean) => boolean)) =>
+    setOpened((current) => {
+      const next = typeof value === "function" ? value(current === "category") : value;
+      return next ? "category" : null;
+    });
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const projectButtonRef = useRef<HTMLButtonElement>(null);
   return (
     <div
       role="toolbar"
@@ -486,6 +528,34 @@ function SelectionBar({
         Add to category
         <ChevronDown aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
       </button>
+      <button
+        ref={projectButtonRef}
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={opened === "project"}
+        onClick={() => setOpened((current) => (current === "project" ? null : "project"))}
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-card px-2.5 text-sm text-foreground transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <FolderPlus aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+        Add to project
+        <ChevronDown aria-hidden className="h-3.5 w-3.5 text-muted-foreground" />
+      </button>
+      <Popover
+        open={opened === "project"}
+        onClose={() => setOpened(null)}
+        anchorRef={projectButtonRef}
+        label="Add to project"
+        width={248}
+        align="start"
+      >
+        <AddToProjectList
+          papersProjectIds={papersProjectIds}
+          onChoose={(project) => {
+            setOpened(null);
+            onAddToProject(project);
+          }}
+        />
+      </Popover>
       <button
         type="button"
         onClick={onClear}
@@ -655,6 +725,7 @@ function PaperRow({
           paper={paper}
           categories={categories}
           onCategoriesChanged={onCategoriesChanged}
+          onProjectsChanged={onCategoriesChanged}
           onDeleted={onDeleted}
         />
       </div>
