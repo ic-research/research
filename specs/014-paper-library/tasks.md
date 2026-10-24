@@ -394,5 +394,6 @@
     - **Tests:** 2 in `paper-screen.spec.ts`: a passage under an earlier note, a second one, and no repeat after switching tabs; at 1024px the panel opening at Notes. The selection, viewer and citation specs (31) pass unchanged.
     - **Mutation checks:** 9, all caught: no menu with Ask off, Add to chat offered without Chat, the notes replaced, the passage not cleaned, not saved, added again after switching tabs, the Notes tab not opened, the panel not opened below `xl`, and projects' Add to chat lost.
 
-- [ ] T019 **Remove `components/library/DocumentList.tsx`**, unused since the sidebar listed projects rather than papers.
+- [x] T019 **Remove `components/library/DocumentList.tsx`**, unused since the sidebar listed projects rather than papers.
+  - **Done 2026-10-24.** Nothing imported it (checked across components, app, lib and tests), and `tsc` is clean without it.
 
