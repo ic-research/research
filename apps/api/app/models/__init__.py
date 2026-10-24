@@ -11,6 +11,7 @@ from app.models.chunk_ref import ChunkRef
 from app.models.document import Document
 from app.models.embedding_index import EmbeddingIndex, EmbeddingIndexDocument
 from app.models.evaluation_report import EvaluationReport
+from app.models.library_import import LibraryImport, LibraryImportEntry
 from app.models.note import Note
 from app.models.note_proposal import NoteProposal
 from app.models.paper_note import PaperNote
@@ -31,6 +32,8 @@ __all__ = [
     "EmbeddingIndex",
     "EmbeddingIndexDocument",
     "EvaluationReport",
+    "LibraryImport",
+    "LibraryImportEntry",
     "Note",
     "NoteProposal",
     "PaperCategory",

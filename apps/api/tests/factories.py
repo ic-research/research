@@ -35,3 +35,44 @@ def project_id_of(fake_session, document: Document):
         if isinstance(obj, ProjectPaper) and obj.document_id == document.id:
             return obj.project_id
     return None
+
+
+def make_import(fake_session, entries: list[dict] | None = None, **kwargs):
+    """An import and its entries (specs/015-reference-manager-import). Each
+    entry dict sets fields over a pending, export-PDF entry, in file order."""
+    from app.models.library_import import (
+        EntryOutcome,
+        EntryPlan,
+        ImportFormat,
+        ImportStatus,
+        LibraryImport,
+        LibraryImportEntry,
+    )
+
+    values = dict(
+        source_name="My Library.bib",
+        format=ImportFormat.BIBTEX.value,
+        status=ImportStatus.SUMMARISED.value,
+    )
+    values.update(kwargs)
+    library_import = LibraryImport(**values)
+    fake_session.add(library_import)
+    made = []
+    for position, fields in enumerate(entries or []):
+        entry = LibraryImportEntry(
+            import_id=library_import.id,
+            position=position,
+            **{
+                "title": f"Entry {position}",
+                "details": {},
+                "collections": [],
+                "notes": [],
+                "tags": [],
+                "plan": EntryPlan.EXPORT_PDF.value,
+                "outcome": EntryOutcome.PENDING.value,
+                **fields,
+            },
+        )
+        fake_session.add(entry)
+        made.append(entry)
+    return library_import, made

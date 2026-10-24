@@ -11,12 +11,26 @@
 
 ## Foundation
 
-- [ ] T002 Migration `0020` and models (data model in plan.md): `library_import` and `library_import_entry`, with their indexes. `bibtexparser>=1.4,<2` added to `pyproject.toml`.
+- [x] T002 Migration `0020` and models (data model in plan.md): `library_import` and `library_import_entry`, with their indexes. `bibtexparser>=1.4,<2` added to `pyproject.toml`.
   - **Image:** the api and worker images need rebuilding for the dependency. Ask the researcher before `docker compose build api worker`.
   - **Checks:**
     - the migration round-trips on a throwaway database, and `alembic check` is clean;
     - the fake session handles the new models;
     - `make_import(session, entries=…)` is added to the test factories.
+  - **Done 2026-10-25.**
+    - **`app/models/library_import.py`:** `LibraryImport` and `LibraryImportEntry`, as in plan.md's data model. `ImportFormat`, `ImportStatus`, `EntryPlan` and `EntryOutcome` are `StrEnum`s stored as strings, as `embedding_index.status` is.
+    - **Delete rules:**
+      - Deleting an import deletes its entries.
+      - Deleting a paper clears `document_id`, so the report keeps the entry.
+      - Deleting an entry clears `matches_entry_id` on the entries that pointed to it.
+    - **Migration `0020`:** the two tables and the `(import_id, position)` and `(import_id, outcome)` indexes.
+      - Round-tripped (upgrade, downgrade, upgrade) on a throwaway database, then dropped; `alembic check` is clean.
+      - The three delete rules were checked with rows. Breaking each one in the migration made its check fail (3 of 3).
+    - **`bibtexparser>=1.4,<2`** is in `pyproject.toml`, and 1.4.4 is installed in the local test environment. The api and worker images still need rebuilding for it, with the researcher's go-ahead, before the parser runs in the containers (T003 onwards).
+    - **`make_import(session, entries)`** is in `tests/factories.py`. The fake session needs no change, since the new models have single UUID keys.
+    - **Tests:** 2 in `tests/unit/test_import_models.py`.
+    - **Suites:** backend 1060.
+
 - [ ] T003 Reading exports (decision 1), in `app/imports/parse.py`, returning `ParsedEntry` lists for BibTeX, RIS and Zotero RDF.
   - **Fixtures** (`tests/fixtures/imports/`), written to the documented formats:
     - a Zotero BibTeX folder with `files/` (two PDFs, one entry with two attachments, one with a snapshot only);
