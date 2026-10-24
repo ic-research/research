@@ -27,7 +27,7 @@ An import is a record of its own, with one row per entry in the export, so it ca
 **Language/Version**: Python 3.12 FastAPI with SQLAlchemy async and arq. TypeScript on Next.js 16, React 19 and Tailwind 3.4.
 
 **Primary Dependencies**:
-- **`bibtexparser>=1.4,<2`** (new): BibTeX parsing, with its LaTeX-to-Unicode conversion for accents and commands. Version 2 is still in beta.
+- **`bibtexparser>=2.1,<3`** (new): BibTeX parsing. It brings `pylatexenc`, which decodes LaTeX accents and commands. T003 first used 1.4, which parses with pyparsing at about 4 s per 1,000 entries (54 s for 10,000). 2.x, stable since September 2026, takes 0.4 s per 1,000, and reports entries it can't read rather than dropping them.
 - **RIS:** read by a small parser of our own; the format is a tag per line.
 - **Zotero RDF:** read with `lxml`, already installed through python-docx, with entity resolution and network access off.
 - **Browser:** SHA-256 through Web Crypto (`crypto.subtle.digest`), and the folder picker (`<input webkitdirectory>`). No new web dependency.

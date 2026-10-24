@@ -1,0 +1,116 @@
+<rdf:RDF
+ xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+ xmlns:z="http://www.zotero.org/namespaces/export#"
+ xmlns:dcterms="http://purl.org/dc/terms/"
+ xmlns:bib="http://purl.org/net/biblio#"
+ xmlns:foaf="http://xmlns.com/foaf/0.1/"
+ xmlns:link="http://purl.org/rss/1.0/modules/link/"
+ xmlns:dc="http://purl.org/dc/elements/1.1/"
+ xmlns:prism="http://prismstandard.org/namespaces/1.2/basic/">
+    <bib:Article rdf:about="http://arxiv.org/abs/1706.03762">
+        <z:itemType>preprint</z:itemType>
+        <dc:publisher>
+            <foaf:Organization><foaf:name>arXiv</foaf:name></foaf:Organization>
+        </dc:publisher>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Vaswani</foaf:surname>
+                        <foaf:givenName>Ashish</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Shazeer</foaf:surname>
+                        <foaf:givenName>Noam</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <link:link rdf:resource="#item_12"/>
+        <link:link rdf:resource="#item_13"/>
+        <dcterms:isReferencedBy rdf:resource="#item_14"/>
+        <dc:subject>transformers</dc:subject>
+        <dc:subject>
+            <z:AutomaticTag><rdf:value>Computer Science - Machine Learning</rdf:value></z:AutomaticTag>
+        </dc:subject>
+        <dc:title>Attention Is All You Need</dc:title>
+        <dcterms:abstract>The dominant sequence transduction models are based on complex recurrent or convolutional neural networks.</dcterms:abstract>
+        <dc:date>2017-06-12</dc:date>
+        <dc:description>arXiv:1706.03762 [cs]</dc:description>
+        <dc:identifier>DOI 10.48550/arXiv.1706.03762</dc:identifier>
+        <dc:identifier>
+            <dcterms:URI><rdf:value>http://arxiv.org/abs/1706.03762</rdf:value></dcterms:URI>
+        </dc:identifier>
+    </bib:Article>
+    <z:Attachment rdf:about="#item_12">
+        <z:itemType>attachment</z:itemType>
+        <rdf:resource rdf:resource="files/12/Vaswani et al. - 2017 - Attention Is All You Need.pdf"/>
+        <dc:title>arXiv Fulltext PDF</dc:title>
+        <link:type>application/pdf</link:type>
+    </z:Attachment>
+    <z:Attachment rdf:about="#item_13">
+        <z:itemType>attachment</z:itemType>
+        <rdf:resource rdf:resource="files/13/1706.html"/>
+        <dc:title>arXiv.org Snapshot</dc:title>
+        <link:type>text/html</link:type>
+    </z:Attachment>
+    <bib:Memo rdf:about="#item_14">
+        <rdf:value>&lt;div data-schema-version="8"&gt;&lt;p&gt;Check the warm-up schedule.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Compare with the ternary run&lt;/li&gt;&lt;li&gt;Label smoothing&lt;/li&gt;&lt;/ul&gt;&lt;/div&gt;</rdf:value>
+    </bib:Memo>
+    <bib:Article rdf:about="#item_20">
+        <z:itemType>journalArticle</z:itemType>
+        <dcterms:isPartOf rdf:resource="urn:issn:0028-0836"/>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Person>
+                        <foaf:surname>Jumper</foaf:surname>
+                        <foaf:givenName>John</foaf:givenName>
+                    </foaf:Person>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <dc:subject>protein folding</dc:subject>
+        <dc:title>Highly accurate protein structure prediction with AlphaFold</dc:title>
+        <dc:date>2021-08</dc:date>
+        <dc:identifier>DOI 10.1038/s41586-021-03819-2</dc:identifier>
+    </bib:Article>
+    <bib:Journal rdf:about="urn:issn:0028-0836">
+        <dc:title>Nature</dc:title>
+        <dc:identifier>ISSN 0028-0836</dc:identifier>
+    </bib:Journal>
+    <bib:Article rdf:about="#item_30">
+        <z:itemType>journalArticle</z:itemType>
+        <dcterms:isPartOf>
+            <bib:Journal><dc:title>Journal of Machine Learning Research</dc:title></bib:Journal>
+        </dcterms:isPartOf>
+        <bib:authors>
+            <rdf:Seq>
+                <rdf:li>
+                    <foaf:Organization><foaf:name>The Pile Team</foaf:name></foaf:Organization>
+                </rdf:li>
+            </rdf:Seq>
+        </bib:authors>
+        <dc:title>An Item in No Collection</dc:title>
+        <dc:date>2020</dc:date>
+    </bib:Article>
+    <z:Collection rdf:about="#collection_1">
+        <dc:title>Quantization</dc:title>
+        <dcterms:hasPart rdf:resource="#collection_2"/>
+        <dcterms:hasPart rdf:resource="#item_20"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_2">
+        <dc:title>Ternary</dc:title>
+        <dcterms:hasPart rdf:resource="#collection_3"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_3">
+        <dc:title>2024</dc:title>
+        <dcterms:hasPart rdf:resource="http://arxiv.org/abs/1706.03762"/>
+    </z:Collection>
+    <z:Collection rdf:about="#collection_4">
+        <dc:title>Reading list</dc:title>
+        <dcterms:hasPart rdf:resource="http://arxiv.org/abs/1706.03762"/>
+    </z:Collection>
+</rdf:RDF>

@@ -1,0 +1,32 @@
+TY  - JOUR
+TI  - Attention Is All You Need
+AU  - Vaswani, Ashish
+AU  - Shazeer, Noam
+T2  - Advances in Neural Information Processing Systems
+AB  - The dominant sequence transduction models are based on complex recurrent
+  or convolutional neural networks.
+DA  - 2017/06/12/
+PY  - 2017
+DO  - 10.48550/arXiv.1706.03762
+UR  - http://arxiv.org/abs/1706.03762
+N1  - arXiv:1706.03762 [cs]
+KW  - Computer Science - Computation and Language
+KW  - Computer Science - Machine Learning
+L1  - files/12/Vaswani et al. - 2017 - Attention Is All You Need.pdf
+L2  - files/13/1706.html
+ER  - 
+
+TY  - CHAP
+AU  - Smith, Jane
+T2  - Handbook of Things
+PY  - 2019
+ER  - 
+
+TY  - JOUR
+TI  - Highly accurate protein structure prediction with AlphaFold
+AU  - Jumper, John
+AU  - Evans, Richard
+T2  - Nature
+DO  - 10.1038/s41586-021-03819-2
+PY  - 2021
+ER  - 

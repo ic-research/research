@@ -31,7 +31,7 @@
     - **Tests:** 2 in `tests/unit/test_import_models.py`.
     - **Suites:** backend 1060.
 
-- [ ] T003 Reading exports (decision 1), in `app/imports/parse.py`, returning `ParsedEntry` lists for BibTeX, RIS and Zotero RDF.
+- [x] T003 Reading exports (decision 1), in `app/imports/parse.py`, returning `ParsedEntry` lists for BibTeX, RIS and Zotero RDF.
   - **Fixtures** (`tests/fixtures/imports/`), written to the documented formats:
     - a Zotero BibTeX folder with `files/` (two PDFs, one entry with two attachments, one with a snapshot only);
     - Zotero RIS with `L1` paths;
@@ -48,6 +48,38 @@
     - collections, notes and tags;
     - the encoding fallback;
     - a malformed record kept as unreadable without stopping the rest.
+  - **Done 2026-10-25.** `app/imports/parse.py`: `parse_export(name, data)` picks the format by extension, then by content, and refuses anything else (`UnsupportedFormat`). It returns `ParsedEntry` values with the problem set on any record that can't be read.
+    - **BibTeX** (bibtexparser 2.1):
+      - Authors are split at brace depth zero before decoding, so `{World Health Organization}` stays an organisation; "Last, First" and "First Last" are both read.
+      - LaTeX is decoded with `pylatexenc`, only where there's a command.
+      - `file` covers Zotero's `description:path:mime`, Mendeley Desktop's `:path:pdf`, plain paths, escaped `C\:` and `;`-separated lists, keeping only PDFs.
+      - arXiv IDs come from Mendeley's `arxivId`, `eprint`, arXiv URLs and DOIs, and "arXiv:" in notes. A venue of "arXiv preprint…" counts as none.
+      - Collections come from `mendeley-groups` and `groups`; tags from `keywords`; notes from `note` and `annote`.
+      - A repeated key is a second entry, read in full; an entry that doesn't parse is kept as unreadable.
+    - **RIS:**
+      - records `TY` to `ER`, with wrapped lines continuing their value;
+      - `L1` and `L4` paths (`file://` stripped), `KW` tags, `N1` notes;
+      - a record with no `ER` or no title is kept with its problem;
+      - UTF-8, falling back to Latin-1.
+    - **Zotero RDF** (lxml, entities not expanded, no network):
+      - items by `z:itemType`, excluding attachments and notes;
+      - PDF attachments only;
+      - `bib:Memo` notes as paragraphs;
+      - plain and automatic tags;
+      - the journal inline or by reference;
+      - DOIs written as `DOI …`;
+      - collections as full paths through nested `z:Collection`s, folded later by the plan.
+    - **Notes** are plain paragraphs, with list items kept a line each. Zotero's bookkeeping lines are dropped: "arXiv:… [cs]", "Citation Key:", "Publisher:" and the like.
+    - **Fixtures** (`tests/fixtures/imports/`):
+      - `zotero.bib` (two PDFs on one entry, a snapshot-only entry, an organisation, `@online`, a broken entry);
+      - `zotero.ris`; `zotero.rdf` (collections three deep, an HTML note, tags);
+      - `mendeley.bib` (one entry with only `arxivId`), `mendeley-desktop.bib` and `mendeley.ris`;
+      - `latin1.ris`.
+    - **Speed:** bibtexparser 1.4's pyparsing took about 4 s per 1,000 entries (54 s for 10,000), too slow for the summary. 2.1 (2.x has been stable since September 2026; plan.md updated) takes 0.38 s per 1,000 and 4.1 s per 10,000. RDF takes 2.0 s and RIS 0.5 s at 10,000.
+    - **Tests:** 30 in `tests/unit/test_import_parse.py`.
+    - **Mutation checks:** 16, all caught (two after strengthening tests: an entry with only `arxivId`, and a repeated entry's authors): LaTeX, organisations, a snapshot as PDF, a broken entry dropped, a repeated key's braces, a repeated key dropped, `arxivId`, the RDF DOI prefix, bookkeeping notes, wrapped RIS lines, Latin-1, collection paths, HTML notes, XML entities, an arXiv preprint as venue, and a RIS record without `ER`.
+    - **Suites:** backend 1090.
+    - **The images** have bibtexparser 1.4.4. Nothing in the app loads the parser until T004's routes, but they need rebuilding before then.
 
 ## Import API (User Stories 1 to 4)
 
