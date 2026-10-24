@@ -731,3 +731,72 @@ class PaperNoteRead(BaseModel):
 
 class PaperNotePut(BaseModel):
     content: str
+
+
+class ImportFileListed(BaseModel):
+    """A file beside the export, as the browser listed it (spec 015)."""
+
+    path: str
+    size: int
+    sha256: str
+
+
+class ImportCategoryRead(BaseModel):
+    name: str
+    # None for a top-level category.
+    parent: str | None = None
+    # False: the import will make it.
+    exists: bool
+    papers: int
+
+
+class ImportFoldedRead(BaseModel):
+    """A collection deeper than two levels, and where its papers go."""
+
+    path: list[str]
+    into: list[str]
+
+
+class ImportEntryRead(BaseModel):
+    id: uuid.UUID
+    position: int
+    title: str | None = None
+    plan: str
+    plan_reason: str | None = None
+    outcome: str
+    outcome_reason: str | None = None
+    # The paper it became or matched.
+    document_id: uuid.UUID | None = None
+    doi: str | None = None
+    arxiv_id: str | None = None
+
+
+class ImportCountsRead(BaseModel):
+    entries: int
+    export_pdf: int = 0
+    find_online: int = 0
+    matches_library: int = 0
+    matches_entry: int = 0
+    cannot_import: int = 0
+
+
+class ImportSummaryRead(BaseModel):
+    """POST /api/imports: what an import will do, before anything is added
+    (specs/015-reference-manager-import, FR-002)."""
+
+    id: uuid.UUID
+    source_name: str
+    format: str
+    status: str
+    counts: ImportCountsRead
+    # New papers that will be processed (each embedded with the configured model).
+    to_process: int
+    categories: list[ImportCategoryRead]
+    folded: list[ImportFoldedRead]
+    # Whether the export has folders; entries outside them can be filed by choice.
+    has_folders: bool
+    # Importable entries in no collection: these take the chosen category.
+    unfiled_entries: int
+    cannot_import: list[ImportEntryRead]
+    # The chosen files to upload, one per entry imported from the export.
+    needed_files: list[str]

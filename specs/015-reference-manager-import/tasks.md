@@ -83,7 +83,7 @@
 
 ## Import API (User Stories 1 to 4)
 
-- [ ] T004 The summary (decisions 2, 3, 4 and 8): `POST /imports` with the export and the manifest.
+- [x] T004 The summary (decisions 2, 3, 4 and 8): `POST /imports` with the export and the manifest.
   - **Paths:** matched to the manifest (relative, ignoring case, then a unique file name). Absolute paths match nothing.
   - **The plan:** `matches_library` (DOI, arXiv ID or SHA-256), `matches_entry`, `export_pdf`, `find_online` or `cannot_import`, each with its reason.
   - **Categories:** the planned ones (made or reused, ignoring case), with folded collections listed and the Tags category and its subcategories.
@@ -96,6 +96,49 @@
     - category reuse ignoring case;
     - the refusals;
     - nothing added to the library by a summary.
+  - **Done 2026-10-25.**
+    - **`app/imports/plan.py`** (pure, given the library's papers and categories as values):
+      - **`FileMatcher`:** an entry's path is matched relative to the chosen folder, or to any folder inside it, since the browser names the chosen folder too. Failing that, by a unique file name.
+        - **Changed from plan.md decision 2,** which matched absolute paths to nothing: the file-name fallback applies to them too. Choosing your old "Mendeley Desktop" folder then finds its PDFs, and a name shared by two files is never guessed.
+      - **Supplements:** the first PDF that isn't a supplement is used.
+      - **Plans:**
+        - `matches_library`: by DOI, then arXiv ID, then the SHA-256 against `content_sha256`, naming the paper.
+        - `matches_entry`: an earlier entry with the same DOI, arXiv ID or file.
+        - `export_pdf`.
+        - `cannot_import` for a PDF over 20 MB.
+        - `find_online`, saying whether the PDF was missing from the chosen files or absent from the export.
+        - `cannot_import` with no PDF and no identifier.
+      - **`plan_categories`:** collections are folded to (category, subcategory), deeper paths listed as folded. Existing categories are reused by name ignoring case, at the same level, under their own spelling. Tags become subcategories of Tags. Names are cut to 100 characters. Paper counts take in subcategories once.
+    - **`POST /imports`** (`app/api/imports.py`):
+      - **Input:** multipart `export` and `manifest` (JSON `[{path, size, sha256}]`).
+      - **Refusals (422):** `file_too_large` (over 25 MB), `invalid_manifest`, `unsupported_format`, `unreadable` (a new `UnreadableExport`, for RDF that doesn't parse), `no_entries`, `too_many_entries` (over 10,000).
+      - **Stores** the import (`summarised`) and every entry: details as read, the matched file's path and SHA-256, collections, notes, tags, the plan and its reason, `matches_entry_id`, and the matched paper's `document_id`. All outcomes start `pending`.
+      - **Answers with `ImportSummaryRead`:** counts by plan, `to_process`, the categories (made or reused, with paper counts), folded collections, `has_folders`, `unfiled_entries`, what can't be imported and why, and `needed_files`. `summary()` rebuilds it from the stored entries, for T005's reads.
+    - **Tests:** 15 in `tests/contract/test_imports_api.py`:
+      - a Zotero folder planned entry by entry (PDFs inside the named folder, the supplement passed over, unfiled count), and the reasons;
+      - a summary adds nothing to the library;
+      - Mendeley entries and missing PDFs;
+      - absolute paths by unique name only, and same-named files told apart by folder;
+      - a PDF over 20 MB;
+      - library duplicates by arXiv ID and by file; duplicates within one export;
+      - categories (folding, reuse ignoring case, counts, tags); an export without folders;
+      - the refusals and limits.
+
+      The RDF fixture's unfiled item gained a DOI so it's importable.
+    - **Throwaway Postgres** (then dropped):
+      - the Zotero BibTeX and RDF fixtures summarised as in the tests;
+      - a 10,000-entry BibTeX export summarised in 6.3 s;
+      - 10,009 entries stored, no paper added, and details round-tripping as JSON.
+    - **Mutation checks:** 15 of 16 caught (two after adding the same-named files and the unfiled count):
+      - paths inside the folder, the file-name fallback, a guessed ambiguous name, the supplement;
+      - arXiv and file duplicates, repeats within an export;
+      - the size limit, finding online;
+      - folding to the second level, reusing categories, counts in the parent, tags under Tags;
+      - the entry limit, unfiled counting importable entries only.
+
+      The one not caught, "matched papers' files asked for", is equivalent: the plan already drops the PDF of any entry that isn't `export_pdf`, so the route's filter is a second guard.
+    - **Suites:** backend 1105.
+
 - [ ] T005 Files, start, cancel and reading (decision 8):
   - **`PUT /imports/{id}/files`:** accepts only a needed path, a PDF of at most 20 MB, and the manifest's SHA-256. The file is stored under the entry's ID.
   - **`POST /imports/{id}/start {unfiled_target}`:** 409 unless summarised. A needed file not uploaded falls back to `find_online`, or `not_imported`.

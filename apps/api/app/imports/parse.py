@@ -24,6 +24,10 @@ class UnsupportedFormat(ValueError):
     """Not a BibTeX, RIS or Zotero RDF export."""
 
 
+class UnreadableExport(UnsupportedFormat):
+    """The right format, but the file itself can't be read."""
+
+
 @dataclass
 class ParsedEntry:
     key: str | None = None
@@ -490,7 +494,7 @@ def parse_zotero_rdf(data: bytes) -> list[ParsedEntry]:
     try:
         root = etree.fromstring(data, parser)
     except etree.XMLSyntaxError as exc:
-        raise UnsupportedFormat(f"This Zotero RDF file couldn't be read: {exc.msg}.") from exc
+        raise UnreadableExport(f"This Zotero RDF file couldn't be read: {exc.msg}.") from exc
 
     by_id = {node.get(_ABOUT): node for node in root if node.get(_ABOUT)}
 

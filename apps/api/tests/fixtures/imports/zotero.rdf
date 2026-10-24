@@ -95,6 +95,7 @@
         </bib:authors>
         <dc:title>An Item in No Collection</dc:title>
         <dc:date>2020</dc:date>
+        <dc:identifier>DOI 10.5555/pile.2020</dc:identifier>
     </bib:Article>
     <z:Collection rdf:about="#collection_1">
         <dc:title>Quantization</dc:title>

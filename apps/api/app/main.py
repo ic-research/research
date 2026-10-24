@@ -41,6 +41,7 @@ from app.api import (  # noqa: E402  (after app/exception handler defined)
     desk,
     documents,
     embedding_settings,
+    imports,
     library,
     notes,
     paper_notes,
@@ -63,3 +64,4 @@ app.include_router(search.router, prefix="/api", tags=["search"])
 app.include_router(library.router, prefix="/api", tags=["library"])
 app.include_router(categories.router, prefix="/api", tags=["library"])
 app.include_router(paper_notes.router, prefix="/api", tags=["library"])
+app.include_router(imports.router, prefix="/api", tags=["library"])
