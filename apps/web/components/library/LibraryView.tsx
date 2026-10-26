@@ -24,6 +24,7 @@ import {
 } from "react";
 
 import { AddToProjectList } from "@/components/library/AddToProjectList";
+import { ImportStrip } from "@/components/imports/ImportStrip";
 import { CategoryNav } from "@/components/library/CategoryNav";
 import { LibraryPaperMenu } from "@/components/library/LibraryPaperMenu";
 import { UploadDialog } from "@/components/library/UploadDialog";
@@ -357,6 +358,8 @@ export function LibraryView() {
               </>
             )}
           </header>
+
+          <ImportStrip onProgress={refresh} />
 
           {!library ? (
             error ? (

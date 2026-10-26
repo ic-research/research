@@ -513,7 +513,10 @@ async function importRequest<T>(path: string, init: RequestInit, fallback: strin
   }
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new ImportError(body?.message ?? fallback, body?.error ?? "failed");
+    throw new ImportError(
+      body?.message ?? fallback,
+      body?.error ?? (response.status === 404 ? "not_found" : "failed"),
+    );
   }
   return response.json();
 }
@@ -553,6 +556,29 @@ export function startImport(importId: string, unfiledTarget: UnfiledTarget): Pro
     },
     "Couldn't start the import.",
   );
+}
+
+/** One past or running import, with its entries counted by outcome. */
+export interface ImportListItem {
+  id: string;
+  source_name: string;
+  format: ImportSummary["format"];
+  status: ImportStatus;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  entries: number;
+  progress: ImportProgress;
+}
+
+/** Every import, newest first. */
+export function listImports(): Promise<ImportListItem[]> {
+  return importRequest("/api/imports", {}, "Couldn’t load your imports.");
+}
+
+/** An import's report: every entry with what happened to it (FR-010). */
+export function getImport(importId: string): Promise<ImportDetail> {
+  return importRequest(`/api/imports/${importId}`, {}, "Couldn’t load this import.");
 }
 
 export function cancelImport(importId: string): Promise<ImportDetail> {

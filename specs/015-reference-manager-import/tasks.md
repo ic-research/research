@@ -304,11 +304,45 @@
     - **Screenshot round** (1280 and 1024 wide, light and dark, every step). Fixed in one batch: a "New" chip on every tag, "0 of 2 PDFs · 1 KB" before any upload, white radios in dark mode, and a faint "repeated" swatch. The app's sidebar doesn't collapse below 1024, so phone widths weren't checked. Detector: no findings.
     - **Mutation checks:** 17, all caught (one after adding the needed-PDFs test): only PDFs listed, the path in the folder, the SHA-256, no export in a folder, two exports asked, a non-export file refused, the default target and name, the existing category sent and needing a choice, a refused PDF carrying on, a resume skipping what's up, only needed files uploaded, cancel discarding, the lone-file note, both entry points.
     - **Suites:** web e2e 243, with one search test flaky under machine load (load average 9); `search.spec.ts` alone passes 22 of 22. `tsc` clean; ESLint finds nothing in the files changed (27 problems elsewhere, all present before).
-- [ ] T008 Progress and the report:
+- [x] T008 Progress and the report:
   - **The library's strip:** progress, Cancel, Report, and the dismissible result.
   - **`/library/imports/{id}`:** not imported first, with reasons and DOI or arXiv links, then already in the library, then imported, as links.
   - **`/library/imports`:** past imports.
   - **Playwright** in `library-import.spec.ts`.
+  - **Done 2026-10-26.**
+    - **`lib/api.ts`:** `listImports` and `getImport`. A 404 without an error code becomes `not_found`.
+    - **`lib/imports.ts`:**
+      - `settled` (imported, matched and not imported: what "42 of 300" counts), `entriesIn`, and `outcomeLine` ("241 added, 17 already in your library, 12 not imported, 258 never started");
+      - times in the reader's locale, the time alone for a finish on the day it started;
+      - DOI and arXiv links;
+      - what the strip shows: every running import, then the newest finished or cancelled one from the last 24 hours that hasn't been dismissed. Dismissals are kept in `localStorage` (the last 50), a convenience for this browser only. An import that was summarised but never started never shows.
+    - **`ShareBreakdown`:** the summary's bar and rows, shared with the report, so both say "how many of what" the same way.
+    - **The library's strip** (`ImportStrip`, between the header and the list):
+      - a running import: "Importing from “My Library.bib” · 42 of 300", a thin progress bar, Report and Cancel;
+      - it polls every 2 s while an import runs, and reloads the library as entries are settled, so papers appear as they're added;
+      - a finished or cancelled import's result, with View report and Dismiss.
+    - **`CancelImport`** (strip and report): Cancel, then "Stop after the entry under way? Papers added so far stay." with Stop import and Keep importing. An import that finished meanwhile is treated as done.
+    - **`/library/imports/{id}`** (`ImportReport`):
+      - "5 entries from My Library.bib", then the status, format and times;
+      - the outcomes as a share bar;
+      - then the sections in the spec's order: not imported (with the job's reason, or the plan's when the job never got to it, and arXiv and DOI links to follow), never started, already in your library, imported, and, while running, still to come;
+      - papers are linked to their screens;
+      - each section shows 100 rows, then "Show all N";
+      - while running it polls, shows "5 of 125 done", and can be cancelled. A missing import says so and leads to the list.
+    - **`/library/imports`** (`ImportsList`): every import, newest first: running with its count, finished or cancelled with what happened, or never started; entries, format and time; each row links to its report. A "New import" button, and an empty state. "Past imports" from the import page leads here.
+    - **`libraryMocks`:** serves an empty imports list by default, so no library test reaches the real API.
+    - **Playwright:** 7 more in `library-import.spec.ts` (17 in all):
+      - the strip's progress, with the list reloading as entries settle (on a library with nothing processing, so its own polling can't be what reloads it);
+      - cancelling from the strip, both ways;
+      - a finished result: only the newest from the last day, and not an import that was never started; dismissed, and still dismissed after a reload;
+      - the report's order, reasons, links and counts;
+      - a running report keeping up, "Show all", and cancelling;
+      - a missing report;
+      - the imports list and its empty state.
+    - **Screenshot round** (1280 and 1024, light and dark: the strip, the cancel question, the report, the list). Fixed in one batch: the strip touching the list, report paper links that didn't look like links, and the report's times. Detector: no findings.
+    - **Mutation checks:** 18. 17 are caught, two of them after strengthening tests: dismissal after a reload now waits for the imports to load, and the refresh test uses a library with nothing processing. "An import never started isn't shown" is equivalent: such an import has no `finished_at`, so the time check already leaves it out.
+    - **For T010:** `GET /imports` reads every import's entries to count them, and the strip calls it every 2 s while one runs. Time it with a large import in the live run.
+    - **Suites:** web e2e 250, all passing. `tsc` clean; ESLint finds nothing in the files changed.
 
 ## Verification
 

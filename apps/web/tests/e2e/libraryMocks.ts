@@ -118,6 +118,10 @@ export async function mockLibrary(
   });
 
   await page.route("**/api/library", (route) => route.fulfill(json(libraryBody(state))));
+  // No imports unless a test serves its own (specs/015, the library's strip).
+  await page.route("**/api/imports", (route) =>
+    route.request().method() === "GET" ? route.fulfill(json([])) : route.fallback(),
+  );
   await mockCategories(page, state);
   await page.route("**/api/projects/*/papers", (route) => {
     const project = route.request().url().split("/").at(-2)!;

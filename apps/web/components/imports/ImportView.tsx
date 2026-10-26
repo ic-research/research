@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { ShareBreakdown } from "@/components/imports/ShareBreakdown";
 import { useToast } from "@/components/toast/ToastProvider";
 import {
   ImportError,
@@ -308,8 +309,8 @@ export function ImportView() {
   return (
     <main className="h-full overflow-y-auto">
       <div className="mx-auto max-w-5xl px-6 pb-16">
-        <header className="sticky top-0 z-10 border-b border-border bg-background pb-4 pt-6">
-          <h1 className="text-balance text-xl font-semibold tracking-tight text-foreground">
+        <header className="sticky top-0 z-10 flex flex-wrap items-baseline gap-x-4 gap-y-2 border-b border-border bg-background pb-4 pt-6">
+          <h1 className="mr-auto text-balance text-xl font-semibold tracking-tight text-foreground">
             <Link
               href="/library"
               className="rounded-[3px] font-normal text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -319,6 +320,12 @@ export function ImportView() {
             <span className="font-normal text-muted-foreground"> › </span>
             Import from Zotero or Mendeley
           </h1>
+          <Link
+            href="/library/imports"
+            className="rounded-[3px] text-sm text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Past imports
+          </Link>
         </header>
 
         {/* Kept mounted, so a summary can switch to choosing the folder. */}
@@ -678,7 +685,6 @@ function SummaryStep({
   const { counts } = summary;
   const importable = counts.entries - counts.cannot_import;
   const needed = summary.needed_files.length;
-  const rows = PLAN_ROWS.filter((row) => counts[row.key] > 0);
   const targetValid =
     summary.unfiled_entries === 0 ||
     target === "none" ||
@@ -714,34 +720,10 @@ function SummaryStep({
         </div>
       )}
 
-      <div aria-hidden className="mt-7 flex h-1.5 gap-px overflow-hidden rounded-full bg-muted">
-        {rows.map((row) => (
-          <span
-            key={row.key}
-            className={row.swatch}
-            style={{ flexGrow: counts[row.key], flexBasis: 0, minWidth: 3 }}
-          />
-        ))}
-      </div>
-      <dl className="mt-4 divide-y divide-border/70">
-        {rows.map((row) => (
-          <div key={row.key} className="flex items-start gap-3 py-2.5">
-            <span
-              aria-hidden
-              className={`mt-[0.4rem] h-2 w-2 shrink-0 rounded-[2px] ${row.swatch}`}
-            />
-            <dt className="min-w-0 flex-1">
-              <span className="block text-sm text-foreground">{row.label}</span>
-              <span className="mt-0.5 block text-[0.8125rem] leading-relaxed text-muted-foreground">
-                {row.note}
-              </span>
-            </dt>
-            <dd className="shrink-0 pt-px text-sm tabular-nums text-foreground">
-              {counts[row.key].toLocaleString()}
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <ShareBreakdown
+        label="What happens to the entries"
+        parts={PLAN_ROWS.map((row) => ({ ...row, count: counts[row.key] }))}
+      />
       {summary.to_process > 0 && (
         <p className="mt-4 max-w-[60ch] text-[0.8125rem] leading-relaxed text-muted-foreground">
           {counts.find_online > 0 ? "Up to " : ""}
