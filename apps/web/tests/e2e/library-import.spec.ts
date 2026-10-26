@@ -701,6 +701,28 @@ test("a running import's report keeps up, lists what's to come, and can be cance
   expect(runs.cancels).toEqual([RUN_ID]);
 });
 
+test("a cancelled import's report lists what never started last", async ({ page }) => {
+  await mockLibrary(page);
+  const runs = await mockRuns(page, []);
+  runs.details[RUN_ID] = reportDetail({
+    status: "cancelled",
+    progress: { pending: 0, imported: 2, matched: 1, not_imported: 2, not_started: 2 },
+    entries: [...reportDetail().entries, entry(5, "not_started"), entry(6, "not_started")],
+  });
+  await page.goto(`/library/imports/${RUN_ID}`);
+
+  await expect(
+    page.getByText(/^Cancelled · BibTeX export · started .+ · cancelled .+$/),
+  ).toBeVisible();
+  await expect(page.locator("main h3")).toHaveText([
+    "Not imported2",
+    "Already in your library1",
+    "Imported2",
+    "Never started2",
+  ]);
+  await expect(page.getByRole("region", { name: "Never started" })).toContainText("Paper 5Paper 6");
+});
+
 test("a report that doesn't exist says so", async ({ page }) => {
   await mockLibrary(page);
   await mockRuns(page, []);

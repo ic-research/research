@@ -346,7 +346,27 @@
 
 ## Verification
 
-- [ ] T009 Screenshot round: the import page (chosen, summarised, uploading), the strip (running and finished), and the report, in dark and light, at 1440 and 1024 px. One round of fixes.
+- [x] T009 Screenshot round: the import page (chosen, summarised, uploading), the strip (running and finished), and the report, in dark and light, at 1440 and 1024 px. One round of fixes.
+  - **Done 2026-10-26.**
+    - **The round:** 44 screenshots, at 1440 and 1024 px in light and dark, of 11 states:
+      - the Add paper dialog's link;
+      - choosing, and choosing with an error;
+      - a summary with folders, tags, a folded folder, an existing category chosen and the refusals open;
+      - uploading;
+      - a lone file's note;
+      - the strip importing into an empty library, and a finished result over the list;
+      - a running report with the cancel question;
+      - a cancelled report;
+      - the empty imports list.
+
+      T007 and T008 had their own rounds at 1280 and 1024. This one adds 1440 and the states they didn't cover.
+    - **Fixed:** a cancelled report listed "Never started" (which can be most of a long import) before the papers imported. It now comes last, as "Still to come" does while running. A new Playwright test checks the order of a cancelled report's sections; it fails with the old order.
+    - **Checked and left as they are:**
+      - **Importing into an empty library:** the strip sits above the empty library's welcome, which gives way to the list once the first paper is added.
+      - **The 1440 layout:** every page keeps the library's `max-w-5xl` column and a reading width for the text, so nothing stretches.
+      - **Two shots caught mid-transition:** the dialog fading in, and the "can't be imported" chevron turning. Neither is a defect.
+    - **Detector:** no findings.
+    - **Suites:** `library-import.spec.ts` 18.
 - [ ] T010 Live, on a throwaway database, collection, queue and `/tmp` files, as in spec 014's T016.
   - **The export:** a small real Zotero export with files, and a Mendeley BibTeX or RIS, if the researcher can make them; otherwise the fixtures with real arXiv PDFs.
   - **Checks:** summary, upload, import, the report, a second import adding nothing, and categories, notes and tags.

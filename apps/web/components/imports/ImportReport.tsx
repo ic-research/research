@@ -34,7 +34,7 @@ const STATUS_LABELS: Record<ImportDetail["status"], string> = {
 /** An import's report (specs/015-reference-manager-import, FR-010): every
  * entry with what happened to it. What wasn't imported comes first, with
  * its reason and a link to follow; then what was already in the library,
- * and what was imported, as links to the papers. */
+ * and what was imported, as links to the papers; then what never started. */
 export function ImportReport({ importId }: { importId: string }) {
   const [detail, setDetail] = useState<ImportDetail | null>(null);
   const [error, setError] = useState<{ message: string; missing: boolean } | null>(null);
@@ -209,9 +209,10 @@ function Report({ detail, onChanged }: { detail: ImportDetail; onChanged: () => 
       />
 
       <EntrySection title="Not imported" entries={by("not_imported")} render={NotImported} />
-      <EntrySection title="Never started" entries={by("not_started")} render={TitleOnly} />
       <EntrySection title="Already in your library" entries={by("matched")} render={PaperLink} />
       <EntrySection title="Imported" entries={by("imported")} render={PaperLink} />
+      {/* Last, like what's still to come: it can be most of a long import. */}
+      <EntrySection title="Never started" entries={by("not_started")} render={TitleOnly} />
       {running && <EntrySection title="Still to come" entries={by("pending")} render={TitleOnly} />}
     </>
   );
