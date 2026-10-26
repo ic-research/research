@@ -800,3 +800,44 @@ class ImportSummaryRead(BaseModel):
     cannot_import: list[ImportEntryRead]
     # The chosen files to upload, one per entry imported from the export.
     needed_files: list[str]
+
+
+class ImportStart(BaseModel):
+    """POST /api/imports/{id}/start: where entries in no collection go,
+    {"category_id": ...} or {"new_category": name}, or null for unfiled."""
+
+    unfiled_target: dict[str, Any] | None = None
+
+
+class ImportProgressRead(BaseModel):
+    """Entries by outcome, as an import runs (FR-009)."""
+
+    pending: int = 0
+    imported: int = 0
+    matched: int = 0
+    not_imported: int = 0
+    not_started: int = 0
+
+
+class ImportListItemRead(BaseModel):
+    id: uuid.UUID
+    source_name: str
+    format: str
+    status: str
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    entries: int
+    progress: ImportProgressRead
+
+
+class ImportDetailRead(ImportSummaryRead):
+    """GET /api/imports/{id}: the summary, progress, and every entry with
+    what happened to it (the report, FR-010)."""
+
+    created_at: datetime
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    unfiled_target: dict[str, Any] | None = None
+    progress: ImportProgressRead
+    entries: list[ImportEntryRead]

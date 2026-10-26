@@ -115,6 +115,10 @@ def isolated_data_dirs(monkeypatch, tmp_path):
     monkeypatch.setattr(documents_module, "_ORIGINALS_DIR", tmp_path / "documents")
     monkeypatch.setattr(job_module, "_DOCUMENTS_DIR", tmp_path / "documents")
     monkeypatch.setattr(chat_module, "CHAT_IMAGES_DIR", tmp_path / "chat_images")
+    # An import's uploaded PDFs (specs/015-reference-manager-import).
+    from app.imports import files as import_files_module
+
+    monkeypatch.setattr(import_files_module, "IMPORTS_DIR", tmp_path / "imports")
     return tmp_path
 
 

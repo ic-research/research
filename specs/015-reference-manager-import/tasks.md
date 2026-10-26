@@ -139,12 +139,54 @@
       The one not caught, "matched papers' files asked for", is equivalent: the plan already drops the PDF of any entry that isn't `export_pdf`, so the route's filter is a second guard.
     - **Suites:** backend 1105.
 
-- [ ] T005 Files, start, cancel and reading (decision 8):
+- [x] T005 Files, start, cancel and reading (decision 8):
   - **`PUT /imports/{id}/files`:** accepts only a needed path, a PDF of at most 20 MB, and the manifest's SHA-256. The file is stored under the entry's ID.
   - **`POST /imports/{id}/start {unfiled_target}`:** 409 unless summarised. A needed file not uploaded falls back to `find_online`, or `not_imported`.
   - **`POST /imports/{id}/cancel`.**
   - **`GET /imports`** and **`GET /imports/{id}`:** counts by outcome, and entries with their outcomes.
   - **Contract tests:** each refusal, start and cancel, and the reads.
+  - **Done 2026-10-26.**
+    - **`app/imports/files.py`:**
+      - `IMPORTS_DIR` (`data/imports`, pointed at a temporary folder in tests);
+      - `entry_file(import_id, entry_id)`, which stores under the entry's ID, never its export path;
+      - `remove_import_files`;
+      - `enqueue_import`, using job ID `import:{id}`, so it's never queued twice.
+    - **`PUT /imports/{id}/files`** (multipart `path`, `file`):
+      - 409 `not_summarised` once started;
+      - 422 `not_needed` for a path no `export_pdf` entry has;
+      - `file_too_large` over 20 MB, `not_a_pdf` without the `%PDF` signature, and `file_changed` when the SHA-256 isn't the one listed;
+      - answers `{path, remaining}`.
+    - **`POST /imports/{id}/start {unfiled_target}`:**
+      - 409 unless summarised;
+      - the target is validated (422 `invalid_target`): an existing category, a new category's name (whitespace collapsed, 1 to 100 characters), or null;
+      - `cannot_import` entries are settled as `not_imported`, with their reason;
+      - an `export_pdf` entry whose PDF wasn't uploaded becomes `find_online` when it has a DOI or arXiv ID, and is otherwise `not_imported`, with the reason;
+      - the import becomes `running` with `started_at`, is queued, and the answer is the detail.
+    - **`POST /imports/{id}/cancel`:**
+      - 409 `already_finished` when it's finished or cancelled;
+      - pending entries become `not_started`, and the import `cancelled` with `finished_at`;
+      - a summarised import's uploads are removed at once. A running one's are removed by the job after the entry it's on (T006).
+    - **Reads:**
+      - `GET /imports`: newest first, with entries and progress by outcome;
+      - `GET /imports/{id}` (`ImportDetailRead`): the summary, rebuilt from stored entries, plus times, the target, progress, and every entry with its outcome, DOI and arXiv ID.
+      - **`import_rows`** filters in SQL, since an import can have 10,000 entries, and again in Python for the fake session. The shared `rows_for` would load the whole table.
+    - **Tests:** 11 in `tests/contract/test_import_runs_api.py`, with real PDFs made by PyMuPDF:
+      - storing a needed PDF, and the refusals;
+      - starting: settled entries, the online fallback, no identifier, the three targets, wrong targets, starting once;
+      - cancelling before and while running;
+      - the detail and the list.
+    - **Throwaway Postgres** (files under `/tmp`, Redis database 9; all removed):
+      - an upload stored under the entry's ID;
+      - start queued `import:{id}`, with the target kept as JSON;
+      - the detail, cancel and list read back as expected;
+      - the real `data/imports` untouched.
+    - **Mutation checks:** 18, all caught.
+      - **Uploads:** any path accepted, a non-PDF, a changed file, an oversized PDF, uploads after starting, storing under the export's path.
+      - **Starting:** twice, without queueing, `cannot_import` left pending, no online fallback, an unknown category, a new name not cleaned, other targets accepted.
+      - **Cancelling:** entries left pending, uploads kept, a running import's uploads removed early, cancelling twice.
+      - **Reading:** listed oldest first.
+    - **Suites:** backend 1116.
+
 - [ ] T006 The import job (decisions 4 to 7), `run_import` on the arq worker:
   - **Adding:** export PDFs go through `store_and_enqueue` with the export's details. A free copy is found for `find_online` entries through spec 009's importer, with fetched details filling only gaps. Duplicates are checked again per entry.
   - **Filing:** categories are made or reused at the start; papers are filed into their collections, `unfiled_target` and Tags; matched papers are filed too.
