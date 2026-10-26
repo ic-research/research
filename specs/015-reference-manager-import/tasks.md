@@ -187,7 +187,7 @@
       - **Reading:** listed oldest first.
     - **Suites:** backend 1116.
 
-- [ ] T006 The import job (decisions 4 to 7), `run_import` on the arq worker:
+- [x] T006 The import job (decisions 4 to 7), `run_import` on the arq worker:
   - **Adding:** export PDFs go through `store_and_enqueue` with the export's details. A free copy is found for `find_online` entries through spec 009's importer, with fetched details filling only gaps. Duplicates are checked again per entry.
   - **Filing:** categories are made or reused at the start; papers are filed into their collections, `unfiled_target` and Tags; matched papers are filed too.
   - **Notes:** appended under the source line, once per block.
@@ -202,6 +202,62 @@
     - one failing entry doesn't stop the rest;
     - a resume after a simulated restart;
     - cancelling.
+  - **Done 2026-10-26.**
+    - **`app/imports/job.py`:**
+      - **`run_import(ctx, import_id)`** runs `process_import` in a worker session. Registered in `WorkerSettings.functions`.
+      - **`resume_imports`** is the worker's `on_startup`: it queues every import still `running`, under the same job ID `import:{id}`.
+      - **`process_import`:**
+        - a job for an import that isn't running does nothing, except remove a cancelled import's uploads;
+        - otherwise the categories are made first, then each entry in file order;
+        - before each entry the import and the entry are re-read: a cancel stops the loop, and an entry that's no longer pending (done before a restart) is skipped;
+        - each entry is committed on its own;
+        - at the end the import becomes `finished` if it's still running, and its uploads are removed.
+      - **Adding an entry:**
+        - a repeat within the export gets the paper its earlier entry got;
+        - otherwise the library is checked again by arXiv ID, DOI and file, since it may have changed since the summary;
+        - an `export_pdf` entry is stored from its upload, under the PDF's own file name;
+        - with a DOI or arXiv ID, a free copy is looked for through spec 009's resolve and download, within its 120-second deadline. The library is checked again by the IDs the lookup found, before downloading, and by the downloaded file;
+        - papers are stored through `store_and_enqueue`, like an upload: the export's details first, the found copy's only where the export had none, and `None` for empty values so spec 011's lookup can fill them.
+      - **Outcomes:**
+        - `imported` for a new paper, `matched` for one already there;
+        - `not_imported` with the reason: spec 009's message, or the upload limits' ("Document exceeds the 100-page limit."), or "Its PDF wasn't uploaded." when an upload is gone;
+        - any other failure rolls that entry back as "Something went wrong adding this entry." and the job goes on. The entry is flushed inside its own `try`, so the database refusing it counts as that entry's failure.
+      - **Categories:**
+        - made or reused (ignoring case, at the same level) before the first entry, top-level first;
+        - each new one is committed on its own, so a clash with a category made meanwhile rolls back only that one, which is then reused;
+        - the existing categories and the target are read before any is made, since a rollback expires them.
+      - **Filing:** into the folded collections, Tags › tag, and the unfiled target for entries in no collection. A filing that already exists is skipped, so matched papers are filed without duplicates.
+      - **Notes:** the entry's notes are appended to the paper's own under "From {source} (imported {d Mon YYYY})". A block already in the note isn't added again.
+    - **Tests:** 17 in `tests/integration/test_import_job.py`, through the routes with the network and both queues faked:
+      - a Zotero folder end to end: outcomes, processing, details, filing, uploads removed;
+      - the export's details first, with lookups filling gaps;
+      - Mendeley entries found online, or reported;
+      - RDF collections, notes and tags; notes after the paper's own;
+      - importing twice adds nothing;
+      - repeats within the export: one paper filed twice, and a repeat getting its earlier entry's match;
+      - copies found online already in the library (by the lookup's arXiv ID, and by file);
+      - entries in no collection going to the chosen existing category;
+      - a paper added since the summary;
+      - one entry failing, a refused PDF, and an upload gone;
+      - resuming after a restart (only running imports queued);
+      - cancelling meanwhile, and a job for a cancelled import.
+    - **Throwaway Postgres** (files under `/tmp`, Redis database 9; all removed):
+      - the RDF export imported, with a "QUANTIZATION" category made meanwhile reused (its subcategory under it);
+      - the same export again: every entry matched, and no paper, category, filing or note added;
+      - an entry failing, then a repeat of an earlier entry, matched after the rollback.
+
+      This found three bugs the fake session can't show: a category clash rolled back the categories made before it; a rollback expired the import and rows, which were then read without loading (`MissingGreenlet`); and the failure log read the expired row. Fixed with a commit per category, the snapshot before making any, and the entry's ID kept before the `try`.
+    - **Mutation checks:** 29. 27 are caught by the tests; one more is caught on Postgres; one is equivalent:
+      - **Adding:** repeats, the library re-check, the lookup's IDs, the downloaded file, export details first, gaps filled, the online fallback, a missing upload, the PDF's file name;
+      - **Outcomes:** refusal messages, spec 009's messages, one failure isolated;
+      - **Categories and filing:** reuse, the existing and new unfiled targets, unfiled only for entries in no collection, collections, tags;
+      - **Notes:** once, after the paper's own, the source line;
+      - **The job:** skipping entries already done, finishing, removing uploads at the end and for a cancelled import, resuming only running imports, queueing them.
+
+      "Filing once" passes in the fake session, which keys links by their pair. On Postgres it makes the second run's entries `not_imported` (a primary-key clash), and the job still finishes.
+
+      "Stop on cancel" is equivalent: cancelling marks the rest `not_started`, so they'd be skipped anyway. The `break` only saves re-reading them.
+    - **Suites:** backend 1133.
 
 ## Web (User Stories 1 to 4)
 

@@ -138,7 +138,11 @@ async def run_ingestion(ctx: dict, document_id: str, file_bytes: bytes, filename
 
 
 class WorkerSettings:
+    from app.imports.job import resume_imports, run_import
     from app.ingestion.rebuild import rebuild_embedding_index
 
-    functions = [run_ingestion, rebuild_embedding_index]
+    functions = [run_ingestion, rebuild_embedding_index, run_import]
+    # Imports still running when the worker stopped are queued again
+    # (specs/015-reference-manager-import, FR-009).
+    on_startup = resume_imports
     redis_settings: RedisSettings = get_redis_settings()
