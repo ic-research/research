@@ -407,6 +407,158 @@ export async function removeFromProject(projectId: string, documentId: string): 
   }
 }
 
+/* --- Importing from Zotero and Mendeley (specs/015-reference-manager-import) --- */
+
+export type ImportPlan = "export_pdf" | "find_online" | "matches_library" | "matches_entry" | "cannot_import";
+export type ImportOutcome = "pending" | "imported" | "matched" | "not_imported" | "not_started";
+export type ImportStatus = "summarised" | "running" | "finished" | "cancelled";
+
+/** A PDF beside the export, as the browser listed it: its path inside the
+ * chosen folder, its size, and its SHA-256 ("" when it's too large to add). */
+export interface ImportFileListed {
+  path: string;
+  size: number;
+  sha256: string;
+}
+
+export interface ImportCategory {
+  name: string;
+  /** null for a top-level category. */
+  parent: string | null;
+  /** false: the import will make it. */
+  exists: boolean;
+  papers: number;
+}
+
+export interface ImportEntry {
+  id: string;
+  position: number;
+  title: string | null;
+  plan: ImportPlan;
+  plan_reason: string | null;
+  outcome: ImportOutcome;
+  outcome_reason: string | null;
+  document_id: string | null;
+  doi: string | null;
+  arxiv_id: string | null;
+}
+
+export interface ImportCounts {
+  entries: number;
+  export_pdf: number;
+  find_online: number;
+  matches_library: number;
+  matches_entry: number;
+  cannot_import: number;
+}
+
+export interface ImportProgress {
+  pending: number;
+  imported: number;
+  matched: number;
+  not_imported: number;
+  not_started: number;
+}
+
+/** What an import will do, before anything is added (FR-002). */
+export interface ImportSummary {
+  id: string;
+  source_name: string;
+  format: "bibtex" | "ris" | "zotero_rdf";
+  status: ImportStatus;
+  counts: ImportCounts;
+  /** New papers that will be processed, each embedded with the configured model. */
+  to_process: number;
+  categories: ImportCategory[];
+  /** Collections deeper than two levels, and the category they fold into. */
+  folded: { path: string[]; into: string[] }[];
+  has_folders: boolean;
+  /** Importable entries in no collection: these take the chosen category. */
+  unfiled_entries: number;
+  cannot_import: ImportEntry[];
+  /** The listed paths to upload, one per entry added from the export's PDF. */
+  needed_files: string[];
+}
+
+/** Where entries in no collection go: an existing category, a new one, or unfiled. */
+export type UnfiledTarget = { category_id: string } | { new_category: string } | null;
+
+export interface ImportDetail extends ImportSummary {
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  unfiled_target: UnfiledTarget;
+  progress: ImportProgress;
+  entries: ImportEntry[];
+}
+
+/** A refused import request, with the message to show. */
+export class ImportError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    /** No answer at all: the network, not the import. */
+    public offline = false,
+  ) {
+    super(message);
+  }
+}
+
+async function importRequest<T>(path: string, init: RequestInit, fallback: string): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, init);
+  } catch {
+    throw new ImportError("Couldn’t reach the server. Check it’s running, then try again.", "offline", true);
+  }
+  if (!response.ok) {
+    const body = await response.json().catch(() => null);
+    throw new ImportError(body?.message ?? fallback, body?.error ?? "failed");
+  }
+  return response.json();
+}
+
+/** Reads the export and plans each entry. Nothing is added yet. */
+export function summariseImport(exportFile: File, manifest: ImportFileListed[]): Promise<ImportSummary> {
+  const formData = new FormData();
+  formData.append("export", exportFile, exportFile.name);
+  formData.append("manifest", JSON.stringify(manifest));
+  return importRequest("/api/imports", { method: "POST", body: formData }, "Couldn't read this export.");
+}
+
+/** One of `needed_files`. Answers how many are still to come. */
+export function uploadImportFile(
+  importId: string,
+  path: string,
+  file: File,
+  signal?: AbortSignal,
+): Promise<{ path: string; remaining: number }> {
+  const formData = new FormData();
+  formData.append("path", path);
+  formData.append("file", file, file.name);
+  return importRequest(
+    `/api/imports/${importId}/files`,
+    { method: "PUT", body: formData, signal },
+    "Couldn't upload this PDF.",
+  );
+}
+
+export function startImport(importId: string, unfiledTarget: UnfiledTarget): Promise<ImportDetail> {
+  return importRequest(
+    `/api/imports/${importId}/start`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ unfiled_target: unfiledTarget }),
+    },
+    "Couldn't start the import.",
+  );
+}
+
+export function cancelImport(importId: string): Promise<ImportDetail> {
+  return importRequest(`/api/imports/${importId}/cancel`, { method: "POST" }, "Couldn't cancel the import.");
+}
+
 export async function deleteDocument(id: string): Promise<void> {
   const response = await fetch(`${API_BASE_URL}/api/documents/${id}`, { method: "DELETE" });
   if (!response.ok && response.status !== 204) {

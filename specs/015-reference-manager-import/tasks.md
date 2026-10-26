@@ -261,12 +261,49 @@
 
 ## Web (User Stories 1 to 4)
 
-- [ ] T007 `/library/import` (decision 9). Use the `impeccable` workflow.
+- [x] T007 `/library/import` (decision 9). Use the `impeccable` workflow.
   - **Choosing:** a folder or a file. The export file is found in the folder, and the PDFs are hashed in the browser with progress.
   - **The summary:** counts, categories, folded collections, what can't be imported, how many papers will be processed, and the choice for entries without folders.
   - **Upload and start:** uploads with progress, saying the page must stay open, then start.
   - **Entry points:** in the library's Add paper dialog and the empty library.
   - **Playwright** in `library-import.spec.ts`, with a folder through `setInputFiles` and a mocked API.
+  - **Done 2026-10-26.**
+    - **`lib/imports.ts`:**
+      - finding the exports in a chosen folder (`.bib`, `.bibtex`, `.ris`, `.rdf`), shallowest first, skipping dot-files;
+      - `listPdfs`: each PDF's path in the folder (`webkitRelativePath`, which starts with the folder's name), size and SHA-256 (Web Crypto), one at a time with progress. A PDF over 20 MB is listed without a hash: the summary reports it as too large;
+      - the export's stem, as a new category's name; sizes and plurals.
+    - **`lib/api.ts`:** the import types, and `summariseImport`, `uploadImportFile`, `startImport` and `cancelImport`. An `ImportError` carries the server's message, and marks a request that got no answer as `offline`.
+    - **`/library/import`** (`components/imports/ImportView.tsx`), in the library's own header, type and spacing:
+      - **Choosing:** an export folder (primary) or an export file alone, as a two-row list, with how to export from Zotero (RDF keeps folders, tick Export Files) and Mendeley, and a line on where the files go (FR-011).
+        - A folder with no export says so; one with several asks which.
+        - Anything but an export file is refused before it's sent.
+        - The file inputs render only after hydration, so a file chosen before then isn't lost. They're hidden from assistive technology, since the buttons open them.
+      - **Reading:** "Reading the PDFs beside …" with a progress bar (by bytes) and a count, then "Matching each entry against your library…". Stop goes back.
+      - **The summary:**
+        - "312 entries in My Library.rdf", the format, and that nothing has been added yet;
+        - a bar showing each plan's share, with its swatch beside each row: added from the export's PDFs, looked for online, already in the library, repeated in the export, can't be imported. Each row says what will happen to those entries. Plans no entry has are left out;
+        - how many new papers will be read and embedded with the configured model ("Up to" when some are looked for online);
+        - the categories: what will be made and what reused, a tree with paper counts, "New" only where the new part of the tree begins, the first 6 subcategories with "N more in Tags", and folded folders ("A › B › C into A › B");
+        - entries in no folder: a new category (named after the export by default when it has no folders), a category in the library (the start waits until one is chosen), or unfiled (the default when the export has folders);
+        - what can't be imported, collapsed, each with its title (or "Untitled entry N") and reason, the first 50 then "N more, all listed in the report";
+        - a lone file whose entries need PDFs offers choosing the folder instead.
+      - **Upload and start:**
+        - only `needed_files` are uploaded, 3 at a time, with progress by bytes, saying the page must stay open. The browser asks before leaving while reading or uploading;
+        - a refused PDF (`file_changed` and the like) doesn't stop the rest: it's looked for online, and the toast says so;
+        - a lost connection stops the upload with a message, and "Carry on uploading and import" resumes, skipping what's already up. Uploads still under way finish but don't redraw the page over the message;
+        - then the import starts with the chosen target, and the library opens with "Importing from “…”. It carries on if you leave the library."
+        - Cancel, or stopping an upload, cancels the summarised import, so nothing is left behind.
+    - **Entry points:** "Import from Zotero or Mendeley…" at the left of the library's Add paper dialog footer, and "Coming from Zotero or Mendeley? Import your library…" under the empty library's first-paper button.
+    - **Playwright:** 10 in `tests/e2e/library-import.spec.ts`, with folders written to a temporary directory and chosen through `setInputFiles`:
+      - a Zotero folder end to end: the manifest's PDFs, paths and SHA-256s, the plan rows and counts, categories, the default target and name, the reasons, the uploads and the start body;
+      - only the needed PDFs uploaded;
+      - an existing category as the target (disabled until chosen); unfiled by default with folders, and folded folders shown;
+      - a file alone; refusals (a non-export file, an unreadable export, a folder with no export); a folder with two exports;
+      - a refused PDF and a lost connection, then carrying on;
+      - cancelling; and both entry points.
+    - **Screenshot round** (1280 and 1024 wide, light and dark, every step). Fixed in one batch: a "New" chip on every tag, "0 of 2 PDFs · 1 KB" before any upload, white radios in dark mode, and a faint "repeated" swatch. The app's sidebar doesn't collapse below 1024, so phone widths weren't checked. Detector: no findings.
+    - **Mutation checks:** 17, all caught (one after adding the needed-PDFs test): only PDFs listed, the path in the folder, the SHA-256, no export in a folder, two exports asked, a non-export file refused, the default target and name, the existing category sent and needing a choice, a refused PDF carrying on, a resume skipping what's up, only needed files uploaded, cancel discarding, the lone-file note, both entry points.
+    - **Suites:** web e2e 243, with one search test flaky under machine load (load average 9); `search.spec.ts` alone passes 22 of 22. `tsc` clean; ESLint finds nothing in the files changed (27 problems elsewhere, all present before).
 - [ ] T008 Progress and the report:
   - **The library's strip:** progress, Cancel, Report, and the dismissible result.
   - **`/library/imports/{id}`:** not imported first, with reasons and DOI or arXiv links, then already in the library, then imported, as links.

@@ -848,6 +848,16 @@ function EmptyLibrary({ onAdd }: { onAdd: () => void }) {
         <Plus aria-hidden className="h-3.5 w-3.5" />
         Add your first paper
       </button>
+      <p className="mt-6 border-t border-border/70 pt-5 text-sm leading-relaxed text-muted-foreground">
+        Coming from Zotero or Mendeley?{" "}
+        <Link
+          href="/library/import"
+          className="rounded-[3px] text-foreground underline underline-offset-2 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Import your library
+        </Link>{" "}
+        with its folders, notes and PDFs.
+      </p>
     </section>
   );
 }

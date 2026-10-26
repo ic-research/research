@@ -1,6 +1,7 @@
 "use client";
 
 import { FileText, LoaderCircle, Upload } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type DragEvent, type FormEvent } from "react";
 
@@ -286,7 +287,16 @@ export function UploadDialog({
           error && <p className="mt-3 text-sm text-destructive">{error}</p>
         )}
 
-        <div className="mt-8 flex items-center justify-end gap-2">
+        <div className="mt-8 flex flex-wrap items-center justify-end gap-2">
+          {library && (
+            <Link
+              href="/library/import"
+              onClick={onClose}
+              className="mr-auto rounded-[3px] text-sm text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Import from Zotero or Mendeley…
+            </Link>
+          )}
           <button
             type="button"
             onClick={onClose}
