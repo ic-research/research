@@ -367,7 +367,30 @@
       - **Two shots caught mid-transition:** the dialog fading in, and the "can't be imported" chevron turning. Neither is a defect.
     - **Detector:** no findings.
     - **Suites:** `library-import.spec.ts` 18.
-- [ ] T010 Live, on a throwaway database, collection, queue and `/tmp` files, as in spec 014's T016.
+- [x] T010 Live, on a throwaway database, collection, queue and `/tmp` files, as in spec 014's T016.
   - **The export:** a small real Zotero export with files, and a Mendeley BibTeX or RIS, if the researcher can make them; otherwise the fixtures with real arXiv PDFs.
   - **Checks:** summary, upload, import, the report, a second import adding nothing, and categories, notes and tags.
   - **Suites:** the full backend, e2e and `tsc` suites.
+  - **Done 2026-10-28.** The fixtures, with real arXiv PDFs. No personal export was to hand.
+    - **Set-up:** a throwaway api container and its own arq worker, with:
+      - a throwaway database (`t015_t010`, at 0020);
+      - a throwaway Qdrant collection (`t015_t010_chunks`);
+      - Redis database 9, so the running worker never saw the jobs;
+      - files under `/tmp/t015`.
+
+      The models were the app's own, from `.env`: OpenAI `gpt-6-astra` and `text-embedding-3-large`. All four were deleted at the end, and `apps/api/data` was unchanged (same file fingerprint as before).
+    - **Zotero RDF** (`tests/fixtures/imports/zotero.rdf`), with the real PDF of arXiv 1706.03762 (2,215,244 bytes) listed and uploaded:
+      - The summary planned 3 entries and added nothing: Attention from the export's PDF, AlphaFold and a DOI-only item looked for online. Quantization › Ternary › 2024 folded into Ternary. The upload left nothing still needed.
+      - The report imported Attention and refused the other two. The first lookup couldn't reach Crossref; the retry did, and said there is no free copy unless `UNPAYWALL_EMAIL` is set. The made-up DOI `10.5555/pile.2020` was reported as not existing. Nothing stayed pending.
+      - Attention was ready in about 23 s: 15 pages, 29 passages, 29 vectors, authors Vaswani and Shazeer, year 2017, the file under `/tmp`. Filed under Quantization › Ternary, Reading list, and Tags › transformers and Computer Science - Machine Learning. Its note starts `From zotero.rdf (imported 28 Oct 2026)` and keeps the export's warm-up note.
+      - Importing that export again matched Attention and added no paper, category, filing or note. A further import did the same.
+    - **Mendeley BibTeX** (`mendeley.bib`): the summary kept the chapter with no identifier out, and matched Attention. The import brought in arXiv 2402.17764 ("The Era of 1-bit LLMs"), ready at 8 pages and 16 passages, and matched Attention, whose keyword `attention` was filed under Tags. Importing it again matched both papers and added nothing. AlphaFold was refused the same way.
+    - **Listing imports while one runs.** A 3,000-entry BibTeX of titles only was summarised in 1.0 s and added nothing. While the Zotero import ran, `GET /imports` (which counts every import's entries, and which the strip calls every 2 s) took 103–812 ms over five calls. Inside the poll interval.
+    - **Vectors:** the throwaway collection ended at 45. `document_chunks` stayed at 78.
+    - **Left as it is:** Tags › protein folding was created for AlphaFold when the import started, and stayed empty because that paper was never added. Categories are made from the plan before each entry is fetched.
+    - **Real data, unchanged:** 2 papers, 1 category, no imports, and 78 vectors in `document_chunks`.
+    - **Cost:** embedding two papers (15 pages and 8), on OpenAI `text-embedding-3-large`. No chat calls.
+    - **Suites:**
+      - Backend: 1133 passed.
+      - `tsc`: clean.
+      - e2e: one run had 4 timeouts (two citation tests waiting on a PDF text layer, two import-page tests), each of which passed alone (4/4 in 8.8 s). A second full run, with 3 workers, was 251/251.
