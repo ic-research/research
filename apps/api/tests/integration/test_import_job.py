@@ -610,3 +610,158 @@ async def test_a_job_for_a_cancelled_import_only_tidies_up(client, fake_session,
 
     assert not stored.exists()
     assert of(fake_session, Document) == []
+
+
+# --- Categories left empty ----------------------------------------------------------------------
+
+
+def category_names(fake_session) -> set[str]:
+    names = {c.id: c for c in of(fake_session, Category)}
+    return {
+        f"{names[c.parent_id].name} › {c.name}" if c.parent_id else c.name for c in names.values()
+    }
+
+
+async def test_categories_left_empty_are_removed_at_the_end(
+    client, fake_session, processing, monkeypatch
+):
+    # No copies online: AlphaFold and the item in no collection never come.
+    Online(monkeypatch, {})
+    import_id = await started(
+        client,
+        "zotero.rdf",
+        "zotero.rdf",
+        [(RDF_PDF, ATTENTION)],
+        target={"new_category": "From Zotero"},
+    )
+
+    await job.process_import(fake_session, import_id)
+
+    # Made for AlphaFold's tag and the unfiled item: gone. Quantization keeps
+    # its subcategory, and Tags its other tags.
+    assert category_names(fake_session) == {
+        "Quantization",
+        "Quantization › Ternary",
+        "Reading list",
+        "Tags",
+        "Tags › transformers",
+        "Tags › Computer Science - Machine Learning",
+    }
+    assert (await fake_session.get(LibraryImport, import_id)).made_category_ids == []
+
+
+async def test_categories_an_import_reused_stay_even_when_empty(
+    client, fake_session, processing, monkeypatch
+):
+    Online(monkeypatch, {})
+    tags = Category(id=uuid.uuid4(), name="Tags")
+    folding = Category(id=uuid.uuid4(), name="Protein folding", parent_id=tags.id)
+    unfiled = Category(id=uuid.uuid4(), name="From Zotero")
+    for category in (tags, folding, unfiled):
+        fake_session.add(category)
+    import_id = await started(
+        client,
+        "zotero.rdf",
+        "zotero.rdf",
+        [(RDF_PDF, ATTENTION)],
+        target={"new_category": "from zotero"},
+    )
+
+    await job.process_import(fake_session, import_id)
+
+    names = category_names(fake_session)
+    assert {"Tags › Protein folding", "From Zotero"} <= names
+    assert "Tags › protein folding" not in names
+
+
+async def test_tidying_waits_until_no_import_is_running(
+    client, fake_session, processing, monkeypatch
+):
+    Online(monkeypatch, {})
+    first = await started(client, "zotero.rdf", "zotero.rdf", [(RDF_PDF, ATTENTION)])
+    second = await started(client, "mendeley.bib", "mendeley.bib")
+
+    await job.process_import(fake_session, first)
+
+    # The second may yet file into what the first made.
+    assert "Tags › protein folding" in category_names(fake_session)
+    assert (await fake_session.get(LibraryImport, first)).made_category_ids != []
+
+    await job.process_import(fake_session, second)
+
+    # The last to finish tidies for both.
+    assert "Tags › protein folding" not in category_names(fake_session)
+    assert (await fake_session.get(LibraryImport, first)).made_category_ids == []
+
+
+async def test_a_restarted_import_still_removes_what_it_made(
+    client, fake_session, processing, monkeypatch
+):
+    Online(monkeypatch, {})
+    import_id = await started(client, "zotero.rdf", "zotero.rdf", [(RDF_PDF, ATTENTION)])
+    library_import = await fake_session.get(LibraryImport, import_id)
+    # The worker made the categories, then stopped.
+    rows = await job.import_rows(fake_session, import_id)
+    await job._ensure_categories(fake_session, library_import, rows)
+
+    # Started again, the categories are already there to reuse.
+    await job.process_import(fake_session, import_id)
+
+    assert "Tags › protein folding" not in category_names(fake_session)
+
+
+async def test_a_category_emptied_by_hand_later_stays(
+    client, fake_session, processing, monkeypatch
+):
+    Online(monkeypatch, {})
+    first = await started(client, "zotero.rdf", "zotero.rdf", [(RDF_PDF, ATTENTION)])
+    await job.process_import(fake_session, first)
+    # The researcher takes Attention out of Tags › transformers.
+    transformers = next(c for c in of(fake_session, Category) if c.name == "transformers")
+    for link in of(fake_session, PaperCategory):
+        if link.category_id == transformers.id:
+            await fake_session.delete(link)
+
+    later = await started(client, "mendeley.bib", "mendeley.bib")
+    await job.process_import(fake_session, later)
+
+    assert "Tags › transformers" in category_names(fake_session)
+
+
+async def test_an_import_cancelled_with_no_worker_is_tidied_when_one_starts(
+    client, fake_session, processing, monkeypatch
+):
+    Online(monkeypatch, {})
+    import_id = await started(client, "zotero.rdf", "zotero.rdf", [(RDF_PDF, ATTENTION)])
+    library_import = await fake_session.get(LibraryImport, import_id)
+    rows = await job.import_rows(fake_session, import_id)
+    await job._ensure_categories(fake_session, library_import, rows)
+    # The worker stopped; the import was cancelled before it came back.
+    await client.post(f"/api/imports/{import_id}/cancel")
+
+    async def worker_session():
+        yield fake_session
+
+    monkeypatch.setattr("app.ingestion.job.get_session_for_job", worker_session)
+    await job.resume_imports({})
+
+    assert "Tags › protein folding" not in category_names(fake_session)
+    assert "Quantization" not in category_names(fake_session)
+
+
+async def test_a_job_for_an_import_cancelled_meanwhile_tidies_up(
+    client, fake_session, processing, monkeypatch
+):
+    Online(monkeypatch, {})
+    import_id = await started(client, "zotero.rdf", "zotero.rdf", [(RDF_PDF, ATTENTION)])
+    library_import = await fake_session.get(LibraryImport, import_id)
+    rows = await job.import_rows(fake_session, import_id)
+    # A first run made the categories and stopped; then Cancel was pressed.
+    await job._ensure_categories(fake_session, library_import, rows)
+    await client.post(f"/api/imports/{import_id}/cancel")
+
+    # The job queued before the cancel still runs.
+    await job.process_import(fake_session, import_id)
+
+    assert "Tags › protein folding" not in category_names(fake_session)
+    assert of(fake_session, Document) == []

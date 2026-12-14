@@ -71,6 +71,8 @@ async def resume_imports(ctx: dict) -> None:
             if library_import.status == ImportStatus.RUNNING:
                 logger.info("Resuming import %s", library_import.id)
                 await enqueue_import(library_import.id)
+        # An import cancelled while no worker ran never got to tidy up.
+        await tidy_categories(session)
 
 
 async def process_import(session: AsyncSession, import_id: uuid.UUID) -> None:
@@ -80,6 +82,7 @@ async def process_import(session: AsyncSession, import_id: uuid.UUID) -> None:
     if library_import.status != ImportStatus.RUNNING:
         if library_import.status == ImportStatus.CANCELLED:
             remove_import_files(import_id)
+            await tidy_categories(session)
         return
 
     rows = await import_rows(session, import_id)
@@ -121,7 +124,9 @@ async def process_import(session: AsyncSession, import_id: uuid.UUID) -> None:
         library_import.finished_at = datetime.now(UTC)
         await session.commit()
     remove_import_files(import_id)
-    logger.info("Import %s %s", import_id, library_import.status)
+    status = library_import.status
+    await tidy_categories(session)
+    logger.info("Import %s %s", import_id, status)
 
 
 # --- Adding a paper ------------------------------------------------------------------
@@ -247,7 +252,7 @@ async def _ensure_categories(
         parent_key = (None, category.parent.lower()) if category.parent else None
         key = (category.parent.lower() if category.parent else None, category.name.lower())
         ids[key] = category.existing_id or await _make_category(
-            session, category.name, ids[parent_key] if parent_key else None
+            session, library_import, category.name, ids[parent_key] if parent_key else None
         )
 
     if target.get("category_id"):
@@ -259,25 +264,74 @@ async def _ensure_categories(
         found = next(
             (c for c in existing if c.parent_id is None and c.name.lower() == name.lower()), None
         )
-        ids[("unfiled", "")] = found.id if found else await _make_category(session, name, None)
+        ids[("unfiled", "")] = (
+            found.id if found else await _make_category(session, library_import, name, None)
+        )
     await session.commit()
     return ids
 
 
-async def _make_category(session: AsyncSession, name: str, parent_id) -> uuid.UUID:
+async def _make_category(
+    session: AsyncSession, library_import: LibraryImport, name: str, parent_id
+) -> uuid.UUID:
     category = Category(id=uuid.uuid4(), name=name, parent_id=parent_id)
     session.add(category)
+    # Kept with the category, in the same commit: one the import made.
+    library_import.made_category_ids = [
+        *(library_import.made_category_ids or []),
+        str(category.id),
+    ]
     try:
         # Each its own commit, so a clash rolls back only this one.
         await session.commit()
     except IntegrityError:
-        # Made meanwhile (in the library's side column): use that one.
+        # Made meanwhile (in the library's side column): use that one. It
+        # isn't the import's, so it's never removed for being empty.
         await session.rollback()
+        await session.refresh(library_import)
         for found in (await session.execute(select(Category))).scalars().all():
             if found.parent_id == parent_id and found.name.lower() == name.lower():
                 return found.id
         raise
     return category.id
+
+
+async def tidy_categories(session: AsyncSession) -> None:
+    """Removes the categories imports made that are still empty: made from
+    the plan before each paper was fetched, they stay empty when a paper
+    never comes. Only once no import is running, since one still running
+    may yet file into a category another made; the last to finish tidies
+    for all. A category with papers or subcategories stays, as does any the
+    import reused. Afterwards the imports forget what they made, so a
+    category emptied by hand later is never removed."""
+    imports = (await session.execute(select(LibraryImport))).scalars().all()
+    if any(i.status == ImportStatus.RUNNING for i in imports):
+        return
+    done = [i for i in imports if i.made_category_ids]
+    if not done:
+        return
+    made = {uuid.UUID(id_) for i in done for id_ in i.made_category_ids}
+    categories = (await session.execute(select(Category))).scalars().all()
+    links = (
+        (await session.execute(select(PaperCategory).where(PaperCategory.category_id.in_(made))))
+        .scalars()
+        .all()
+    )
+    filed = {link.category_id for link in links if link.category_id in made}
+    removed: set[uuid.UUID] = set()
+    # Subcategories first, so a parent left with none can go too.
+    for category in sorted(categories, key=lambda c: c.parent_id is None):
+        if category.id not in made or category.id in filed:
+            continue
+        if any(c.parent_id == category.id and c.id not in removed for c in categories):
+            continue
+        await session.delete(category)
+        removed.add(category.id)
+    for library_import in done:
+        library_import.made_category_ids = []
+    await session.commit()
+    if removed:
+        logger.info("Removed %d empty categories made by imports", len(removed))
 
 
 async def _file(

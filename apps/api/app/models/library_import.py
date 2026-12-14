@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, func
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -59,6 +59,12 @@ class LibraryImport(Base):
     # Where entries in no collection go: {"category_id": ...},
     # {"new_category": name}, or null to leave them unfiled.
     unfiled_target: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # The categories this import made (not those it reused), as id strings.
+    # Kept so that, at the end, any still empty are removed, even after a
+    # restart (a paper planned for one may never have come).
+    made_category_ids: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
