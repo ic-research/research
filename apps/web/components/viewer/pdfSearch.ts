@@ -222,7 +222,20 @@ export function supportsCssHighlights(): boolean {
   return typeof CSS !== "undefined" && "highlights" in CSS && typeof Highlight === "function";
 }
 
+/** Lightning CSS rejects ::highlight(), so the find colours live here. */
+function ensurePdfFindHighlightStyle() {
+  if (typeof document === "undefined" || document.getElementById("pdf-find-highlight-style")) return;
+  const style = document.createElement("style");
+  style.id = "pdf-find-highlight-style";
+  style.textContent = [
+    "::highlight(pdf-find){color:transparent;background-color:rgb(250 204 21 / 0.35)}",
+    "::highlight(pdf-find-active){color:transparent;background-color:rgb(249 115 22 / 0.45)}",
+  ].join("");
+  document.head.appendChild(style);
+}
+
 export function applyCssSearchHighlights(ranges: Range[], activeIndex: number) {
+  ensurePdfFindHighlightStyle();
   const rest = new Highlight();
   const active = new Highlight();
   ranges.forEach((range, index) => {

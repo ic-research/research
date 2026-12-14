@@ -156,17 +156,8 @@ body {
   cursor: var(--pdf-highlighter-cursor) !important;
 }
 
-/* Inner find marks must stay in flow inside pdf.js's scaleX-positioned spans.
-   Overlay boxes from getClientRects sit high and to the right of the canvas. */
-::highlight(pdf-find) {
-  color: transparent;
-  background-color: rgb(250 204 21 / 0.35);
-}
-
-::highlight(pdf-find-active) {
-  color: transparent;
-  background-color: rgb(249 115 22 / 0.45);
-}
+/* Find highlights painted with the CSS Highlight API (::highlight) are injected
+   from pdfSearch.ts. Lightning CSS in Next does not parse that pseudo-element. */
 
 .textLayer span.pdf-find-hit,
 .textLayer .markedContent span.pdf-find-hit,
