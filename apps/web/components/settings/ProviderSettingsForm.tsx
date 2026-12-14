@@ -23,7 +23,7 @@ import {
   updateProviderSettings,
 } from "@/lib/api";
 
-const KEY_IDS: KeyId[] = ["openai", "anthropic", "openrouter", "gemini", "bedrock"];
+const KEY_IDS: KeyId[] = ["openai", "anthropic", "openrouter", "gemini", "sarvam", "bedrock"];
 const NO_DRAFTS = Object.fromEntries(KEY_IDS.map((id) => [id, { value: "", clearing: false }])) as Record<
   KeyId,
   KeyDraft
@@ -140,6 +140,7 @@ export function ProviderSettingsForm() {
       anthropic: Boolean(ready.anthropic) || typed("anthropic"),
       openrouter: Boolean(ready.openrouter) || typed("openrouter"),
       gemini: Boolean(ready.gemini) || typed("gemini"),
+      sarvam: Boolean(ready.sarvam) || typed("sarvam"),
       bedrock: Boolean(region) && (Boolean(loaded?.bedrock_api_key_set) || typed("bedrock")),
     };
   }, [ready, drafts, region, loaded?.bedrock_api_key_set]);
@@ -152,6 +153,7 @@ export function ProviderSettingsForm() {
       source: loaded?.sources.openrouter_api_key,
     },
     gemini: { masked: loaded?.gemini_api_key_masked ?? null, source: loaded?.sources.gemini_api_key },
+    sarvam: { masked: loaded?.sarvam_api_key_masked ?? null, source: loaded?.sources.sarvam_api_key },
     bedrock: { masked: loaded?.bedrock_api_key_masked ?? null, source: loaded?.sources.bedrock_api_key },
   };
   const bedrockSaved =

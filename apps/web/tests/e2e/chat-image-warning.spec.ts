@@ -26,6 +26,7 @@ async function chatOn(page: Page, model: { provider: string; model: string; acce
         catalog: {
           chat: [
             { id: "openrouter", label: "OpenRouter", models: [] },
+            { id: "sarvam", label: "Sarvam", models: [] },
             { id: "bedrock", label: "Amazon Bedrock", models: [], live: true },
           ],
           embedding: [],
@@ -82,4 +83,18 @@ test("Chat works without the warning when settings can't be read", async ({ page
   await expect(warning(page)).toHaveCount(0);
   await page.getByLabel("chat-input").fill("What is this?");
   await expect(page.getByRole("button", { name: "Send" })).toBeEnabled();
+});
+
+test("a Sarvam model that can't read images is pointed out too (specs/016)", async ({ page }) => {
+  await chatOn(page, { provider: "sarvam", model: "glm5.3", accepts_images: false });
+  await attach(page);
+  await expect(warning(page)).toContainText(
+    "Chat runs on Sarvam · glm5.3, which can’t read images, so the attached figure won’t reach it.",
+  );
+});
+
+test("a Sarvam model that reads images gets the figure without a warning", async ({ page }) => {
+  await chatOn(page, { provider: "sarvam", model: "glm5.3-flash", accepts_images: true });
+  await attach(page);
+  await expect(warning(page)).toHaveCount(0);
 });

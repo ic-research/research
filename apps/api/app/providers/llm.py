@@ -5,6 +5,12 @@ from langchain_core.language_models import BaseChatModel
 from app.providers.runtime import DEFAULT_TASK, ModelChoice, get_provider_runtime
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+# Sarvam Token Factory speaks OpenAI's request format (specs/016-sarvam-models).
+SARVAM_BASE_URL = "https://api.sarvam.ai/v2"
+# The SDK retries 408, 409, 429 and 5xx with backoff, so a brief per-minute
+# limit is ridden out before it counts as a failure (FR-008); a 402 (no
+# credits left) isn't retried.
+SARVAM_MAX_RETRIES = 2
 
 # Bedrock calls: adaptive retries (4 attempts in all) ride out brief throttling
 # before it counts as a failure (specs/013-bedrock-models, FR-012), and drafting
@@ -63,6 +69,18 @@ def build_chat_model(choice: ModelChoice) -> BaseChatModel:
                 "HTTP-Referer": "https://ic-research.local",
                 "X-Title": "IC Research",
             },
+        )
+
+    if choice.provider == "sarvam":
+        from langchain_openai import ChatOpenAI
+
+        if not settings.sarvam_api_key:
+            raise ValueError("Sarvam has no API key yet. Add it in Settings.")
+        return ChatOpenAI(
+            model=choice.model,
+            api_key=settings.sarvam_api_key,
+            base_url=SARVAM_BASE_URL,
+            max_retries=SARVAM_MAX_RETRIES,
         )
 
     if choice.provider == "gemini":

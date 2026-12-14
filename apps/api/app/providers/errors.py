@@ -23,6 +23,7 @@ PROVIDER_LABELS = {
     "anthropic": "Anthropic",
     "openrouter": "OpenRouter",
     "gemini": "Gemini",
+    "sarvam": "Sarvam",
     "bedrock": "Bedrock",
     "voyage": "Voyage",
 }
@@ -64,6 +65,7 @@ def redact(text: str) -> str:
         runtime.anthropic_api_key,
         runtime.openrouter_api_key,
         runtime.gemini_api_key,
+        runtime.sarvam_api_key,
         runtime.voyage_api_key,
         runtime.bedrock_api_key,
     ]
@@ -180,6 +182,36 @@ def _bedrock_cause(exc: BaseException) -> str | None:
     return f"{code or 'the provider returned an error'}: {_detail(message)}" if message else None
 
 
+# Sarvam's own causes (specs/016-sarvam-models, FR-008), matched on the HTTP
+# status and the body's code first, as probed on 2026-12-04 (plan.md).
+_SARVAM_NO_CREDITS = (
+    "the Sarvam account has run out of credits. Add credits in the Sarvam dashboard, or "
+    "choose another provider."
+)
+_SARVAM_NOT_ENABLED = (
+    "Sarvam hasn't enabled this model for your account. Models such as DeepSeek V4 Pro and "
+    "Kimi K3.1 Pro need access arranged with Sarvam; choose one of the listed models."
+)
+_SARVAM_THROTTLED = f"{_THROTTLED} A higher Sarvam plan raises the limit."
+
+
+def _sarvam_cause(exc: BaseException) -> str | None:
+    status = getattr(exc, "status_code", None)
+    body = getattr(exc, "body", None)
+    body = body if isinstance(body, dict) else {}
+    code = body.get("code")
+    message = str(body.get("message") or exc).casefold()
+    if status == 402 or code == "insufficient_quota_error":
+        return _SARVAM_NO_CREDITS
+    if status == 429:
+        return _SARVAM_THROTTLED
+    if status == 400 and (
+        "provisioned throughput" in message or "not enabled for your organisation" in message
+    ):
+        return _SARVAM_NOT_ENABLED
+    return None
+
+
 def _sdk_cause(exc: BaseException) -> str | None:
     """OpenAI, Anthropic and Gemini SDKs name their failures alike."""
     name = type(exc).__name__
@@ -207,7 +239,11 @@ def _structure_cause(exc: BaseException) -> str | None:
     return None
 
 
-def _cause(exc: BaseException) -> str:
+def _cause(exc: BaseException, provider: str | None = None) -> str:
+    if provider == "sarvam":
+        cause = _sarvam_cause(exc)
+        if cause:
+            return cause
     for find in (_bedrock_cause, _sdk_cause, _structure_cause):
         cause = find(exc)
         if cause:
@@ -232,6 +268,7 @@ def describe_failure(exc: BaseException, task: str, choice: ModelChoice | None =
         exc = exc.cause
     else:
         choice = choice or runtime.model_for(task)
-        provider = PROVIDER_LABELS.get(choice.provider, choice.provider)
+        provider_id = choice.provider
+        provider = PROVIDER_LABELS.get(provider_id, provider_id)
         where = f"{label} ({provider} · {choice.model})"
-    return redact(f"{where}: {_cause(exc)}")
+    return redact(f"{where}: {_cause(exc, provider_id)}")

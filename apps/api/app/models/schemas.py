@@ -389,6 +389,7 @@ class ProviderSources(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+    sarvam_api_key: str | None = None
     bedrock_api_key: str | None = None
     bedrock_region: str | None = None
 
@@ -408,6 +409,8 @@ class ProviderSettingsRead(BaseModel):
     openrouter_api_key_masked: str | None = None
     gemini_api_key_set: bool
     gemini_api_key_masked: str | None = None
+    sarvam_api_key_set: bool = False
+    sarvam_api_key_masked: str | None = None
     bedrock_api_key_set: bool = False
     bedrock_api_key_masked: str | None = None
     bedrock_region: str | None = None
@@ -433,6 +436,7 @@ class ProviderSettingsCreate(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+    sarvam_api_key: str | None = None
     bedrock_api_key: str | None = None
     bedrock_region: str | None = None
 
@@ -466,6 +470,7 @@ class ProviderSettingsUpdate(BaseModel):
     anthropic_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+    sarvam_api_key: str | None = None
     bedrock_api_key: str | None = None
     # null clears the override (back to .env).
     bedrock_region: str | None = None

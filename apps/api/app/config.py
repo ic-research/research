@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     openrouter_api_key: str | None = None
     gemini_api_key: str | None = None
+    # Sarvam Token Factory (specs/016-sarvam-models): OpenAI-compatible.
+    sarvam_api_key: str | None = None
     voyage_api_key: str | None = None
     # Amazon Bedrock (specs/013-bedrock-models): a Bedrock API key and the
     # region it calls. Optional bootstrap, like the other keys; Settings wins.

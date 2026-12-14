@@ -18,10 +18,10 @@ from app.models.provider_settings import SINGLETON_ID, ProviderSettings
 
 logger = logging.getLogger("ic_research.providers")
 
-CHAT_PROVIDERS = ("openai", "anthropic", "openrouter", "gemini", "bedrock")
+CHAT_PROVIDERS = ("openai", "anthropic", "openrouter", "gemini", "sarvam", "bedrock")
 EMBEDDING_PROVIDERS = ("openai", "voyage", "bedrock")
 UI_EMBEDDING_PROVIDERS = ("openai",)
-NO_EMBEDDING_CHAT_PROVIDERS = ("anthropic", "openrouter", "gemini")
+NO_EMBEDDING_CHAT_PROVIDERS = ("anthropic", "openrouter", "gemini", "sarvam")
 
 CHAT_MODEL_CATALOG: dict[str, list[str]] = {
     "openai": ["gpt-4o", "gpt-4o-mini", "gpt-4.1", "gpt-4.1-mini", "o4-mini"],
@@ -48,6 +48,17 @@ CHAT_MODEL_CATALOG: dict[str, list[str]] = {
         "gemini-2.5-flash-lite",
         "gemini-2.0-flash",
     ],
+    # Sarvam Token Factory's serverless models, which any Sarvam key can call
+    # (specs/016-sarvam-models, FR-004). Provisioned ones (DeepSeek V4 Pro,
+    # Kimi K3.1 Pro) need access arranged with Sarvam: custom IDs only.
+    "sarvam": [
+        "glm5.3-flash",
+        "glm5.3",
+        "gemma4",
+        "sarvam-105b",
+        "deepseekv4.1-flash-1017",
+        "qwen38-27b",
+    ],
 }
 
 # Curated models that don't read images, or where it's unclear; every other
@@ -55,6 +66,9 @@ CHAT_MODEL_CATALOG: dict[str, list[str]] = {
 _TEXT_ONLY_CHAT_MODELS = {
     ("openrouter", "meta-llama/llama-3.3-70b-instruct"),
     ("openrouter", "deepseek/deepseek-chat"),
+    # Text only, per Sarvam's models table (specs/016-sarvam-models).
+    ("sarvam", "glm5.3"),
+    ("sarvam", "sarvam-105b"),
 }
 _IMAGES_UNKNOWN_CHAT_MODELS = {("anthropic", "claude-3-5-haiku-latest")}
 
@@ -93,6 +107,7 @@ PROVIDER_CATALOG: dict[str, list[dict[str, Any]]] = {
         {"id": "anthropic", "label": "Anthropic", "models": _chat_models("anthropic")},
         {"id": "openrouter", "label": "OpenRouter", "models": _chat_models("openrouter")},
         {"id": "gemini", "label": "Gemini", "models": _chat_models("gemini")},
+        {"id": "sarvam", "label": "Sarvam", "models": _chat_models("sarvam")},
         # Listed from the account (GET /settings/providers/bedrock/models).
         {"id": "bedrock", "label": "Amazon Bedrock", "models": [], "live": True},
     ],
@@ -152,6 +167,7 @@ _SOURCE_FIELDS = (
     "anthropic_api_key",
     "openrouter_api_key",
     "gemini_api_key",
+    "sarvam_api_key",
     "bedrock_api_key",
     "bedrock_region",
 )
@@ -168,6 +184,7 @@ class ProviderRuntime:
     openrouter_api_key: str | None
     gemini_api_key: str | None
     voyage_api_key: str | None
+    sarvam_api_key: str | None = None
     bedrock_api_key: str | None = None
     bedrock_region: str | None = None
     task_models: dict[str, ModelChoice] = field(default_factory=dict)
@@ -200,6 +217,7 @@ def providers_ready(runtime: ProviderRuntime) -> dict[str, bool]:
         "anthropic": runtime.anthropic_api_key is not None,
         "openrouter": runtime.openrouter_api_key is not None,
         "gemini": runtime.gemini_api_key is not None,
+        "sarvam": runtime.sarvam_api_key is not None,
         "voyage": runtime.voyage_api_key is not None,
         "bedrock": runtime.bedrock_api_key is not None and runtime.bedrock_region is not None,
     }
@@ -237,6 +255,7 @@ def env_runtime(settings: Settings | None = None) -> ProviderRuntime:
         openrouter_api_key=nonempty(s.openrouter_api_key),
         gemini_api_key=nonempty(s.gemini_api_key),
         voyage_api_key=nonempty(s.voyage_api_key),
+        sarvam_api_key=nonempty(s.sarvam_api_key),
         bedrock_api_key=nonempty(s.bedrock_api_key),
         bedrock_region=nonempty(s.bedrock_region),
         sources={name: "env" if _env_has(s, name) else None for name in _SOURCE_FIELDS},
@@ -254,6 +273,7 @@ def _env_has(settings: Settings, field_name: str) -> bool:
         "anthropic_api_key": settings.anthropic_api_key,
         "openrouter_api_key": settings.openrouter_api_key,
         "gemini_api_key": settings.gemini_api_key,
+        "sarvam_api_key": settings.sarvam_api_key,
         "bedrock_api_key": settings.bedrock_api_key,
         "bedrock_region": settings.bedrock_region,
     }
@@ -277,6 +297,7 @@ def merge_runtime(env: ProviderRuntime, row: ProviderSettings | None) -> Provide
         "anthropic_api_key": row.anthropic_api_key,
         "openrouter_api_key": row.openrouter_api_key,
         "gemini_api_key": row.gemini_api_key,
+        "sarvam_api_key": row.sarvam_api_key,
         "bedrock_api_key": row.bedrock_api_key,
         "bedrock_region": row.bedrock_region,
     }
@@ -289,6 +310,7 @@ def merge_runtime(env: ProviderRuntime, row: ProviderSettings | None) -> Provide
         "anthropic_api_key": env.anthropic_api_key,
         "openrouter_api_key": env.openrouter_api_key,
         "gemini_api_key": env.gemini_api_key,
+        "sarvam_api_key": env.sarvam_api_key,
         "bedrock_api_key": env.bedrock_api_key,
         "bedrock_region": env.bedrock_region,
     }
@@ -314,6 +336,7 @@ def merge_runtime(env: ProviderRuntime, row: ProviderSettings | None) -> Provide
         openrouter_api_key=values["openrouter_api_key"],
         gemini_api_key=values["gemini_api_key"],
         voyage_api_key=env.voyage_api_key,
+        sarvam_api_key=values["sarvam_api_key"],
         bedrock_api_key=values["bedrock_api_key"],
         bedrock_region=values["bedrock_region"],
         task_models=task_models,

@@ -1094,6 +1094,8 @@ export interface ProviderSettingsRead {
   openrouter_api_key_masked: string | null;
   gemini_api_key_set: boolean;
   gemini_api_key_masked: string | null;
+  sarvam_api_key_set: boolean;
+  sarvam_api_key_masked: string | null;
   bedrock_api_key_set: boolean;
   bedrock_api_key_masked: string | null;
   bedrock_region: string | null;
@@ -1112,6 +1114,7 @@ export interface ProviderSettingsRead {
     anthropic_api_key: ConfigSource;
     openrouter_api_key: ConfigSource;
     gemini_api_key: ConfigSource;
+    sarvam_api_key?: ConfigSource;
     bedrock_api_key?: ConfigSource;
     bedrock_region?: ConfigSource;
   };
@@ -1130,6 +1133,7 @@ export interface ProviderSettingsWrite {
   anthropic_api_key?: string | null;
   openrouter_api_key?: string | null;
   gemini_api_key?: string | null;
+  sarvam_api_key?: string | null;
   bedrock_api_key?: string | null;
   bedrock_region?: string | null;
   chat_model_accepts_images?: boolean | null;

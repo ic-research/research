@@ -71,7 +71,7 @@ def _validate_chat_provider(value: str) -> str | JSONResponse:
     if value not in CHAT_PROVIDERS:
         return _invalid(
             f"Unsupported chat provider {value!r}. "
-            "Choose openai, anthropic, openrouter, gemini or bedrock.",
+            "Choose openai, anthropic, openrouter, gemini, sarvam or bedrock.",
         )
     return value
 
@@ -118,6 +118,8 @@ def _to_read(runtime: ProviderRuntime) -> ProviderSettingsRead:
         openrouter_api_key_masked=mask_secret(runtime.openrouter_api_key),
         gemini_api_key_set=runtime.gemini_api_key is not None,
         gemini_api_key_masked=mask_secret(runtime.gemini_api_key),
+        sarvam_api_key_set=runtime.sarvam_api_key is not None,
+        sarvam_api_key_masked=mask_secret(runtime.sarvam_api_key),
         bedrock_api_key_set=runtime.bedrock_api_key is not None,
         bedrock_api_key_masked=mask_secret(runtime.bedrock_api_key),
         bedrock_region=runtime.bedrock_region,
@@ -290,6 +292,7 @@ async def create_provider_settings(
     row.anthropic_api_key = nonempty(body.anthropic_api_key)
     row.openrouter_api_key = nonempty(body.openrouter_api_key)
     row.gemini_api_key = nonempty(body.gemini_api_key)
+    row.sarvam_api_key = nonempty(body.sarvam_api_key)
     row.bedrock_api_key = nonempty(body.bedrock_api_key)
     row.bedrock_region = region
     if not providers_ready(merge_runtime(env_runtime(), row)).get(chat_provider, False):
@@ -411,6 +414,7 @@ def _apply_update(row: ProviderSettings, body: ProviderSettingsUpdate) -> JSONRe
     _apply_key(row, "anthropic_api_key", body.anthropic_api_key, fields_set)
     _apply_key(row, "openrouter_api_key", body.openrouter_api_key, fields_set)
     _apply_key(row, "gemini_api_key", body.gemini_api_key, fields_set)
+    _apply_key(row, "sarvam_api_key", body.sarvam_api_key, fields_set)
     _apply_key(row, "bedrock_api_key", body.bedrock_api_key, fields_set)
 
     if "bedrock_region" in fields_set:

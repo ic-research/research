@@ -27,6 +27,7 @@ class ProviderSettings(Base):
     anthropic_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     openrouter_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     gemini_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sarvam_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     bedrock_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
     bedrock_region: Mapped[str | None] = mapped_column(String, nullable=True)
     # Per-task overrides of the default chat model (specs/013-bedrock-models,

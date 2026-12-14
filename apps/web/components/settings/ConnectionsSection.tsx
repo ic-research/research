@@ -6,7 +6,7 @@ import { useId } from "react";
 import { type BedrockList, FIELD } from "@/components/settings/ModelPicker";
 import type { ConfigSource } from "@/lib/api";
 
-export type KeyId = "openai" | "anthropic" | "openrouter" | "gemini" | "bedrock";
+export type KeyId = "openai" | "anthropic" | "openrouter" | "gemini" | "sarvam" | "bedrock";
 
 /** What's typed for a key, and whether its saved value is to be cleared. */
 export interface KeyDraft {
@@ -24,11 +24,13 @@ const LABELS: Record<Exclude<KeyId, "bedrock">, string> = {
   anthropic: "Anthropic",
   openrouter: "OpenRouter",
   gemini: "Gemini",
+  sarvam: "Sarvam",
 };
 
 /**
  * The providers' keys, and Bedrock's connection: a key, a region, and
  * whether the account answered (specs/013-bedrock-models, User Story 1).
+ * Sarvam's key carries a note on training (specs/016-sarvam-models, FR-010).
  */
 export function ConnectionsSection({
   drafts,
@@ -53,12 +55,14 @@ export function ConnectionsSection({
   onRefresh: () => void;
 }) {
   const regionId = useId();
+  const sarvamNoteId = useId();
   const field = (id: KeyId, label: string) => (
     <KeyField
       label={label}
       saved={saved[id]}
       draft={drafts[id]}
       onDraft={(draft) => onDraft(id, draft)}
+      describedBy={id === "sarvam" ? sarvamNoteId : undefined}
     />
   );
 
@@ -75,6 +79,11 @@ export function ConnectionsSection({
         {(Object.keys(LABELS) as (keyof typeof LABELS)[]).map((id) => (
           <div key={id}>{field(id, LABELS[id])}</div>
         ))}
+        {/* Beside Sarvam's field, level with its input. */}
+        <p id={sarvamNoteId} className="text-xs leading-relaxed text-muted-foreground sm:pt-7">
+          Sarvam may train its models on what&rsquo;s sent to it. Turn that off in your Sarvam account settings
+          before sending unpublished work.
+        </p>
       </div>
 
       <div className="mt-6 border-t border-border pt-6">
@@ -182,11 +191,13 @@ function KeyField({
   saved,
   draft,
   onDraft,
+  describedBy,
 }: {
   label: string;
   saved: SavedKey;
   draft: KeyDraft;
   onDraft: (draft: KeyDraft) => void;
+  describedBy?: string;
 }) {
   const id = useId();
   const sourceLabel = saved.source === "user" ? "saved" : saved.source === "env" ? "environment" : null;
@@ -209,6 +220,7 @@ function KeyField({
         type="password"
         autoComplete="off"
         className={FIELD}
+        aria-describedby={describedBy}
         value={draft.value}
         onChange={(event) => onDraft({ value: event.target.value, clearing: false })}
         placeholder={draft.clearing ? "Clears on save" : "New key"}
